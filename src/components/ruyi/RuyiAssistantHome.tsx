@@ -97,19 +97,19 @@ export default function RuyiAssistantHome({
               <img
                 src={RUYI_ASSISTANT_AVATAR}
                 alt={activeAgent.name}
-                className="relative h-20 w-20 rounded-full border-4 border-white object-cover shadow-xl dark:border-gray-700"
+                className="relative h-20 w-20 rounded-full border-4 border-white object-cover shadow-xl dark:border-[var(--ui-border)]"
               />
             ) : (
-              <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-theme-500 to-theme-700 shadow-xl dark:border-gray-700">
+              <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-theme-500 to-theme-700 shadow-xl dark:border-[var(--ui-border)]">
                 <RuyiAgentIcon iconKey={activeAgent.iconKey} size={34} />
               </div>
             )}
           </div>
-          <h1 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white md:text-3xl">
+          <h1 className="mb-2 text-2xl font-bold text-[var(--ui-text-title)] md:text-3xl">
             你好，{ownerName}
           </h1>
           {/* min-h-12（两行）：问候语行数不同会导致下方内容整体错位——预留两行高度保证对话框起点一致 */}
-          <p className="max-w-xl min-h-12 text-sm leading-6 text-gray-500 dark:text-gray-400">
+          <p className="max-w-xl min-h-12 text-sm leading-6 text-[var(--ui-text-body)]">
             {activeAgent.greeting}
           </p>
         </div>
@@ -155,7 +155,7 @@ export default function RuyiAssistantHome({
         {/* 推荐问题（简短、非插件；点击填入输入框）；V7.1：工具选中后隐藏（"试试这样问"仅用于自由问答态） */}
         {!isPluginActive && (
           <div className="mt-5" data-requirement-id="ruyi-quick-prompts">
-            <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-gray-400 dark:text-gray-500">
+            <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--ui-text-weak)]">
               <Sparkles size={12} className="text-theme-500" />
               试试这样问
             </div>
@@ -165,7 +165,7 @@ export default function RuyiAssistantHome({
                   key={prompt}
                   type="button"
                   onClick={() => onInputChange(prompt)}
-                  className="rounded-full border border-gray-100 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:border-theme-200 hover:bg-theme-50 hover:text-theme-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-theme-800 dark:hover:bg-theme-900/30 dark:hover:text-theme-300"
+                  className="rounded-full border border-[var(--ui-border)] bg-[var(--ui-surface-card)] px-3 py-1.5 text-xs font-medium text-[var(--ui-text-body)] transition-colors hover:border-theme-200 hover:bg-theme-50 hover:text-theme-700 dark:hover:border-theme-800 dark:hover:bg-theme-900/30 dark:hover:text-theme-300"
                 >
                   {prompt}
                 </button>

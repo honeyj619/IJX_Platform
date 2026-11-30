@@ -5,6 +5,7 @@ import type { RuyiResultReference } from "../types/ruyi";
 import { getRuyiResultDisplayTitle } from "../utils/ruyiResultPresentation";
 import { downloadRuyiResult, RUYI_RESULT_TYPE_LABELS } from "../utils/ruyiResultDownload";
 import RuyiResultPreviewModal from "../components/ruyi/RuyiResultPreviewModal";
+import RuyiModal, { modalCancelBtnClass, modalPrimaryBtnClass } from "../components/ruyi/RuyiModal";
 import { Download, Trash2, FileText, Presentation, BarChart3, Languages, MessageSquare, Inbox, MoreVertical } from "lucide-react";
 
 type TypeFilter = "all" | "document" | "presentation" | "report" | "translation";
@@ -26,8 +27,9 @@ const typeIcon: Record<RuyiResultReference["type"], React.ReactNode> = {
 
 /**
  * V7.2：AI 成果中心——纯成果列表（仅展示已完成成果；已删除成果不在列表中出现）。
- * 交互：点击列表项 → 打开预览弹框；鼠标悬浮行 → 右侧出现操作按钮，点击展开下拉菜单（下载 / 删除）。
- * 删除为软删除（状态置 deleted，可追溯），确认弹框按 harness Modal 基线。
+ * 交互：点击列表项 → 打开预览弹框；鼠标悬浮/键盘聚焦行 → 右侧出现操作按钮，点击展开下拉菜单（下载 / 删除）。
+ * 删除为软删除（状态置 deleted，可追溯），确认弹框走 RuyiModal 共享壳（harness §5.1.6 唯一参考实现）。
+ * 颜色全部走 --ui-* 语义变量（§2），深色自动切换，不得使用 Tailwind gray 系列散值与硬编码 hex。
  */
 interface RuyiResultCenterProps {
   demoId?: string | null;
@@ -63,11 +65,11 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* V7.2：页面标题由如意空间主区顶栏视图切换承载，此处仅保留筛选与列表 */}
+      {/* V7.2：页面标题由主区顶部工具栏视图切换承载，此处仅保留筛选与列表 */}
 
-      <div className="flex items-center justify-between border-b border-gray-100 bg-white px-6 py-3 dark:border-gray-700 dark:bg-gray-900" data-requirement-id="ruyi-result-center">
+      <div className="flex items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface-card)] px-6 py-3" data-requirement-id="ruyi-result-center">
         <div className="flex items-center gap-1">
-          <span className="mr-1 text-[11px] font-medium text-gray-400">类型</span>
+          <span className="mr-1 text-[11px] font-medium text-[var(--ui-text-weak)]">类型</span>
           {typeTabs.map((t) => (
             <button
               key={t.id}
@@ -76,24 +78,24 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
               className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 typeFilter === t.id
                   ? "bg-theme-600 text-white"
-                  : "text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
+                  : "text-[var(--ui-text-body)] hover:bg-[var(--ui-surface-selected)] hover:text-[var(--ui-text-title)]"
               }`}
             >
               {t.label}
             </button>
           ))}
         </div>
-        <p className="text-xs text-gray-400 dark:text-gray-500">如意助手生成的公文、PPT、汇报与翻译统一归档</p>
+        <p className="text-xs text-[var(--ui-text-weak)]">如意助手生成的公文、PPT、汇报与翻译统一归档</p>
       </div>
 
-      <div className="relative flex-1 overflow-y-auto bg-white dark:bg-gray-900">
+      <div className="relative flex-1 overflow-y-auto bg-[var(--ui-surface-card)]">
         {totalCount === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-theme-50 dark:bg-theme-900/20">
               <Inbox className="h-7 w-7 text-theme-500" />
             </div>
-            <h3 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">暂无 AI 成果</h3>
-            <p className="mb-5 max-w-sm text-sm text-gray-500 dark:text-gray-400">
+            <h3 className="mb-2 text-base font-semibold text-[var(--ui-text-title)]">暂无 AI 成果</h3>
+            <p className="mb-5 max-w-sm text-sm text-[var(--ui-text-body)]">
               在对话中生成的公文、PPT、汇报会自动归档到这里。
             </p>
             <Link
@@ -105,8 +107,8 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
           </div>
         ) : results.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <h3 className="mb-1.5 text-sm font-semibold text-gray-900 dark:text-white">当前筛选无匹配成果</h3>
-            <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">换个类型再试。</p>
+            <h3 className="mb-1.5 text-sm font-semibold text-[var(--ui-text-title)]">当前筛选无匹配成果</h3>
+            <p className="mb-4 text-xs text-[var(--ui-text-body)]">换个类型再试。</p>
             <button
               type="button"
               onClick={() => setTypeFilter("all")}
@@ -116,15 +118,24 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
             </button>
           </div>
         ) : (
-          <div className="divide-y divide-gray-100 dark:divide-gray-700/60">
+          <div className="divide-y divide-[var(--ui-border)]">
             {results.map((result) => {
               const conversationExists = !!result.conversationId && !!conversations[result.conversationId];
               const menuOpen = openMenuId === result.id;
               return (
                 <div
                   key={result.id}
-                  className="group relative flex cursor-pointer items-center gap-3.5 px-6 py-4 transition-colors hover:bg-[#f5f7fa] dark:hover:bg-[#262727]"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`预览「${getRuyiResultDisplayTitle(result)}」`}
+                  className="group relative flex cursor-pointer items-center gap-3.5 px-6 py-4 transition-colors hover:bg-[var(--ui-surface-selected)] focus-visible:bg-[var(--ui-surface-selected)] focus-visible:outline-none"
                   onClick={() => setPreviewResultId(result.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setPreviewResultId(result.id);
+                    }
+                  }}
                   data-requirement-id="ruyi-result-permission-state"
                 >
                   <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-theme-50 text-theme-600 dark:bg-theme-900/20 dark:text-theme-300">
@@ -132,31 +143,31 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                      <span className="truncate text-sm font-semibold text-[var(--ui-text-title)]">
                         {getRuyiResultDisplayTitle(result)}
                       </span>
-                      <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400">
+                      <span className="rounded bg-[var(--ui-surface-selected)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ui-text-body)]">
                         {RUYI_RESULT_TYPE_LABELS[result.type]}
                       </span>
-                      <span className="rounded bg-theme-50 px-1.5 py-0.5 text-[10px] font-semibold text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
+                      <span className="rounded bg-theme-50 px-1.5 py-0.5 text-[11px] font-semibold text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
                         已完成
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">
+                    <p className="mt-1 text-[11px] text-[var(--ui-text-weak)]">
                       创建于 {new Date(result.createdAt).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })}
                     </p>
                     {conversationExists && result.conversationId && (
                       <Link
                         to={withDemo(`/pc_client/ruyi-zone/conversations/${result.conversationId}`)}
                         onClick={(e) => e.stopPropagation()}
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] text-gray-500 hover:text-theme-600 hover:underline dark:text-gray-400"
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] text-[var(--ui-text-body)] hover:text-theme-600 hover:underline dark:text-[var(--ui-text-body)]"
                       >
                         <MessageSquare size={11} />
                         来源会话
                       </Link>
                     )}
                   </div>
-                  {/* 悬浮操作按钮：点击展开 下载/删除 下拉菜单 */}
+                  {/* 悬浮/键盘聚焦操作按钮：点击展开 下载/删除 下拉菜单 */}
                   <div className="flex-shrink-0">
                     <button
                       type="button"
@@ -164,8 +175,8 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
                         e.stopPropagation();
                         setOpenMenuId(menuOpen ? null : result.id);
                       }}
-                      className={`rounded-lg p-1.5 text-gray-400 transition-opacity hover:bg-gray-100 hover:text-[#606266] dark:hover:bg-gray-700 ${
-                        menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      className={`rounded-lg p-1.5 text-[var(--ui-text-weak)] transition-opacity hover:bg-[var(--ui-surface-page)] hover:text-[var(--ui-text-body)] focus-visible:opacity-100 ${
+                        menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                       }`}
                       title="更多操作"
                       aria-label="更多操作"
@@ -174,7 +185,7 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
                     </button>
                     {menuOpen && (
                       <div
-                        className="absolute right-5 top-full z-20 w-32 overflow-hidden rounded-lg border border-[#e4e7ed] bg-white py-1 shadow-lg dark:border-[#414243] dark:!bg-[#141414]"
+                        className="absolute right-5 top-full z-20 w-32 overflow-hidden rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-card)] py-1 shadow-lg"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
@@ -183,7 +194,7 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
                             downloadRuyiResult(result);
                             setOpenMenuId(null);
                           }}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-sm text-[#606266] transition-colors hover:bg-[#f5f7fa] hover:text-[#303133] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"
+                          className="flex w-full items-center gap-2 px-3 py-2 text-sm text-[var(--ui-text-body)] transition-colors hover:bg-[var(--ui-surface-selected)] hover:text-[var(--ui-text-title)]"
                         >
                           <Download size={14} />
                           下载
@@ -194,7 +205,7 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
                             setDeleteResultId(result.id);
                             setOpenMenuId(null);
                           }}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-sm text-[#606266] transition-colors hover:bg-[#f5f7fa] hover:text-[#303133] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"
+                          className="flex w-full items-center gap-2 px-3 py-2 text-sm text-[var(--ui-text-body)] transition-colors hover:bg-[var(--ui-surface-selected)] hover:text-[var(--ui-text-title)]"
                         >
                           <Trash2 size={14} />
                           删除
@@ -226,36 +237,33 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
         />
       )}
 
-      {/* 删除确认弹框（harness Modal 基线：black/45、16px 圆角、480px、按钮 40px/12px 间距） */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => setDeleteResultId(null)}>
-          <div
-            className="w-full max-w-[480px] rounded-xl bg-white p-6 shadow-2xl dark:!bg-[#141414]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-[#303133] dark:text-[#e5eaf3]">删除成果</h3>
-            <p className="mt-2 text-sm leading-6 text-[#606266] dark:text-[#cfd3dc]">
-              确定删除成果「{deleteTarget.title}」吗？删除后不再展示在成果列表中。
-            </p>
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDeleteResultId(null)}
-                className="inline-flex h-10 min-w-20 items-center justify-center rounded-lg border border-[#dcdfe6] bg-white px-5 text-sm font-medium text-[#303133] transition-colors hover:bg-[#f5f7fa] dark:border-[#414243] dark:!bg-[#141414] dark:text-[#e5eaf3] dark:hover:bg-[#262727]"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                className="inline-flex h-10 min-w-20 items-center justify-center rounded-lg bg-theme-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-theme-600"
-              >
-                删除
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 删除确认弹框（RuyiModal 共享壳：harness Modal 基线唯一实现，主操作=品牌主色不使用红色） */}
+      <RuyiModal
+        open={!!deleteTarget}
+        title="删除成果"
+        onClose={() => setDeleteResultId(null)}
+        closeOnMask
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setDeleteResultId(null)}
+              className={modalCancelBtnClass}
+            >
+              取消
+            </button>
+            <button type="button" onClick={handleDeleteConfirm} className={modalPrimaryBtnClass}>
+              删除
+            </button>
+          </>
+        }
+      >
+        {deleteTarget && (
+          <p className="text-sm leading-6 text-[var(--ui-text-body)]">
+            确定删除成果「{deleteTarget.title}」吗？删除后不再展示在成果列表中。
+          </p>
+        )}
+      </RuyiModal>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type { RuyiResultReference } from "../../types/ruyi";
 import { getRuyiResultDisplayTitle } from "../../utils/ruyiResultPresentation";
 import { downloadRuyiResult, RUYI_RESULT_TYPE_LABELS } from "../../utils/ruyiResultDownload";
 import RuyiResultPreviewModal from "./RuyiResultPreviewModal";
+import { ruyiSectionTitleClass as sectionTitleClass, ruyiSearchInputClass } from "./ruyiSidebarTokens";
 
 /**
  * V7.2：AI 成果视图导航栏——与如意空间对话导航栏（RuyiConversationSidebar）同一套布局设计规范：
@@ -20,8 +21,8 @@ const resultTypeIcon: Record<RuyiResultReference["type"], React.ReactNode> = {
   translation: <Languages size={13} />,
 };
 
-/** 与对话导航栏一致的区块标题：12px/600 最弱文字 */
-const sectionTitleClass = "text-xs font-semibold text-[var(--ui-text-weak)]";
+const sortByCreatedDesc = (list: RuyiResultReference[]) =>
+  list.slice().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
 export default function RuyiResultSidebar() {
   const ownerId = useRuyiStore((s) => s.currentOwnerId) ?? RUYI_MAIN_OWNER_ID;
@@ -42,11 +43,12 @@ export default function RuyiResultSidebar() {
         .slice(0, 10),
     [results],
   );
-  const filteredResults = useMemo(() => {
+  // 无关键词：最近 10 条；有关键词：在全量已完成成果中搜索（仍取前 10 条），不局限于最近记录
+  const displayResults = useMemo(() => {
     const kw = keyword.trim();
     if (!kw) return recentResults;
-    return recentResults.filter((r) => getRuyiResultDisplayTitle(r).includes(kw));
-  }, [recentResults, keyword]);
+    return sortByCreatedDesc(results.filter((r) => getRuyiResultDisplayTitle(r).includes(kw))).slice(0, 10);
+  }, [recentResults, results, keyword]);
 
   const previewResult = previewId ? results.find((r) => r.id === previewId) ?? null : null;
 
@@ -64,7 +66,7 @@ export default function RuyiResultSidebar() {
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="搜索成果标题…"
-            className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-page)] py-1.5 pr-3 text-xs text-[var(--ui-text-body)] outline-none transition-colors placeholder:text-[var(--ui-text-weak)] focus:border-theme-300 focus:bg-[var(--ui-surface-card)]"
+            className={ruyiSearchInputClass}
             style={{ paddingLeft: "28px" }}
           />
         </div>
@@ -74,9 +76,11 @@ export default function RuyiResultSidebar() {
       <div className="flex-1 overflow-y-auto px-4 py-4" data-requirement-id="ruyi-result-sidebar">
         <div className="mb-3 flex items-center justify-between px-1">
           <h4 className={sectionTitleClass}>最近记录</h4>
-          <span className="text-[11px] text-[var(--ui-text-weak)]">近 10 条</span>
+          <span className="text-[11px] text-[var(--ui-text-weak)]">
+            {keyword.trim() ? "匹配前 10 条" : "近 10 条"}
+          </span>
         </div>
-        {filteredResults.length === 0 ? (
+        {displayResults.length === 0 ? (
           <div className="px-1 py-4 text-center">
             {results.length === 0 ? (
               <>
@@ -100,7 +104,7 @@ export default function RuyiResultSidebar() {
           </div>
         ) : (
           <div className="space-y-1">
-            {filteredResults.map((result) => (
+            {displayResults.map((result) => (
               <button
                 key={result.id}
                 type="button"

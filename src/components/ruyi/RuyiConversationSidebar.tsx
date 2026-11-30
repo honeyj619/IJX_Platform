@@ -7,6 +7,7 @@ import RuyiDemoUserSwitcher from "./RuyiDemoUserSwitcher";
 import { Sparkles, Search, FileText, PresentationIcon, Target, Languages, MonitorCog, Bot, Plus, Pencil, Trash2, X, Inbox } from "lucide-react";
 import RuyiConversationDialogs from "./RuyiConversationDialogs";
 import RuyiAgentIcon from "./RuyiAgentIcon";
+import { ruyiSectionTitleClass as sectionTitleClass, ruyiPanelBorderClass as panelBorderClass, ruyiSearchInputClass } from "./ruyiSidebarTokens";
 
 /**
  * 如意空间视图导航栏（对话视图）——主工作面内部侧栏，§3.4 两块布局：与内容区用分割线衔接
@@ -58,11 +59,6 @@ const capabilityIcons: Record<string, React.ReactNode> = {
   translation: <Languages size={14} />,
   "it-service": <MonitorCog size={14} />,
 };
-
-/** 区块标题（智能体调用 / 历史对话统一）：12px/600 最弱文字 */
-const sectionTitleClass = "text-xs font-semibold text-[var(--ui-text-weak)]";
-/** 次级面板基础样式：8px 圆角 + 语义边框 + 工作面底色 */
-const panelBorderClass = "border border-[var(--ui-border)] bg-[var(--ui-surface-card)]";
 
 function formatUpdatedAt(iso: string): string {
   const date = new Date(iso);
@@ -249,7 +245,7 @@ export default function RuyiConversationSidebar({
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
               placeholder="搜索会话标题或内容…"
-              className="w-full rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-page)] py-1.5 pr-3 text-xs text-[var(--ui-text-body)] outline-none transition-colors placeholder:text-[var(--ui-text-weak)] focus:border-theme-300 focus:bg-[var(--ui-surface-card)]"
+              className={ruyiSearchInputClass}
               style={{ paddingLeft: "28px" }}
             />
           </div>

@@ -93,7 +93,7 @@ export default function RuyiConversationComposer({
     <div data-requirement-id="ruyi-conversation-composer">
       {/* ===== 输入容器（V6：插件选择入口已移出对话框，由首页插件 tab / 会话重新生成承载） ===== */}
       <div
-        className="rounded-2xl border-2 border-gray-100 bg-white shadow-sm transition-all focus-within:border-theme-200 focus-within:ring-1 focus-within:ring-theme-100 dark:border-gray-700 dark:bg-gray-800"
+        className="rounded-2xl border-2 border-[var(--ui-border)] bg-[var(--ui-surface-card)] shadow-sm transition-all focus-within:border-theme-200 focus-within:ring-1 focus-within:ring-theme-100"
         data-requirement-id="ruyi-conversation-input-box"
       >
       {/* ===== 输入区 ===== */}
@@ -113,7 +113,7 @@ export default function RuyiConversationComposer({
                 <span className="text-xs leading-none">×</span>
               </button>
             </span>
-            <span className="text-[11px] text-gray-400">插件参数将随发送一起提交</span>
+            <span className="text-[11px] text-[var(--ui-text-weak)]">插件参数将随发送一起提交</span>
           </div>
         )}
         {/* 已上传附件 chips（V7.1：随发送一起提交） */}
@@ -122,7 +122,7 @@ export default function RuyiConversationComposer({
             {attachments.map((name) => (
               <span
                 key={name}
-                className="inline-flex max-w-[240px] items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-600 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                className="inline-flex max-w-[240px] items-center gap-1.5 rounded-full border border-[var(--ui-border)] bg-[var(--ui-surface-page)] px-2.5 py-1 text-xs text-[var(--ui-text-body)]"
                 title={name}
               >
                 <Paperclip size={11} className="flex-shrink-0 text-theme-500" />
@@ -130,7 +130,7 @@ export default function RuyiConversationComposer({
                 <button
                   type="button"
                   onClick={() => onRemoveAttachment(name)}
-                  className="ml-0.5 rounded-full p-0.5 text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-gray-600"
+                  className="ml-0.5 rounded-full p-0.5 text-[var(--ui-text-weak)] transition-colors hover:bg-[var(--ui-surface-selected)] hover:text-[var(--ui-text-body)]"
                   aria-label={`移除附件 ${name}`}
                 >
                   <X size={10} />
@@ -150,14 +150,14 @@ export default function RuyiConversationComposer({
             }
           }}
           placeholder={panelCapability?.promptPlaceholder ?? placeholder ?? "请输入你的问题或工作要求"}
-          className="min-h-[96px] w-full resize-none border-none bg-transparent pr-2 text-base leading-7 text-gray-900 outline-none placeholder:text-gray-400 dark:text-white dark:placeholder-gray-500"
+          className="min-h-[96px] w-full resize-none border-none bg-transparent pr-2 text-base leading-7 text-[var(--ui-text-title)] outline-none placeholder:text-[var(--ui-text-weak)]"
         />
         {/* 操作行：发送 + 附件上传（V7.1：回形针固定在发送按钮旁，所有工具/普通对话可用） */}
         <div className="mt-2 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onUploadAttachment}
-            className="rounded-full p-2 text-gray-400 transition-colors hover:bg-theme-50 hover:text-theme-500 dark:text-gray-500 dark:hover:bg-theme-900/20"
+            className="rounded-full p-2 text-[var(--ui-text-weak)] transition-colors hover:bg-theme-50 hover:text-theme-500 dark:hover:bg-theme-900/20"
             title="上传附件（文件翻译请在此上传文档）"
             aria-label="上传附件"
           >
@@ -170,7 +170,7 @@ export default function RuyiConversationComposer({
             title={sendDisabled && validationError ? validationError : undefined}
             className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all ${
               sendDisabled
-                ? "cursor-not-allowed bg-gray-300 shadow-none dark:bg-gray-600"
+                ? "cursor-not-allowed bg-[var(--ui-text-weak)] shadow-none dark:bg-[var(--ui-surface-selected)]"
                 : "bg-gradient-to-r from-theme-500 to-theme-600 hover:from-theme-600 hover:to-theme-700 hover:shadow"
             }`}
           >
@@ -185,7 +185,7 @@ export default function RuyiConversationComposer({
       {/* ===== 当前插件配置区（V7.2：输入卡下方的独立卡片——吸顶滚动时输入卡移出视口，面板直达吸顶行下方） ===== */}
       {panelCapability && (
         <div
-          className="mt-3 rounded-2xl border-2 border-gray-100 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+          className="mt-3 rounded-2xl border-2 border-[var(--ui-border)] bg-[var(--ui-surface-card)] shadow-sm"
           data-requirement-id="ruyi-plugin-panel-card"
         >
           <div className="px-4 pb-4 pt-3 md:px-5">
@@ -201,7 +201,7 @@ export default function RuyiConversationComposer({
                 {validationError}
               </div>
             )}
-            <p className="mt-2 text-[11px] leading-4 text-gray-400">
+            <p className="mt-2 text-[11px] leading-4 text-[var(--ui-text-weak)]">
               插件负责收集参数；在上方输入框补充需求后点击「发送」一起提交。
             </p>
           </div>
