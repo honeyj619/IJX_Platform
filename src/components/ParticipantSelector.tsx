@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Mail, Plus, Users, X } from 'lucide-react';
+import { Check, Mail, UserPlus, Users, X } from 'lucide-react';
 import { contactDirectory, type ContactPerson } from '../data/contactDirectory';
 import ContactPicker, { type ContactSelection } from './ContactPicker';
 import { useImStore } from '../store/imStore';
@@ -82,7 +82,7 @@ export default function ParticipantSelector({
   onChange,
   organizerName,
   disabled = false,
-  placeholder = '添加联系人、群或邮箱',
+  placeholder = '请选择参与人',
 }: ParticipantSelectorProps) {
   const groups = useImStore((state) => state.groups);
   const [keyword, setKeyword] = useState('');
@@ -324,77 +324,75 @@ export default function ParticipantSelector({
   };
 
   return (
-    <div className="flex items-start gap-3">
-      <div ref={containerRef} className="relative min-w-0 flex-1">
-        {/* 高度约定（border-box）：容器总高 36px = 边框2 + py-1×2 + 内容32，内部输入行 h-6，与右侧 h-9 按钮精确等高；多行标签时按钮保持顶对齐 */}
-        <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded border border-slate-200 bg-white px-2 py-1 focus-within:border-theme-500 dark:border-gray-700 dark:bg-gray-800 dark:focus-within:border-theme-500">
-          {value.map(item => (
-            <span
-              key={item.id}
-              title={item.kind === 'email' ? item.email : item.description}
-              className="flex max-w-[240px] items-center gap-1 rounded bg-theme-50 px-1.5 py-0.5 text-xs text-theme-700 dark:bg-theme-900/40 dark:text-theme-300"
-            >
-              {tagIcon(item)}
-              <span className="truncate">{item.label}</span>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => removeSelection(item.id)}
-                aria-label={`移除${item.label}`}
-                title="移除"
-                className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-theme-500/70 hover:bg-theme-100 hover:text-theme-700 disabled:cursor-not-allowed dark:hover:bg-theme-900/60"
-              >
-                <X size={11} />
-              </button>
-            </span>
-          ))}
-          <input
-            ref={inputRef}
-            role="combobox"
-            aria-expanded={suggestOpen}
-            aria-autocomplete="list"
-            aria-controls="participant-suggest-list"
-            aria-activedescendant={suggestOpen && safeActiveIndex >= 0 ? `participant-option-${safeActiveIndex}` : undefined}
-            value={keyword}
-            disabled={disabled}
-            onChange={(event) => handleInputChange(event.target.value)}
-            onFocus={() => setSuggestOpen(keyword.trim().length > 0)}
-            onKeyDown={handleInputKeyDown}
-            placeholder={placeholder}
-            className="h-6 min-w-[140px] flex-1 border-0 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
-          />
-        </div>
-        {suggestOpen && (
-          <div
-            id="participant-suggest-list"
-            role="listbox"
-            ref={listRef}
-            className="absolute left-0 top-[calc(100%+4px)] z-40 max-h-72 w-full overflow-y-auto rounded border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+    <div className="relative min-w-0 flex-1" ref={containerRef}>
+      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-[#dcdfe6] bg-white py-1 pl-3 pr-11 focus-within:border-theme-500 dark:border-[#414243] dark:!bg-[#262727] dark:focus-within:border-theme-500">
+        {value.map(item => (
+          <span
+            key={item.id}
+            title={item.kind === 'email' ? item.email : item.description}
+            className="flex max-w-[240px] items-center gap-1 rounded-md bg-theme-50 px-1.5 py-0.5 text-xs text-theme-700 dark:bg-theme-900/40 dark:text-theme-300"
           >
-            {personRows.length > 0 && <div className={sectionClass}>联系人</div>}
-            {personRows.map((row, index) => renderRow(row, index))}
-            {groupRows.length > 0 && <div className={sectionClass}>群</div>}
-            {groupRows.map((row, index) => renderRow(row, personRows.length + index))}
-            {emailRow && <div className={sectionClass}>邮箱</div>}
-            {emailRow && renderRow(emailRow, rows.length - 1)}
-            {invalidEmail && (
-              <div className="flex items-center gap-2 px-3 py-2 text-xs text-red-500">{INVALID_EMAIL_TEXT}</div>
-            )}
-            {rows.length === 0 && !invalidEmail && (
-              <div className="px-3 py-3 text-xs text-slate-400 dark:text-slate-500">{SUGGEST_EMPTY_TEXT}</div>
-            )}
-          </div>
-        )}
+            {tagIcon(item)}
+            <span className="truncate">{item.label}</span>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => removeSelection(item.id)}
+              aria-label={`移除${item.label}`}
+              title="移除"
+              className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-theme-500/70 hover:bg-theme-100 hover:text-theme-700 disabled:cursor-not-allowed dark:hover:bg-theme-900/60"
+            >
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <input
+          ref={inputRef}
+          role="combobox"
+          aria-expanded={suggestOpen}
+          aria-autocomplete="list"
+          aria-controls="participant-suggest-list"
+          aria-activedescendant={suggestOpen && safeActiveIndex >= 0 ? `participant-option-${safeActiveIndex}` : undefined}
+          value={keyword}
+          disabled={disabled}
+          onChange={(event) => handleInputChange(event.target.value)}
+          onFocus={() => setSuggestOpen(keyword.trim().length > 0)}
+          onKeyDown={handleInputKeyDown}
+          placeholder={placeholder}
+          className="h-7 min-w-[120px] flex-1 border-0 bg-transparent text-sm text-[#303133] outline-none placeholder:text-[#909399] dark:text-[#e5eaf3] dark:placeholder:text-[#a3a6ad]"
+        />
       </div>
       <button
         type="button"
         disabled={disabled}
         onClick={openBatchPicker}
-        className="flex h-9 shrink-0 items-center gap-1 rounded border border-theme-200 px-3 text-sm font-medium text-theme-600 transition-colors hover:bg-theme-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-theme-700 dark:text-theme-300 dark:hover:bg-theme-900/20"
+        aria-label="批量添加"
+        title="批量添加"
+        className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-r-lg text-[#606266] transition-colors hover:bg-[#f5f7fa] hover:text-theme-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#cfd3dc] dark:hover:bg-[#343434] dark:hover:text-theme-300"
       >
-        <Plus size={14} />
-        批量添加
+        <UserPlus size={16} />
       </button>
+      {suggestOpen && (
+        <div
+          id="participant-suggest-list"
+          role="listbox"
+          ref={listRef}
+          className="absolute left-0 top-[calc(100%+4px)] z-40 max-h-72 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+        >
+          {personRows.length > 0 && <div className={sectionClass}>联系人</div>}
+          {personRows.map((row, index) => renderRow(row, index))}
+          {groupRows.length > 0 && <div className={sectionClass}>群</div>}
+          {groupRows.map((row, index) => renderRow(row, personRows.length + index))}
+          {emailRow && <div className={sectionClass}>邮箱</div>}
+          {emailRow && renderRow(emailRow, rows.length - 1)}
+          {invalidEmail && (
+            <div className="flex items-center gap-2 px-3 py-2 text-xs text-red-500">{INVALID_EMAIL_TEXT}</div>
+          )}
+          {rows.length === 0 && !invalidEmail && (
+            <div className="px-3 py-3 text-xs text-slate-400 dark:text-slate-500">{SUGGEST_EMPTY_TEXT}</div>
+          )}
+        </div>
+      )}
       <ContactPicker
         open={batchOpen}
         onOpenChange={setBatchOpen}

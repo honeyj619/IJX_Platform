@@ -315,6 +315,8 @@ export default function DocumentEditor({ docType, docTitle, docLength, docConten
   const [outlineEditing, setOutlineEditing] = useState(startInOutline);
   const [isGeneratingOutline, setIsGeneratingOutline] = useState(false);
   const [isGeneratingFinalFile, setIsGeneratingFinalFile] = useState(false);
+  // V7.1：生成过程中锁定"返回聊天窗口"（防半途中断；可切换其他会话，生成不中断）
+  const backLocked = isGeneratingOutline || isGeneratingFinalFile;
   const [finalFileReady, setFinalFileReady] = useState(false);
   const [requirementsConfirmed, setRequirementsConfirmed] = useState(!startInRequirements);
   const [outlineConfirmed, setOutlineConfirmed] = useState(!startInRequirements && !startInOutline);
@@ -926,14 +928,15 @@ export default function DocumentEditor({ docType, docTitle, docLength, docConten
             <button
               type="button"
               onClick={onBack}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-200"
-              title="返回如意空间"
+              disabled={backLocked}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              title={backLocked ? "生成过程中不可返回聊天窗口，可切换其他会话，生成不会中断" : "返回如意空间"}
             >
               <ArrowLeft size={18} />
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                <button type="button" onClick={onBack} className="transition-colors hover:text-theme-700 hover:underline">如意空间</button>
+                <button type="button" onClick={onBack} disabled={backLocked} className="transition-colors hover:text-theme-700 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:no-underline">如意空间</button>
                 <span className="text-gray-300">/</span>
                 <span className="text-gray-600">公文工作台</span>
               </div>

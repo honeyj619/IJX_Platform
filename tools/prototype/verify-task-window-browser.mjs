@@ -37,15 +37,46 @@ try {
   pass('创建日程在当前页面进入任务窗口', context.pages().length === 1, `pages=${context.pages().length}`);
   const frame = page.locator('section[aria-label$="任务窗口"]');
   const stageBackground = await frame.locator('..').evaluate((element) => getComputedStyle(element).backgroundImage);
-  pass('任务窗口舞台与窗口框存在', await frame.count() === 1 && stageBackground.includes('client-task-stage'), stageBackground);
+  pass('任务窗口舞台与窗口框存在', await frame.count() === 1 && stageBackground.includes('brand-ambiance'), stageBackground);
+  const headerHeight = await page.locator('.task-window-titlebar').evaluate((element) => element.getBoundingClientRect().height);
+  pass('任务窗口标题栏 56px', Math.round(headerHeight) === 56, `h=${headerHeight}`);
+  const panelCount = await page.locator('.task-window-grid > section, .task-window-grid > aside').count();
+  pass('任务窗口为双工作面', panelCount === 2, `panels=${panelCount}`);
+  const leftPanelRadius = await page.locator('.task-window-grid > section').evaluate((element) => getComputedStyle(element).borderRadius);
+  pass('工作面 16px 圆角', leftPanelRadius === '16px', leftPanelRadius);
+  const footerInLeft = await page.locator('.task-window-grid > section').evaluate((element) => Boolean(element.querySelector('button:last-child')?.closest('section') && element.querySelectorAll('button').length > 0));
+  pass('底部操作位于主任务面', await page.locator('.task-window-grid > section button', { hasText: '提交' }).count() === 1, `inLeft=${footerInLeft}`);
   pass('Windows 标题栏没有 macOS 交通灯', await page.locator('[aria-label="窗口控制"] .rounded-full').count() === 0);
   pass('任务窗口标题为创建日程', (await page.locator('h1').first().innerText()) === '创建日程');
 
-  await page.getByPlaceholder('请输入日程或会议主题').fill('Windows 任务窗口验证');
+  await page.getByPlaceholder('日程、活动主题').fill('Windows 任务窗口验证');
+  pass('填写主题后提交可用', await page.getByRole('button', { name: '提交', exact: true }).isEnabled());
+  await page.locator('.task-window-footer').getByRole('button', { name: '取消', exact: true }).click();
+  pass('底部取消触发草稿保护', await page.getByText('放弃未保存的修改？', { exact: true }).isVisible());
+  await page.getByRole('button', { name: '继续编辑' }).click();
   await page.getByTitle('关闭窗口').click();
   pass('脏数据关闭显示 Modal', await page.getByText('放弃未保存的修改？', { exact: true }).isVisible());
   pass('Modal 叠加在任务窗口内', await page.locator('.task-window-frame').isVisible() && await page.locator('[role="dialog"]').isVisible());
   await page.getByRole('button', { name: '继续编辑' }).click();
+
+  // 窗口尺寸自适应：1024 仍双栏，800 堆叠为单栏；两者都不产生横向滚动
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await page.waitForTimeout(350);
+  const width1024 = await page.evaluate(() => {
+    const grid = document.querySelector('.task-window-grid');
+    return { columns: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : -1, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  });
+  pass('1024 宽度保持双工作面', width1024.columns === 2 && !width1024.overflow, JSON.stringify(width1024));
+  await page.setViewportSize({ width: 800, height: 700 });
+  await page.waitForTimeout(350);
+  const width800 = await page.evaluate(() => {
+    const grid = document.querySelector('.task-window-grid');
+    const style = grid ? getComputedStyle(grid) : null;
+    return { columns: style ? style.gridTemplateColumns.split(' ').length : -1, rows: style ? style.gridTemplateRows.split(' ').length : -1, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  });
+  pass('800 宽度堆叠为单栏两行', width800.columns === 1 && width800.rows === 2 && !width800.overflow, JSON.stringify(width800));
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.waitForTimeout(250);
 
   await page.getByTitle('最大化窗口').click();
   pass('最大化在客户端舞台内模拟', await page.locator('.task-window-frame--maximized').count() === 1);

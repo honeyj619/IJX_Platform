@@ -225,13 +225,13 @@ export default function RuyiDocumentPanel({ documentState, onDocumentChange }: R
 
       {/* 公文模板预览弹窗（版式示意 + 选用） */}
       {previewTemplate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-3 sm:p-4" onClick={() => setDocPreviewId(null)}>
-          <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white p-4 shadow-2xl sm:p-5 dark:bg-gray-800" onClick={(event) => event.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-4" onClick={() => setDocPreviewId(null)}>
+          <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-[640px] flex-col overflow-hidden rounded-xl bg-white p-4 shadow-2xl sm:p-5 dark:!bg-[#141414]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-4 flex flex-shrink-0 items-center justify-between gap-4">
-              <div className="text-lg font-semibold text-gray-900 dark:text-white">公文模板预览</div>
-              <button onClick={() => setDocPreviewId(null)} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700" aria-label="关闭预览"><X size={18} /></button>
+              <div className="text-base font-semibold text-[#303133] dark:text-[#e5eaf3]">公文模板预览</div>
+              <button onClick={() => setDocPreviewId(null)} className="rounded p-1 text-[#909399] hover:bg-[#f5f7fa] hover:text-[#606266] dark:hover:bg-[#262727]" aria-label="关闭预览"><X size={18} /></button>
             </div>
-            <div className="scrollbar-hover flex flex-shrink-0 gap-2 overflow-x-auto border-b border-gray-100 pb-4 dark:border-gray-700">
+            <div className="scrollbar-hover flex flex-shrink-0 gap-2 overflow-x-auto border-b border-[#e4e7ed] pb-4 dark:border-[#414243]">
               {filteredDocumentTemplates.map((tpl) => (
                 <button
                   key={tpl.id}
@@ -239,7 +239,7 @@ export default function RuyiDocumentPanel({ documentState, onDocumentChange }: R
                   className={`flex min-w-[120px] items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
                     previewTemplate.id === tpl.id
                       ? "border-theme-600 bg-theme-600 text-white"
-                      : "border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                      : "border-[#dcdfe6] text-[#606266] hover:bg-[#f5f7fa] dark:border-[#414243] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"
                   }`}
                 >
                   <span className={`h-2 w-2 flex-shrink-0 rounded-full ${previewTemplate.id === tpl.id ? "bg-white" : "bg-theme-400"}`} />
@@ -273,13 +273,13 @@ export default function RuyiDocumentPanel({ documentState, onDocumentChange }: R
                 </div>
               </div>
             </div>
-            <div className="mt-4 flex flex-shrink-0 items-center justify-between gap-3 border-t border-gray-100 pt-4 dark:border-gray-700">
-              <span className="text-xs text-gray-400">{previewTemplate.desc}</span>
-              <div className="flex gap-2">
-                <button onClick={() => setDocPreviewId(null)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">取消</button>
+            <div className="mt-4 flex flex-shrink-0 items-center justify-between gap-3 border-t border-[#e4e7ed] pt-4 dark:border-[#414243]">
+              <span className="text-xs text-[#909399]">{previewTemplate.desc}</span>
+              <div className="flex gap-3">
+                <button onClick={() => setDocPreviewId(null)} className="inline-flex h-10 min-w-20 items-center justify-center rounded-lg border border-[#dcdfe6] bg-white px-5 text-sm font-medium text-[#303133] transition-colors hover:bg-[#f5f7fa] dark:border-[#414243] dark:!bg-[#141414] dark:text-[#e5eaf3] dark:hover:bg-[#262727]">取消</button>
                 <button
                   onClick={() => { onDocumentChange({ selectedTemplate: previewTemplate.id }); setDocPreviewId(null); }}
-                  className="rounded-lg bg-theme-600 px-4 py-2 text-sm font-semibold text-white hover:bg-theme-700"
+                  className="inline-flex h-10 min-w-20 items-center justify-center rounded-lg bg-theme-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-theme-600"
                 >
                   使用此模板
                 </button>

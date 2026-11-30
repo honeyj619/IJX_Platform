@@ -26,7 +26,9 @@ for (const color of ['#ed6a5e', '#f4bf4f', '#61c554']) {
   forbidText('src/components/interaction/TaskWindowShell.tsx', color, '禁止 macOS 交通灯');
 }
 requireText('src/components/interaction/TaskWindowShell.tsx', 'title="关闭窗口"', 'Windows 标题栏控制');
-requireText('src/index.css', "url('./assets/client-task-stage.png')", '任务窗口舞台背景');
+requireText('src/index.css', 'var(--ui-ambiance-brand)', '任务窗口品牌氛围背景');
+requireText('src/components/interaction/TaskWindowShell.tsx', 'h-14', '任务窗口 56px 标题栏');
+forbidText('src/components/interaction/TaskWindowShell.tsx', '<footer', '禁止整窗 footer');
 
 for (const file of [
   'src/pages/Calendar.tsx',
@@ -39,7 +41,7 @@ for (const file of [
 }
 forbidText('src/pages/Calendar.tsx', 'bookingModalOpen', '移除日历重复大型弹框');
 requireText('docs/CLIENT_INTERACTION_SURFACES.md', '不调用 `window.open`', 'Harness 原型边界');
-requireText('docs/CLIENT_INTERACTION_SURFACES.md', '禁止出现 macOS 红黄绿交通灯', 'Harness 平台规范');
+requireText('docs/CLIENT_INTERACTION_SURFACES.md', 'macOS 演示壳与 Windows 壳只能整套二选一', 'Harness 平台规范');
 
 if (failures.length) {
   console.error(`任务窗口契约检查失败（${failures.length} 项）`);

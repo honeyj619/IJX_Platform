@@ -1,3 +1,4 @@
+import { Paperclip } from "lucide-react";
 import { translationSourceLanguages, translationTargetLanguages, translationTones } from "../../../data/ruyiToolPanel";
 
 /** 智能翻译面板：待翻译内容 + 源语言 + 目标语言 + 翻译语气；提交后在对话中直接返回结果，不进入工作台 */
@@ -34,15 +35,13 @@ export default function RuyiTranslationPanel({ translationState, onTranslationCh
       className="space-y-4"
       data-requirement-id="ruyi-translation-tool-panel"
     >
-      <label className="block">
-        <span className="mb-1 block text-sm text-gray-500 dark:text-gray-400">待翻译内容</span>
-        <textarea
-          value={translationState.sourceText}
-          onChange={(e) => onTranslationChange({ sourceText: e.target.value })}
-          className="min-h-[72px] w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm leading-6 text-gray-900 outline-none placeholder:text-gray-400 focus:ring-2 focus:ring-theme-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-          placeholder="输入或粘贴需要翻译的内容"
-        />
-      </label>
+      {/* V7.1：翻译面板去掉"待翻译内容"输入——文本直接写在上方输入框，文件翻译通过输入框旁的附件按钮上传 */}
+      <div className="flex items-start gap-2 rounded-lg border border-dashed border-theme-200 bg-theme-50/60 px-3 py-2.5 dark:border-theme-800 dark:bg-theme-900/20">
+        <Paperclip size={14} className="mt-0.5 flex-shrink-0 text-theme-500" />
+        <p className="text-xs leading-5 text-[#606266] dark:text-[#cfd3dc]">
+          文件翻译：点击输入框右侧的<span className="font-semibold text-theme-700 dark:text-theme-300"> 回形针按钮 </span>上传文档（docx/pdf/pptx/xlsx 等），选择语言后发送即可翻译文件；短文本可直接粘贴在上方输入框。
+        </p>
+      </div>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <label className="block">
           <span className="mb-1 block text-sm text-gray-500 dark:text-gray-400">源语言</span>

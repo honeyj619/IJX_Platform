@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Info, MapPin, Paperclip, UserPlus, Video, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Info, MapPin, Video, X } from 'lucide-react';
 import ParticipantSelector, { type ParticipantSelection } from '../components/ParticipantSelector';
 import RoomPickerDialog, { type RoomPickerItem } from '../components/RoomPickerDialog';
 import Modal from '../components/interaction/Modal';
@@ -172,6 +172,7 @@ export default function ScheduleTaskWindow() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [successText, setSuccessText] = useState('');
+  const [confirmClose, setConfirmClose] = useState(false);
 
   const isMissingTarget = Boolean(meetingId && !meeting) || Boolean(eventId && !calendarEvent);
   const selectedRoom = calendarPickerRooms.find((room) => room.id === draft.roomId);
@@ -236,6 +237,12 @@ export default function ScheduleTaskWindow() {
     navigate(safeReturnTo, { replace: true });
   };
 
+  /** 关闭入口统一走草稿保护；标题栏、Esc、底部取消共用同一逻辑 */
+  const requestClose = () => {
+    if (isDirty) setConfirmClose(true);
+    else closeWindow();
+  };
+
   const save = () => {
     if (submitDisabled || submitting) return;
     setSubmitting(true);
@@ -265,8 +272,8 @@ export default function ScheduleTaskWindow() {
     window.setTimeout(closeWindow, 650);
   };
 
-  const axisStart = 8 * 60;
-  const axisEnd = 23 * 60;
+  const axisStart = 10 * 60;
+  const axisEnd = 24 * 60;
   const axisDuration = axisEnd - axisStart;
   const blockStyle = (start: string, end: string) => {
     const startMinutes = Math.max(axisStart, timeToMinutes(start));
@@ -275,129 +282,139 @@ export default function ScheduleTaskWindow() {
   };
 
   return (
-    <TaskWindowShell title={meetingId || eventId ? '编辑日程' : '创建日程'} isDirty={isDirty} submitLabel="确定" submitDisabled={submitDisabled} submitting={submitting} onSubmit={save} onClose={closeWindow}>
-      <div className="grid h-full min-h-0 grid-cols-[minmax(560px,58fr)_minmax(360px,42fr)] gap-2">
-        <section data-requirement-id="ruyi-meetings-schedule" className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(48,49,51,.06)] dark:bg-[#141414]">
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-28 pt-5 sm:px-8">
+    <TaskWindowShell title={meetingId || eventId ? '编辑日程' : '创建日程'} isDirty={isDirty} onClose={requestClose}>
+      <div className="task-window-grid">
+        <section data-requirement-id="ruyi-meetings-schedule" className="flex min-h-0 flex-col overflow-hidden rounded-[16px] bg-white shadow-[0_1px_3px_rgba(48,49,51,.06)] dark:!bg-[#141414]">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
             {isMissingTarget ? (
               <div className="rounded-lg border border-red-100 bg-red-50 px-5 py-4 text-sm text-red-700">未找到需要编辑的日程，可能已被删除或当前窗口数据已失效。</div>
             ) : (
-              <div className="space-y-5">
-                <Field label="标题" required>
-                  <input autoFocus value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="请输入标题" className="field-control" />
-                </Field>
+              <div className="space-y-6">
+                <input
+                  autoFocus
+                  value={draft.title}
+                  onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+                  placeholder="日程、活动主题"
+                  className="h-10 w-full rounded-lg border-0 bg-[#f5f7fa] px-3 !text-[16px] !font-medium text-[#303133] outline-none transition placeholder:font-normal placeholder:text-[#909399] focus:ring-2 focus:ring-[#b82971]/10 dark:bg-[#262727] dark:text-[#e5eaf3]"
+                />
 
-                <Field label="时间" required>
-                  <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
-                    <input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} className="field-control" />
-                    <div className="relative">
-                      <input type="time" value={draft.startTime} onChange={(event) => setDraft({ ...draft, startTime: event.target.value })} className="field-control w-32 pr-8" />
-                      <Clock size={15} className="pointer-events-none absolute right-2.5 top-3 text-gray-400" />
-                    </div>
-                    <div className="relative">
-                      <input type="time" value={draft.endTime} onChange={(event) => setDraft({ ...draft, endTime: event.target.value })} className="field-control w-32 pr-8" />
-                      <Clock size={15} className="pointer-events-none absolute right-2.5 top-3 text-gray-400" />
-                    </div>
-                  </div>
-                  {invalidTime && <p className="mt-1 text-xs text-red-500">结束时间必须晚于开始时间</p>}
-                </Field>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="周期" required>
-                    <div className="flex gap-2">
-                      <select value={repeatMode} onChange={(event) => handleRepeatModeChange(event.target.value)} className="field-control">
-                        {repeatOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                        <option value="custom">{repeatMode === 'custom' ? getCustomRepeatLabel() : '自定义'}</option>
-                      </select>
-                      {repeatMode === 'custom' && (
-                        <button type="button" onClick={() => setCustomRepeatOpen(true)} className="h-10 shrink-0 rounded-lg border border-theme-200 px-3 text-sm font-medium text-theme-700 hover:bg-theme-50 dark:border-theme-700 dark:text-theme-300">编辑</button>
-                      )}
-                    </div>
-                  </Field>
-                  <Field label="提醒" required>
-                    <select value={draft.reminder} onChange={(event) => setDraft({ ...draft, reminder: event.target.value })} className="field-control">
-                      <option>不提醒</option>
-                      <option>提前5分钟</option>
-                      <option>提前15分钟</option>
-                      <option>提前30分钟</option>
-                      <option>提前1小时</option>
-                    </select>
-                  </Field>
-                </div>
-
-                <Field label="召集人" required>
-                  <input value={draft.organizer} onChange={(event) => setDraft({ ...draft, organizer: event.target.value })} className="field-control" />
-                </Field>
-
-                <div data-requirement-id="custom-20261028-005">
-                  <Field label="参与者" required>
+                <Field label="参与人">
+                  <div data-requirement-id="custom-20261028-005">
                     <ParticipantSelector
                       value={draft.participants}
                       onChange={(participants) => setDraft({ ...draft, participants })}
                       organizerName={draft.organizer.trim() || MAIN_USER_NAME}
                     />
-                  </Field>
-                </div>
+                  </div>
+                </Field>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="会议类型" required>
-                    <select value={draft.meetingType} onChange={(event) => setDraft({ ...draft, meetingType: event.target.value })} className="field-control">
-                      <option value="">请选择会议类型</option>
-                      <option>部门例会</option>
-                      <option>项目会议</option>
-                      <option>评审会议</option>
-                    </select>
-                  </Field>
-                  <Field label="线上会议">
+                <div className="field-grid">
+                  <Field label="日期">
                     <div className="relative">
-                      <button type="button" onClick={() => setOnlineOptionsOpen((open) => !open)} className="field-control flex items-center gap-3 text-left">
-                        <Video size={16} className="shrink-0 text-theme-600" />
-                        <span className="flex-1">{onlineTypeLabels[draft.onlineMeetingType]}</span>
-                        <ChevronDown size={15} className={`shrink-0 text-gray-400 transition-transform ${onlineOptionsOpen ? 'rotate-180' : ''}`} />
-                      </button>
-                      <Popover open={onlineOptionsOpen} onClose={() => setOnlineOptionsOpen(false)} className="absolute left-0 top-12 z-30 w-full overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900">
-                        {(['none', 'ruyi', 'external'] as OnlineMeetingType[]).map((type) => (
-                          <button key={type} type="button" onClick={() => { setDraft({ ...draft, onlineMeetingType: type }); setOnlineOptionsOpen(false); }} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${draft.onlineMeetingType === type ? 'font-medium text-theme-700' : 'text-gray-600 dark:text-gray-200'}`}>
-                            <span className={`h-4 w-4 shrink-0 rounded-full border ${draft.onlineMeetingType === type ? 'border-theme-600 bg-theme-600 shadow-[inset_0_0_0_3px_white]' : 'border-gray-300'}`} />
-                            {onlineTypeLabels[type]}
-                          </button>
-                        ))}
-                      </Popover>
+                      <CalendarDays size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#909399]" />
+                      <input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} className="field-control date-input !pl-9" />
                     </div>
-                    {draft.onlineMeetingType === 'ruyi' && (
-                      <div className="mt-2 flex items-center gap-2 rounded-lg bg-theme-50 px-3 py-2 text-xs text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
-                        <Info size={14} /> 保存日程后自动生成会议号和入会链接
+                  </Field>
+                  <Field label="时间">
+                    <div className="relative">
+                      <Clock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#909399]" />
+                      <div className="field-control flex items-center gap-2 !pl-9 pr-2">
+                        <input type="time" value={draft.startTime} onChange={(event) => setDraft({ ...draft, startTime: event.target.value })} className="time-input w-[76px] bg-transparent text-sm outline-none" />
+                        <span className="text-xs text-[#909399]">至</span>
+                        <input type="time" value={draft.endTime} onChange={(event) => setDraft({ ...draft, endTime: event.target.value })} className="time-input w-[76px] bg-transparent text-sm outline-none" />
                       </div>
-                    )}
-                    {draft.onlineMeetingType === 'external' && (
-                      <div className="mt-2">
-                        <input value={draft.externalMeetingUrl} onChange={(event) => setDraft({ ...draft, externalMeetingUrl: event.target.value })} placeholder="请输入会议链接，例如 https://..." className="field-control" />
-                        {invalidExternalUrl && draft.externalMeetingUrl && <p className="mt-1 text-xs text-red-500">请输入以 http:// 或 https:// 开头的会议链接</p>}
-                      </div>
-                    )}
+                    </div>
+                    {invalidTime && <p className="mt-1 text-xs text-red-500">结束时间必须晚于开始时间</p>}
                   </Field>
                 </div>
 
-                <Field label="会议室">
-                  {draft.roomId ? (
-                    <div className="field-control flex items-center justify-between">
-                      <button type="button" onClick={() => setRoomPickerOpen(true)} className="text-left hover:text-theme-700">{selectedRoom?.id ?? draft.roomId} 会议室</button>
-                      <button type="button" onClick={() => setDraft({ ...draft, roomId: '' })} title="移除会议室" className="text-gray-400 hover:text-gray-700"><X size={16} /></button>
+                <div className="field-grid">
+                  <Field label="重复">
+                    <div className="flex min-w-0 gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <select value={repeatMode} onChange={(event) => handleRepeatModeChange(event.target.value)} className="field-control appearance-none pr-9">
+                          {repeatOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                          <option value="custom">{repeatMode === 'custom' ? getCustomRepeatLabel() : '自定义'}</option>
+                        </select>
+                        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#909399]" />
+                      </div>
+                      {repeatMode === 'custom' && (
+                        <button type="button" onClick={() => setCustomRepeatOpen(true)} className="h-10 shrink-0 rounded-lg border border-[#dcdfe6] px-3 text-sm font-medium text-theme-700 hover:bg-[#f5f7fa] dark:border-[#414243] dark:text-theme-300 dark:hover:bg-[#262727]">编辑</button>
+                      )}
                     </div>
-                  ) : (
-                    <button type="button" onClick={() => setRoomPickerOpen(true)} className="field-control flex items-center justify-center gap-2 border-dashed text-theme-700 hover:border-theme-400">
-                      <CalendarDays size={16} />+ 添加会议室
+                  </Field>
+                  <Field label="提醒">
+                    <div className="relative">
+                      <select value={draft.reminder} onChange={(event) => setDraft({ ...draft, reminder: event.target.value })} className="field-control appearance-none pr-9">
+                        <option>不提醒</option>
+                        <option>提前5分钟</option>
+                        <option>提前15分钟</option>
+                        <option>提前30分钟</option>
+                        <option>提前1小时</option>
+                      </select>
+                      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#909399]" />
+                    </div>
+                  </Field>
+                </div>
+
+                <Field label="会议方式">
+                  <div className="relative">
+                    <button type="button" onClick={() => setOnlineOptionsOpen((open) => !open)} className="field-control flex items-center gap-3 text-left">
+                      <Video size={16} className="shrink-0 text-[#909399]" />
+                      <span className="flex-1">{onlineTypeLabels[draft.onlineMeetingType]}</span>
+                      <ChevronDown size={16} className={`shrink-0 text-[#909399] transition-transform ${onlineOptionsOpen ? 'rotate-180' : ''}`} />
                     </button>
+                    <Popover open={onlineOptionsOpen} onClose={() => setOnlineOptionsOpen(false)} className="absolute left-0 top-12 z-30 w-full overflow-hidden rounded-lg border border-[#e4e7ed] bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900">
+                      {(['none', 'ruyi', 'external'] as OnlineMeetingType[]).map((type) => (
+                        <button key={type} type="button" onClick={() => { setDraft({ ...draft, onlineMeetingType: type }); setOnlineOptionsOpen(false); }} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${draft.onlineMeetingType === type ? 'font-medium text-theme-700' : 'text-gray-600 dark:text-gray-200'}`}>
+                          <span className={`h-4 w-4 shrink-0 rounded-full border ${draft.onlineMeetingType === type ? 'border-theme-600 bg-theme-600 shadow-[inset_0_0_0_3px_white]' : 'border-gray-300'}`} />
+                          {onlineTypeLabels[type]}
+                        </button>
+                      ))}
+                    </Popover>
+                  </div>
+                  {draft.onlineMeetingType === 'ruyi' && (
+                    <div className="mt-2 flex items-center gap-2 rounded-lg bg-theme-50 px-3 py-2 text-xs text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
+                      <Info size={14} /> 保存日程后自动生成会议号和入会链接
+                    </div>
+                  )}
+                  {draft.onlineMeetingType === 'external' && (
+                    <div className="mt-2">
+                      <input value={draft.externalMeetingUrl} onChange={(event) => setDraft({ ...draft, externalMeetingUrl: event.target.value })} placeholder="请输入会议链接，例如 https://..." className="field-control" />
+                      {invalidExternalUrl && draft.externalMeetingUrl && <p className="mt-1 text-xs text-red-500">请输入以 http:// 或 https:// 开头的会议链接</p>}
+                    </div>
                   )}
                 </Field>
+
+                <div className="field-grid">
+                  <Field label="会议室">
+                    {draft.roomId ? (
+                      <div className="field-control flex items-center justify-between gap-2">
+                        <button type="button" onClick={() => setRoomPickerOpen(true)} className="min-w-0 truncate text-left hover:text-theme-700">{selectedRoom?.name ?? `${draft.roomId} 会议室`}</button>
+                        <button type="button" onClick={() => setDraft({ ...draft, roomId: '' })} title="移除会议室" className="shrink-0 text-[#909399] hover:text-[#606266]"><X size={16} /></button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setRoomPickerOpen(true)} className="field-control flex items-center justify-between text-left text-[#909399]">
+                        <span>选择会议室</span>
+                        <ChevronDown size={16} className="shrink-0" />
+                      </button>
+                    )}
+                  </Field>
+                  <Field label="地点">
+                    <div className="relative">
+                      <MapPin size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#909399]" />
+                      <input value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} disabled={Boolean(draft.roomId)} placeholder={draft.roomId ? (selectedRoom?.name ?? '') : '填写其他地点'} className="field-control !pl-9 disabled:bg-[#f5f7fa] dark:disabled:bg-[#262727]" />
+                    </div>
+                  </Field>
+                </div>
 
                 {draft.roomId === '2210' && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-900/40 dark:bg-amber-900/10">
                     <div className="mb-3 flex items-center gap-2 text-sm font-medium text-amber-800 dark:text-amber-200">
                       <Info size={15} /> 2210 会议室需审批，请填写预约缘由
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <Field label="活动类型" required>
+                    <div className="field-grid">
+                      <Field label="活动类型">
                         <div className="flex h-10 items-center gap-4 text-sm">
                           {['工会活动', '党员活动'].map((reason) => (
                             <label key={reason} className="flex items-center gap-2">
@@ -408,11 +425,11 @@ export default function ScheduleTaskWindow() {
                         </div>
                       </Field>
                       {draft.reason === '工会活动' ? (
-                        <Field label="分工会主席" required>
+                        <Field label="分工会主席">
                           <input value={draft.unionChair} onChange={(event) => setDraft({ ...draft, unionChair: event.target.value })} placeholder="请选择分工会主席" className="field-control" />
                         </Field>
                       ) : (
-                        <Field label="党支部书记" required>
+                        <Field label="党支部书记">
                           <input value={draft.partySecretary} onChange={(event) => setDraft({ ...draft, partySecretary: event.target.value })} placeholder="请选择党支部书记" className="field-control" />
                         </Field>
                       )}
@@ -420,65 +437,52 @@ export default function ScheduleTaskWindow() {
                   </div>
                 )}
 
-                <Field label="地点（选填）">
-                  <div className="relative">
-                    <MapPin size={16} className="pointer-events-none absolute left-3 top-3 text-gray-400" />
-                    <input value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} disabled={Boolean(draft.roomId)} placeholder={draft.roomId ? `${selectedRoom?.name ?? ''}` : '请输入地点'} className="field-control pl-9 disabled:bg-gray-50" />
-                  </div>
-                </Field>
-
-                <Field label="描述（选填）">
-                  <textarea value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} rows={4} placeholder="请输入描述" className="field-control h-auto resize-none py-3" />
-                </Field>
-
-                <Field label="会议附件">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => setDraft({ ...draft, attachmentNames: [...draft.attachmentNames, `会议附件${draft.attachmentNames.length + 1}.pdf`] })} className="flex h-10 items-center gap-2 rounded-lg border border-gray-200 px-4 text-sm text-gray-600 hover:border-theme-400 hover:text-theme-700 dark:border-gray-700 dark:text-gray-200">
-                      <Paperclip size={15} />添加会议附件
-                    </button>
-                    <span className="text-xs text-gray-400">最多上传10个</span>
-                    {draft.attachmentNames.map((name) => <span key={name} className="rounded bg-gray-100 px-2.5 py-1 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">{name}</span>)}
-                  </div>
+                <Field label="描述">
+                  <textarea value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="补充会议议题或日程说明" className="field-control min-h-[96px] resize-y py-2.5" />
                 </Field>
               </div>
             )}
           </div>
+          <div className="task-window-footer flex shrink-0 items-center justify-end gap-3 border-t border-[#e4e7ed] bg-white px-6 dark:border-[#414243] dark:!bg-[#141414]">
+            <button type="button" onClick={requestClose} className="h-10 min-w-20 rounded-lg border border-[#dcdfe6] bg-white px-5 text-sm font-medium text-[#303133] hover:bg-[#f5f7fa] dark:border-[#414243] dark:!bg-[#141414] dark:text-[#e5eaf3] dark:hover:bg-[#262727]">取消</button>
+            <button type="button" onClick={save} disabled={submitDisabled || submitting} className="h-10 min-w-20 rounded-lg bg-theme-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-theme-600 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-white dark:disabled:bg-gray-700">{submitting ? '提交中…' : '提交'}</button>
+          </div>
         </section>
 
-        <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(48,49,51,.06)] dark:bg-[#141414]">
-          <div className="flex h-[74px] shrink-0 items-center gap-3 border-b border-[#e4e7ed] px-6 dark:border-[#414243]">
-            <button type="button" onClick={() => setDraft({ ...draft, date: today() })} className="h-10 rounded-lg border border-[#dcdfe6] px-4 text-sm font-medium">今天</button>
-            <button type="button" onClick={() => setDraft({ ...draft, date: shiftDate(draft.date, -1) })} className="rounded p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"><ChevronLeft size={20} /></button>
-            <button type="button" onClick={() => setDraft({ ...draft, date: shiftDate(draft.date, 1) })} className="rounded p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"><ChevronRight size={20} /></button>
-            <span className="ml-1 text-base font-semibold">{formatDateLabel(draft.date)}</span>
+        <aside className="flex min-h-0 flex-col overflow-hidden rounded-[16px] bg-white shadow-[0_1px_3px_rgba(48,49,51,.06)] dark:!bg-[#141414]">
+          <div className="task-window-toolbar flex shrink-0 items-center gap-1.5 border-b border-[#e4e7ed] px-4 dark:border-[#414243]">
+            <button type="button" onClick={() => setDraft({ ...draft, date: today() })} className="h-10 shrink-0 rounded border border-[#dcdfe6] px-3 text-sm font-medium hover:bg-[#f5f7fa] dark:border-[#414243] dark:hover:bg-[#262727]">今天</button>
+            <button type="button" onClick={() => setDraft({ ...draft, date: shiftDate(draft.date, -1) })} title="前一天" className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#606266] hover:bg-[#f5f7fa] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"><ChevronLeft size={18} /></button>
+            <button type="button" onClick={() => setDraft({ ...draft, date: shiftDate(draft.date, 1) })} title="后一天" className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#606266] hover:bg-[#f5f7fa] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"><ChevronRight size={18} /></button>
+            <span className="ml-1 min-w-0 truncate text-sm font-semibold">{formatDateLabel(draft.date)}</span>
+            <ChevronDown size={15} className="timeline-date-caret shrink-0 text-[#909399]" aria-hidden="true" />
           </div>
-          <div className="flex h-[92px] shrink-0 items-center gap-3 border-b border-[#e4e7ed] px-6 dark:border-[#414243]">
-            <span className="text-xs text-[#909399]">GMT+8</span>
-            <img src={MAIN_USER_AVATAR} alt={MAIN_USER_NAME} className="ml-4 h-11 w-11 rounded-full object-cover" />
-            <div className="min-w-0">
-              <div className="text-sm font-medium">{MAIN_USER_NAME}</div>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {draft.participants.slice(0, 3).map((item) => <span key={item.id} className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500 dark:bg-gray-800 dark:text-gray-300">{item.label}</span>)}
-                {draft.participants.length > 3 && <span className="text-[10px] text-gray-400">+{draft.participants.length - 3}</span>}
+          <div className="flex min-h-[68px] shrink-0 items-center gap-3 border-b border-[#e4e7ed] px-5 py-3 dark:border-[#414243]">
+            <span className="w-14 shrink-0 text-xs text-[#909399]">GMT+8</span>
+            <img src={MAIN_USER_AVATAR} alt={MAIN_USER_NAME} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-semibold">{MAIN_USER_NAME}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                {draft.participants.slice(0, 2).map((item) => <span key={item.id} className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500 dark:bg-gray-800 dark:text-gray-300">{item.label}</span>)}
+                {draft.participants.length > 2 && <span className="text-[10px] text-gray-400">+{draft.participants.length - 2}</span>}
+                {draft.participants.length === 0 && <span className="text-[10px] text-[#909399]">添加参与人后显示忙闲</span>}
               </div>
             </div>
-            <UserPlus size={17} className="ml-auto text-gray-400" />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-            <div className="relative h-[900px] min-h-full border-l border-[#e4e7ed] pl-16 dark:border-[#414243]">
-              {Array.from({ length: 16 }, (_, index) => 8 + index).map((hour) => (
-                <div key={hour} className="relative h-[60px] border-b border-[#e4e7ed] dark:border-[#414243]">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">
+            <div className="relative ml-16 mr-2">
+              {Array.from({ length: 14 }, (_, index) => 10 + index).map((hour) => (
+                <div key={hour} className="timeline-row relative border-b border-[#e4e7ed] dark:border-[#414243]">
                   <span className="absolute -left-14 -top-2 text-xs text-[#909399]">{pad(hour)}:00</span>
                 </div>
               ))}
-              <div className="absolute left-16 right-2 rounded-md border border-theme-300 bg-theme-100/80 px-2 py-1 text-xs text-theme-800" style={blockStyle(draft.startTime, draft.endTime)}>
+              <div className="absolute left-0 right-2 overflow-hidden rounded-md border-l-2 border-theme-500 bg-theme-50/80 px-2 py-1 text-xs text-theme-800 dark:bg-theme-900/30 dark:text-theme-200" style={blockStyle(draft.startTime, draft.endTime)}>
                 <div className="truncate font-medium">{draft.title || '当前日程'}</div>
                 <div>{draft.startTime}-{draft.endTime}</div>
               </div>
               {busyMeetings.map((item) => (
-                <div key={item.id} className="absolute left-[45%] right-2 overflow-hidden rounded-md bg-gray-200/90 px-2 py-1 text-[11px] text-gray-600 dark:bg-gray-700/80 dark:text-gray-300" style={blockStyle(item.scheduledStart.slice(11, 16), item.scheduledEnd.slice(11, 16))}>
-                  <div className="truncate font-medium">{item.title}</div>
-                  <div>{item.scheduledStart.slice(11, 16)}-{item.scheduledEnd.slice(11, 16)}</div>
+                <div key={item.id} className="absolute left-0 right-2 overflow-hidden rounded-md bg-[#EBEDF0] px-2 py-1 text-[11px] text-[#606266] dark:bg-[#39393A] dark:text-[#CFD3DC]" style={blockStyle(item.scheduledStart.slice(11, 16), item.scheduledEnd.slice(11, 16))} title={`${item.title} ${item.scheduledStart.slice(11, 16)}-${item.scheduledEnd.slice(11, 16)}`}>
+                  <div className="truncate">{item.title}</div>
                 </div>
               ))}
             </div>
@@ -505,8 +509,8 @@ export default function ScheduleTaskWindow() {
         widthClassName="max-w-[480px]"
         footer={(
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setCustomRepeatOpen(false)} className="h-9 rounded border border-gray-200 px-5 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-200">取消</button>
-            <button type="button" onClick={() => { setRepeatMode('custom'); setCustomRepeatOpen(false); }} className="h-9 rounded bg-theme-600 px-5 text-sm font-medium text-white hover:bg-theme-700">确定</button>
+            <button type="button" onClick={() => setCustomRepeatOpen(false)} className="h-10 rounded-lg border border-[#dcdfe6] px-5 text-sm text-[#303133] dark:border-[#414243] dark:text-[#e5eaf3]">取消</button>
+            <button type="button" onClick={() => { setRepeatMode('custom'); setCustomRepeatOpen(false); }} className="h-10 rounded-lg bg-theme-500 px-5 text-sm font-medium text-white hover:bg-theme-600">确定</button>
           </div>
         )}
       >
@@ -564,16 +568,31 @@ export default function ScheduleTaskWindow() {
         </div>
       </Modal>
 
+      <Modal
+        open={confirmClose}
+        title="放弃未保存的修改？"
+        onClose={() => setConfirmClose(false)}
+        widthClassName="max-w-[480px]"
+        footer={(
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setConfirmClose(false)} className="h-10 rounded-lg border border-[#dcdfe6] px-5 text-sm text-[#303133] dark:border-[#414243] dark:text-[#e5eaf3]">继续编辑</button>
+            <button type="button" onClick={closeWindow} className="h-10 rounded-lg bg-red-600 px-5 text-sm font-medium text-white hover:bg-red-700">放弃修改</button>
+          </div>
+        )}
+      >
+        <p className="px-6 py-5 text-sm leading-6 text-[#606266] dark:text-[#cfd3dc]">当前内容尚未保存，关闭窗口后本次修改将丢失。</p>
+      </Modal>
+
       {successText && <div className="fixed left-1/2 top-16 z-[130] -translate-x-1/2 rounded-lg bg-gray-900 px-5 py-3 text-sm text-white shadow-xl">{successText}</div>}
     </TaskWindowShell>
   );
 }
 
-function Field({ label, children, required = false }: { label: string; children: React.ReactNode; required?: boolean }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block">
-      <span className={`mb-2 block text-sm font-medium text-[#303133] dark:text-[#e5eaf3] ${required ? "before:mr-0.5 before:text-red-500 before:content-['*']" : ''}`}>{label}</span>
+    <div className="block">
+      <span className="mb-2 block text-sm font-semibold text-[#303133] dark:text-[#e5eaf3]">{label}</span>
       {children}
-    </label>
+    </div>
   );
 }

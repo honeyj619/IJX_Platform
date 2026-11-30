@@ -794,12 +794,16 @@ export default function AdvisorWorkbench({ onBack }: { onBack?: () => void }) {
   };
 
   const handleBack = () => {
+    // V7.1：生成过程中锁定返回聊天窗口（防半途中断；可切换其他会话，生成不中断）
+    if (stage === 'generating') return;
     if (onBack) {
       onBack();
       return;
     }
     navigate(returnTo || '/pc_client/ruyi-zone');
   };
+
+  const backLocked = stage === 'generating';
 
   const handleWriteBack = () => {
     if (!returnTo) return;
@@ -1746,7 +1750,7 @@ export default function AdvisorWorkbench({ onBack }: { onBack?: () => void }) {
     <div className="relative flex h-full min-h-0 flex-col bg-[#f6f7f9] text-gray-900">
       {toast && <div className="fixed left-1/2 top-20 z-[90] -translate-x-1/2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white shadow-xl">{toast}</div>}
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-4">
-        <div className="flex min-w-0 items-center gap-3"><button onClick={handleBack} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200" title="返回如意空间"><ArrowLeft size={18} /></button><div className="min-w-0"><div className="flex items-center gap-1.5 text-xs text-gray-500"><button type="button" onClick={handleBack} className="transition-colors hover:text-theme-700 hover:underline">如意空间</button><span className="text-gray-300">/</span><span className="text-gray-600">参谋师工作台</span></div><div className="truncate text-sm font-semibold text-gray-900">{draft.title || '汇报工作台'}</div></div></div>
+        <div className="flex min-w-0 items-center gap-3"><button onClick={handleBack} disabled={backLocked} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent" title={backLocked ? "生成过程中不可返回聊天窗口，可切换其他会话，生成不会中断" : "返回如意空间"}><ArrowLeft size={18} /></button><div className="min-w-0"><div className="flex items-center gap-1.5 text-xs text-gray-500"><button type="button" onClick={handleBack} disabled={backLocked} className="transition-colors hover:text-theme-700 hover:underline disabled:cursor-not-allowed disabled:opacity-40">如意空间</button><span className="text-gray-300">/</span><span className="text-gray-600">参谋师工作台</span></div><div className="truncate text-sm font-semibold text-gray-900">{draft.title || '汇报工作台'}</div></div></div>
         <button onClick={() => navigate('/pc_client/work-report')} className="ml-auto shrink-0 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-600 hover:border-theme-200 hover:bg-theme-50 hover:text-theme-700" title="查看工作汇报页面">所有汇报</button>
       </header>
 

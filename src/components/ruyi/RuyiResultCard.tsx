@@ -11,14 +11,14 @@ const typeIcon: Record<RuyiResultReference["type"], React.ReactNode> = {
 
 /**
  * V4：会话内成果卡。
- * 打开成果不再跳工作台——操作收敛为 预览（Modal）/ 下载 / 重新生成（工具锁定会话）/ 删除（已完成后允许）。
+ * 操作：预览（弹框展示生成文件）/ 下载 / 重新生成（进入对应功能工作台，预填上次参数）/ 删除（已完成后允许）。
  * 回流快照（参数/模板/大纲）直接渲染在卡片内。
  */
 interface RuyiResultCardProps {
   result: RuyiResultReference;
   onPreview: () => void;
   onDownload: () => void;
-  /** 工具锁定会话展示"重新生成"（展开对应工具输入 UI） */
+  /** 有工作台的能力展示"重新生成"（跳转对应工作台并预填上次参数） */
   onRegenerate?: () => void;
   onDelete?: () => void;
 }
@@ -38,7 +38,7 @@ export default function RuyiResultCard({ result, onPreview, onDownload, onRegene
         </span>
         <div className="min-w-0 flex-1">
           <h4 className="truncate text-sm font-semibold text-gray-500 dark:text-gray-400">已删除成果</h4>
-          <p className="mt-0.5 text-xs text-gray-400">该成果已被删除，可在 AI 成果中心查看记录。</p>
+          <p className="mt-0.5 text-xs text-gray-400">该成果已被删除，不再展示在成果列表中。</p>
         </div>
       </div>
     );

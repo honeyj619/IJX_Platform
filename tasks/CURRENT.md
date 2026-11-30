@@ -71,3 +71,11 @@
 - 保留主仓 `ScheduleTaskWindow.tsx`（含 `ParticipantSelector` 双入口与 2210 审批字段），仅把 `closeWindow` 由 `window.close()` 改为按 `returnTo` 返回来源页，以适配同页窗口；未采用 Codex 的精简重写版（该版用 `ContactPicker` 替代双入口，会回退需求 `custom-20261028-005`）。
 - `package.json` 未整体覆盖：保留主仓 `check:participants`、`audit`、`cleanup` 等脚本，仅追加任务窗口两条。
 - 上一轮遗留项（会议中心切窗口、`custom-20261028-005` route 改为 `/pc_client/calendar/create`）已在合并中一并生效。
+
+## 2026-11-27 日程弹框按 UI 规范 v1.4 落地
+
+- 依据 `docs/UI_DESIGN_GUIDELINES.md` v1.4 §5.1，任务窗口改为 `56px` 品牌氛围标题栏 + 双工作面 + 主任务面底部操作；窗口填满可用舞台，不锁定 `1440×960`，宽窗并列、`<900px` 上下堆叠。
+- 表单按设计稿重排：主题 → 参与人 → 日期/时间 → 重复/提醒 → 会议方式 → 会议室/地点 → 描述；控件统一 `40px`，字段用 `repeat(auto-fit, minmax(220px, 1fr))` 自适应单列/双列。
+- 右侧时间轴改为 `10:00–24:00`，行高 `clamp(44px, 5.2vh, 52px)`；标题栏、底部操作和时间轴分别固定/独立滚动。
+- 保留参与者双入口、会议室选择、自定义重复、2210 审批字段和草稿保护；移除未参与保存的会议类型/附件装饰字段。
+- 验证：`check:types` 通过；`check:task-window` 通过；`check:task-window:browser` 19 项通过（含 1024 双栏/800 单栏自适应）；`check:participants` 37/37 通过；1440/1280/1024/800 浏览器截图检查无横向溢出、无重叠。

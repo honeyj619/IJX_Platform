@@ -88,16 +88,18 @@ export function getRuyiCapability(id: string): RuyiCapability | undefined {
 }
 
 /** 如意空间「智能体调用」注册表：同一会话同一时间只调用一个智能体 */
-export type RuyiAgentIconKey = 'sparkles' | 'book-open' | 'users';
+export type RuyiAgentIconKey = 'sparkles' | 'book-open' | 'users' | 'monitor-cog';
 
 export interface RuyiAgent {
-  id: 'ruyi-assistant' | 'iknow' | 'hr-xiaofu';
+  id: 'ruyi-assistant' | 'iknow' | 'hr-xiaofu' | 'it-service';
   name: string;
   description: string;
   iconKey: RuyiAgentIconKey;
   /** null 表示回到如意助手普通问答（不激活任何专业能力） */
   capabilityId: RuyiCapability['id'] | null;
   promptPlaceholder: string;
+  /** V7.1：新对话首页问候语（按智能体展示；插件 tab 仅如意助手可用） */
+  greeting: string;
   samplePrompts: string[];
 }
 
@@ -109,6 +111,7 @@ export const ruyiAgents: RuyiAgent[] = [
     iconKey: 'sparkles',
     capabilityId: null,
     promptPlaceholder: '你想问我什么呢？',
+    greeting: '我是如意助手，可以直接描述工作需求，或在下方选择公文、PPT、参谋、翻译插件配置参数后一起发送。',
     samplePrompts: [
       '我还有什么流程没有处理？',
       '帮我生成本周工作汇报',
@@ -123,6 +126,7 @@ export const ruyiAgents: RuyiAgent[] = [
     iconKey: 'book-open',
     capabilityId: 'iknow',
     promptPlaceholder: '例如：差旅报销标准是什么？',
+    greeting: '我是 iKnow，专注企业知识检索与制度问答，回答会附知识库来源，可直接提问。',
     samplePrompts: [
       '差旅报销标准是什么？',
       '项目立项申请流程是什么？',
@@ -137,11 +141,27 @@ export const ruyiAgents: RuyiAgent[] = [
     iconKey: 'users',
     capabilityId: 'hr-xiaofu',
     promptPlaceholder: '例如：我今年还有几天年假？',
+    greeting: '我是人力小福，为你解答考勤、休假、薪酬等人资服务问题，可直接提问。',
     samplePrompts: [
       '我今年还有几天年假？',
       '上月考勤有异常吗？',
       '如何申请在职证明？',
       '薪资发放时间是几号？',
+    ],
+  },
+  {
+    id: 'it-service',
+    name: 'IT服务助手',
+    description: 'IT问题反馈与自助指引',
+    iconKey: 'monitor-cog',
+    capabilityId: 'it-service',
+    promptPlaceholder: '例如：VPN无法连接，帮我反馈',
+    greeting: '我是 IT服务助手，帮你反馈 IT 问题、提供自助排障指引，可直接描述故障现象。',
+    samplePrompts: [
+      'VPN无法连接，帮我反馈',
+      '如何申请安装办公软件？',
+      '电脑连不上打印机怎么办？',
+      '帮我重置OA密码',
     ],
   },
 ];

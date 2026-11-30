@@ -3,7 +3,7 @@ import { RUYI_ASSISTANT_AVATAR } from '../../data/people';
 import type { RuyiMessage, RuyiMessageActionType } from "../../types/ruyi";
 import { useRuyiStore } from "../../store/ruyiStore";
 import { Loader2, Copy, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink, Check, X, Play, Pencil, BookOpen, Users, ArrowRight } from "lucide-react";
-import { getRuyiAgentByCapabilityId } from "../../data/ruyiCapabilities";
+import { getRuyiAgentByCapabilityId, getRuyiCapability } from "../../data/ruyiCapabilities";
 import { Link } from "react-router-dom";
 import RuyiResultCard from "./RuyiResultCard";
 import RuyiConfirmationMessage from "./RuyiConfirmationMessage";
@@ -145,12 +145,12 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
         </div>
         <div className="max-w-3xl flex-1">
           <p className="mb-3 leading-7 text-gray-900 dark:text-gray-100">{message.content}</p>
-          {/* V4：打开成果不再跳工作台——预览/下载/重新生成统一走新动作 */}
+          {/* V4：打开成果不再跳工作台——预览/下载/重新生成统一走新动作；重新生成仅对有工作台的能力展示 */}
           <RuyiResultCard
             result={result}
             onPreview={() => onAction("preview-result", message)}
             onDownload={() => onAction("download-result", message)}
-            onRegenerate={() => onAction("regenerate-with-tool", message)}
+            onRegenerate={getRuyiCapability(result.capabilityId)?.workbenchPath ? () => onAction("regenerate-with-tool", message) : undefined}
           />
           {renderActions()}
         </div>

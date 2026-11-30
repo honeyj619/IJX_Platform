@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { RuyiCapability, RuyiMessage, RuyiMessageActionType, RuyiMessageFeedback, RuyiCapabilitySubmission, RuyiGenerationSnapshot } from "../types/ruyi";
+import type { RuyiCapability, RuyiMessage, RuyiMessageActionType, RuyiMessageFeedback, RuyiCapabilitySubmission } from "../types/ruyi";
 import { canOpenRuyiResult } from "../utils/ruyiResultPresentation";
 import { useRuyiStore, RUYI_MAIN_OWNER_ID } from "../store/ruyiStore";
 import {
@@ -25,13 +25,13 @@ import {
 
 
 import RuyiConversationSidebar from "../components/ruyi/RuyiConversationSidebar";
+import RuyiResultSidebar from "../components/ruyi/RuyiResultSidebar";
 import RuyiAssistantHome from "../components/ruyi/RuyiAssistantHome";
-import { DEFAULT_RUYI_SHOWCASE_CONVERSATION_ID } from "../data/ruyiShowcaseConversations";
 import {
   createInitialPanelDrafts,
   type RuyiPanelDrafts,
 } from "../components/ruyi/capability/RuyiCapabilityPanel";
-import { FIXED_SYSTEM_CONVERSATION_ID, ruyiDemoScenarioDefinitions, type RuyiDemoScenarioId } from "../data/ruyiDemoScenarios";
+import { ruyiDemoScenarioDefinitions, FIXED_SYSTEM_CONVERSATION_ID, type RuyiDemoScenarioId } from "../data/ruyiDemoScenarios";
 // P2：三大工作台懒加载，降低主包体积
 const DocumentEditor = lazy(() => import("./DocumentEditor"));
 const PresentationWorkbench = lazy(() => import("./PresentationWorkbench"));
@@ -149,29 +149,14 @@ export default function RuYiZone() {
   const resultCenterPath = /\/ruyi-zone\/results\/?$/.test(pathname);
   // V5 草稿会话：新对话/切换智能体进入草稿窗口，首条真实消息才落库进历史
   const isDraftPath = /\/ruyi-zone\/draft\/?$/.test(pathname);
-  // V3.4：/ruyi-zone 根路径默认打开最近预置会话（无 history 参数；预置被删则最近会话；全无则新建空白）
+  // V6：/ruyi-zone 根路径（首次访问/回主页）默认进入「新对话」草稿窗口，不自动打开历史会话（demo 场景除外）
   const defaultOpenAppliedRef = useRef(false);
   useEffect(() => {
     if (demoScenarioId || defaultOpenAppliedRef.current) return;
     if (routeConversationId || resultCenterPath || isDraftPath) { defaultOpenAppliedRef.current = true; return; }
     if (documentWorkspacePath || presentationWorkspacePath || advisorWorkspacePath) return;
     defaultOpenAppliedRef.current = true;
-    const state = useRuyiStore.getState();
-    if (state.conversations[DEFAULT_RUYI_SHOWCASE_CONVERSATION_ID]) {
-      navigate(`/pc_client/ruyi-zone/conversations/${DEFAULT_RUYI_SHOWCASE_CONVERSATION_ID}`);
-      return;
-    }
-    const owner = state.users[ownerId];
-    const fallback = owner?.conversationIds
-      .map((id) => state.conversations[id])
-      .filter((c): c is NonNullable<typeof c> => !!c && c.id !== FIXED_SYSTEM_CONVERSATION_ID)
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
-    if (fallback) {
-      navigate(`/pc_client/ruyi-zone/conversations/${fallback.id}`);
-    } else {
-      const conv = state.createConversation(ownerId);
-      navigate(`/pc_client/ruyi-zone/conversations/${conv.id}`);
-    }
+    navigate("/pc_client/ruyi-zone/draft");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeConversationId, resultCenterPath, demoScenarioId]);
 
@@ -185,25 +170,8 @@ export default function RuYiZone() {
   const [capabilitySubmitting, setCapabilitySubmitting] = useState(false);
   const handlePanelDraftChange = (patch: Partial<RuyiPanelDrafts>) =>
     setPanelDrafts((prev) => ({ ...prev, ...patch }));
-  // V5：工具锁定会话的"重新生成"展开态（临时展开对应工具输入 UI，预填快照参数）
-  const [regenerateToolOpen, setRegenerateToolOpen] = useState(false);
   // V4：成果预览弹框（会话内成果卡）
   const [previewResultId, setPreviewResultId] = useState<string | null>(null);
-
-  // V5：草稿窗口预选智能体（?agent=）——进入草稿或切换参数时同步本地选择态
-  const draftAgentAppliedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!isDraftPath) {
-      draftAgentAppliedRef.current = null;
-      return;
-    }
-    const agentParam = new URLSearchParams(location.search).get('agent');
-    const key = agentParam ?? '';
-    if (draftAgentAppliedRef.current === key) return;
-    draftAgentAppliedRef.current = key;
-    setActiveCapabilityId((agentParam as RuyiCapability['id']) ?? null);
-    setRegenerateToolOpen(false);
-  }, [isDraftPath, location.search]);
 
   // 工作台状态（保留以维持 /document、/presentation、/advisor 可渲染）
   const [showEditor, setShowEditor] = useState(false);
@@ -294,11 +262,25 @@ export default function RuYiZone() {
   );
 
   const handleConversationSend = (conversationId: string, text?: string) => {
-    const content = (text ?? input).trim();
+    const suffix = inputAttachments.length > 0 ? `（附件：${inputAttachments.join("、")}）` : "";
+    const content = ((text ?? input).trim() + suffix).trim();
     if (!content) return;
     sendToConversation(conversationId, content);
     setInput("");
+    setInputAttachments([]);
   };
+
+  /** V7.1：统一附件上传——发送按钮旁回形针入口，点击打开文件选择；所选文件随下一次发送一起提交（所有工具可用） */
+  const attachmentInputRef = useRef<HTMLInputElement | null>(null);
+  const [inputAttachments, setInputAttachments] = useState<string[]>([]);
+  const handleUploadAttachment = () => attachmentInputRef.current?.click();
+  const handleAttachmentsPicked = (files: FileList | null) => {
+    if (!files?.length) return;
+    const names = Array.from(files).map((f) => f.name);
+    setInputAttachments((prev) => Array.from(new Set([...prev, ...names])));
+  };
+  const handleRemoveAttachment = (name: string) =>
+    setInputAttachments((prev) => prev.filter((n) => n !== name));
 
   /** V3/V3.6.1：统一能力提交——创作类插件提交直达工作台；其余写入会话 */
   const handleSubmitCapability = (submission: RuyiCapabilitySubmission, targetConversationId?: string) => {
@@ -306,11 +288,17 @@ export default function RuYiZone() {
     if (!capability) return;
     setCapabilitySubmitting(true);
     try {
+      // V7.1：合并输入态附件（回形针上传）——所有工具均随提交携带
+      const merged: RuyiCapabilitySubmission = {
+        ...submission,
+        attachments: Array.from(new Set([...submission.attachments, ...inputAttachments])),
+      };
       const isCreative = capability.mode === "creative" && capability.workbenchPath;
       if (targetConversationId) {
         // 会话内提交
-        store.submitCapability(targetConversationId, submission);
+        store.submitCapability(targetConversationId, merged);
         setInput("");
+        setInputAttachments([]);
         if (isCreative) {
           // V3.6.1：插件提交直达工作台（参数已预写上下文）——退出面板并导航
           store.selectCapability(targetConversationId, null);
@@ -319,8 +307,9 @@ export default function RuYiZone() {
       } else {
         // 首页提交：创建新会话 → 一次完整能力提交写入
         const conv = store.createConversation(ownerId);
-        store.submitCapability(conv.id, submission);
+        store.submitCapability(conv.id, merged);
         setInput("");
+        setInputAttachments([]);
         setActiveCapabilityId(null);
         if (isCreative) {
           // V3.6.1：直达工作台
@@ -335,7 +324,8 @@ export default function RuYiZone() {
   };
 
   const handleHomeSend = () => {
-    const content = input.trim();
+    const suffix = inputAttachments.length > 0 ? `（附件：${inputAttachments.join("、")}）` : "";
+    const content = (input.trim() + suffix).trim();
     if (!content) return;
     // 首页普通问答：保持原有发送方式（未激活能力时）
     const conv = store.createConversation(ownerId);
@@ -344,6 +334,7 @@ export default function RuYiZone() {
     }
     sendToConversation(conv.id, content);
     setInput("");
+    setInputAttachments([]);
     setActiveCapabilityId(null);
     navigateInZone(`/pc_client/ruyi-zone/conversations/${conv.id}`);
   };
@@ -355,13 +346,11 @@ export default function RuYiZone() {
     setShowEditor(false);
     setEmbedEditorInRuyiZone(false);
     setShowPresentationEditor(false);
-    setRegenerateToolOpen(false);
     navigateInZone("/pc_client/ruyi-zone/draft");
   };
 
   const handleSelectConversation = (id: string) => {
     setInput("");
-    setRegenerateToolOpen(false);
     navigateInZone(`/pc_client/ruyi-zone/conversations/${id}`);
     if (isMobile) setMobileMenuOpen(false);
   };
@@ -370,8 +359,8 @@ export default function RuYiZone() {
     store.renameConversation(id, title);
   };
 
-  const handleDeleteConversation = (id: string) => {
-    store.deleteConversation(id);
+  const handleDeleteConversation = (id: string, options?: { deleteResults?: boolean }) => {
+    store.deleteConversation(id, options);
     if (id === routeConversationId) {
       setInput("");
       navigate("/pc_client/ruyi-zone");
@@ -439,40 +428,15 @@ export default function RuYiZone() {
     }
   };
 
-  /** V5：切换当前调用智能体 = 总是新开聊天窗口（草稿态）。
+  /** V7：切换当前调用智能体 = 总是新开聊天窗口（草稿态）；新对话默认为如意助手（capabilityId=null）。
    *  - 已在草稿窗口：原地切换智能体（草稿没有真实对话，可自由换）；
-   *  - 在具体会话/首页：导航到草稿窗口并预选智能体。 */
+   *  - 在具体会话/首页：导航到草稿窗口并切换智能体（本地状态随组件保留，无需 URL 参数）。 */
   const handleSelectAgent = (capabilityId: RuyiCapability["id"] | null) => {
     setInput("");
-    setRegenerateToolOpen(false);
-    if (isDraftPath) {
-      setActiveCapabilityId(capabilityId);
-      return;
+    setActiveCapabilityId(capabilityId);
+    if (!isDraftPath) {
+      navigate(withDemoParam("/pc_client/ruyi-zone/draft"));
     }
-    const params = new URLSearchParams();
-    if (capabilityId) params.set("agent", capabilityId);
-    if (demoScenarioId) params.set("demo", demoScenarioId);
-    const query = params.toString();
-    navigate(`/pc_client/ruyi-zone/draft${query ? `?${query}` : ""}`);
-  };
-
-  /** V5：把生成快照预填进对应插件的输入面板（重新生成时带入上次参数/模板） */
-  const prefillDraftsFromSnapshot = (capabilityId: RuyiCapability["id"], result: { title: string; snapshot?: RuyiGenerationSnapshot }) => {
-    const snapshot = result.snapshot;
-    if (!snapshot) return;
-    setPanelDrafts((prev) => {
-      if (capabilityId === "document") {
-        return { ...prev, document: { ...prev.document, docTitle: result.title || prev.document.docTitle, selectedTemplate: snapshot.templateName || prev.document.selectedTemplate } };
-      }
-      if (capabilityId === "presentation") {
-        return { ...prev, presentation: { ...prev.presentation, topic: result.title || prev.presentation.topic, template: snapshot.templateName || prev.presentation.template } };
-      }
-      if (capabilityId === "advisor") {
-        const target = snapshot.paramsSummary.find((p) => p.label === "汇报对象")?.value;
-        return { ...prev, advisor: { ...prev.advisor, analysisTarget: target || prev.advisor.analysisTarget } };
-      }
-      return prev;
-    });
   };
 
   const handleMessageAction = (type: RuyiMessageActionType, message: RuyiMessage, payload?: { reason?: RuyiMessageFeedback["reason"]; taskId?: string; resolvedDate?: string; dateText?: string; [key: string]: unknown }) => {
@@ -573,16 +537,21 @@ export default function RuYiZone() {
         break;
       }
       case "regenerate-with-tool": {
-        // V5：工具锁定会话的重新生成——展开对应工具输入 UI（预填生成快照参数）
+        // V6.1：重新生成——直接进入对应功能工作台（携带来源会话 + 预填上次提交参数）
         const regenResult = message.resultId ? store.getResultById(message.resultId) : null;
-        const regenConversation = routeConversationId ? store.getConversationById(routeConversationId) : null;
-        const lockedCapabilityId = regenConversation?.activeCapabilityId ?? regenResult?.capabilityId;
-        if (!regenResult || !regenConversation || regenResult.status !== "completed") break;
-        if (lockedCapabilityId) {
-          store.selectCapability(regenConversation.id, lockedCapabilityId);
-          prefillDraftsFromSnapshot(lockedCapabilityId, regenResult);
-        }
-        setRegenerateToolOpen(true);
+        if (!regenResult || regenResult.status !== "completed") break;
+        const regenCapability = getRuyiCapability(regenResult.capabilityId);
+        if (!regenCapability?.workbenchPath) break; // 翻译等无工作台能力不提供跳转
+        const regenSourceId = routeConversationId ?? regenResult.conversationId ?? FIXED_SYSTEM_CONVERSATION_ID;
+        const regenWorkbenchCap = regenCapability.id as "document" | "presentation" | "advisor";
+        // 预填链路与 open-workbench 一致：优先取向上最近一条同能力用户提交消息的 capabilitySubmission
+        const regenMessages = store.getConversationMessages(regenSourceId);
+        const regenMessageIndex = regenMessages.findIndex((m) => m.id === message.id);
+        const regenUserMessage = regenMessageIndex >= 0
+          ? regenMessages.slice(0, regenMessageIndex + 1).reverse().find((m) => m.sender === "user" && m.capabilitySubmission?.capabilityId === regenCapability.id)
+          : undefined;
+        store.saveWorkbenchLaunchContext(regenSourceId, regenWorkbenchCap, regenUserMessage?.id);
+        navigate(withDemoParam(`${regenCapability.workbenchPath}?sourceConversationId=${regenSourceId}`));
         break;
       }
       case "open-route": {
@@ -897,7 +866,7 @@ export default function RuYiZone() {
   }
 
   return (
-    <div className="flex h-full bg-gradient-to-br from-gray-50 via-white to-theme-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+    <div className="flex h-full flex-col bg-gradient-to-br from-gray-50 via-white to-theme-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
       {/* ?demo= 边界验收提示条（仅场景名 + 退出；不做场景留存） */}
       {demoScenarioId && (
         <div
@@ -918,30 +887,53 @@ export default function RuYiZone() {
         </button>
       )}
 
+      {/* V7.2：视图切换工具栏——tab 独立于内容区之外（工作门户 Enterprise 工具栏同款构成）；
+          切换时内容区连同导航栏一起切换：如意空间视图=对话导航栏，AI 成果视图=成果导航栏（布局规范一致） */}
+      <div className="flex items-center justify-between border-b border-[var(--ui-border)] bg-[var(--ui-surface-card)] px-5 py-2" data-requirement-id="ruyi-view-switch">
+        <div className="flex items-center rounded-lg bg-[var(--ui-surface-page)] p-0.5">
+          {([
+            { id: "chat", label: "如意空间" },
+            { id: "results", label: "AI 成果" },
+          ] as Array<{ id: "chat" | "results"; label: string }>).map((seg) => (
+            <button
+              key={seg.id}
+              type="button"
+              onClick={() => navigateInZone(seg.id === "results" ? "/pc_client/ruyi-zone/results" : "/pc_client/ruyi-zone")}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+                (resultCenterPath ? "results" : "chat") === seg.id
+                  ? "bg-[var(--ui-surface-card)] text-[var(--ui-text-title)] shadow-sm"
+                  : "text-[var(--ui-text-body)] hover:text-[var(--ui-text-title)]"
+              }`}
+            >
+              {seg.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex min-h-0 flex-1">
-        <RuyiConversationSidebar
-          showDemoUserSwitcher={demoScenarioId === 'user-isolation'}
-          ownerId={ownerId}
-          conversations={conversations}
-          capabilities={ruyiBuiltinCapabilities}
-          agents={ruyiAgents}
-          activeAgent={routeConversationId ? conversationAgent : homeAgent}
-          activeConversationId={routeConversationId ?? null}
-          activeCapabilityId={conversation?.activeCapabilityId ?? activeCapabilityId}
-          resultSummary={resultSummary}
-          activeNav={resultCenterPath ? "results" : null}
-          onOpenResults={() => navigateInZone("/pc_client/ruyi-zone/results")}
-          searchMatches={liveSearchMatches}
-          onNewConversation={handleNewConversation}
-          onSelectConversation={handleSelectConversation}
-          onRenameConversation={handleRenameConversation}
-          onDeleteConversation={handleDeleteConversation}
-          onSelectCapability={handleSelectCapability}
-          onSelectAgent={handleSelectAgent}
-          isMobile={isMobile}
-          mobileMenuOpen={mobileMenuOpen}
-          onToggleMobileMenu={() => setMobileMenuOpen((open) => !open)}
-        />
+        {resultCenterPath ? (
+          <RuyiResultSidebar />
+        ) : (
+          <RuyiConversationSidebar
+            showDemoUserSwitcher={demoScenarioId === 'user-isolation'}
+            conversations={conversations}
+            capabilities={ruyiBuiltinCapabilities}
+            agents={ruyiAgents}
+            activeAgent={routeConversationId ? conversationAgent : homeAgent}
+            activeConversationId={routeConversationId ?? null}
+            resultSummary={resultSummary}
+            searchMatches={liveSearchMatches}
+            onNewConversation={handleNewConversation}
+            onSelectConversation={handleSelectConversation}
+            onRenameConversation={handleRenameConversation}
+            onDeleteConversation={handleDeleteConversation}
+            onSelectAgent={handleSelectAgent}
+            isMobile={isMobile}
+            mobileMenuOpen={mobileMenuOpen}
+            onToggleMobileMenu={() => setMobileMenuOpen((open) => !open)}
+          />
+        )}
 
         <div className="flex flex-1 flex-col h-full overflow-hidden">
           {workbench ? (
@@ -961,6 +953,9 @@ export default function RuYiZone() {
                   onSend={() => conversation && handleConversationSend(conversation.id)}
                   onSelectCapability={handleSelectCapability}
                   onSelectAgent={handleSelectAgent}
+                  onUploadAttachment={handleUploadAttachment}
+                  attachments={inputAttachments}
+                  onRemoveAttachment={handleRemoveAttachment}
                   panelDrafts={panelDrafts}
                   onPanelDraftChange={handlePanelDraftChange}
                   onSubmitCapability={(submission) => conversation && handleSubmitCapability(submission, conversation.id)}
@@ -979,6 +974,9 @@ export default function RuYiZone() {
                   onSend={() => conversation && handleConversationSend(conversation.id)}
                   onSelectPlugin={handleSelectCapability}
                   onAction={handleMessageAction}
+                  onUploadAttachment={handleUploadAttachment}
+                  attachments={inputAttachments}
+                  onRemoveAttachment={handleRemoveAttachment}
                   panelDrafts={panelDrafts}
                   onPanelDraftChange={handlePanelDraftChange}
                   onSubmitCapability={(submission) => conversation && handleSubmitCapability(submission, conversation.id)}
@@ -1000,6 +998,9 @@ export default function RuYiZone() {
               onSend={handleHomeSend}
               onSelectCapability={handleSelectCapability}
               onSelectAgent={handleSelectAgent}
+              onUploadAttachment={handleUploadAttachment}
+              attachments={inputAttachments}
+              onRemoveAttachment={handleRemoveAttachment}
               panelDrafts={panelDrafts}
               onPanelDraftChange={handlePanelDraftChange}
               onSubmitCapability={(submission) => handleSubmitCapability(submission)}
@@ -1008,6 +1009,20 @@ export default function RuYiZone() {
           )}
         </div>
       </div>
+
+      {/* V7.1：附件文件选择（隐藏触发；回形针按钮点击打开） */}
+      <input
+        ref={attachmentInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          handleAttachmentsPicked(e.target.files);
+          e.target.value = "";
+        }}
+        aria-hidden="true"
+        tabIndex={-1}
+      />
 
       {/* V4：成果预览弹框（会话内成果卡共用） */}
       {previewResultId && (() => {

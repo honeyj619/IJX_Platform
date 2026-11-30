@@ -8,8 +8,10 @@
  */
 
 import type {
+  RuyiCapabilitySubmission,
   RuyiContextReference,
   RuyiConversation,
+  RuyiGenerationSnapshot,
   RuyiMessage,
   RuyiResultReference,
   RuyiTaskMock,
@@ -25,9 +27,6 @@ import {
 } from './businessMessageCards';
 
 export const FIXED_IM_CONVERSATION_TITLE = '如意助手';
-
-/** 默认打开的预置会话（如意空间 /ruyi-zone 无会话时进入） */
-export const DEFAULT_RUYI_SHOWCASE_CONVERSATION_ID = 'showcase-work-approval';
 
 /** 固定演示时间基准：今天 09:00 起的相对序列（构建时一次性计算，stable within session；ID 恒定保证去重） */
 function demoClock(minutesOffset: number, daysAgo = 0): string {
@@ -144,7 +143,7 @@ function buildImShowcase(ownerId: string, conversationId: string): RuyiShowcaseC
       'showcase-im-m19',
       cid,
       'assistant',
-      '好的，我来协助您整理汇报。已按您的需求预填了参谋配置，可点击卡片直接进入参谋师工作台：',
+      '好的，我来协助您整理汇报。已按您的需求预填了参谋配置，可在参谋师工作台继续配置并生成：',
       demoClock(73),
       {
         capabilityId: 'advisor',
@@ -345,7 +344,13 @@ function buildMeetingScenario(): RuyiShowcaseConversationDefinition {
 }
 
 
-/** 创作场景工厂：需求 → 确认+工作台入口 → 成果卡（成果入库并关联会话） */
+/** 创作场景配置：结构化提交参数 + 生成快照（对齐"提交→直达工作台→回流"真实链路） */
+interface CreationScenarioConfig {
+  confirmedParams: Record<string, unknown>;
+  snapshot: RuyiGenerationSnapshot;
+}
+
+/** 创作场景工厂：用户提交（含结构化参数，工具锁定）→ 成果回流卡（预览/下载/重新生成） */
 function buildCreationScenario(
   id: string,
   title: string,
@@ -356,8 +361,16 @@ function buildCreationScenario(
   resultType: 'document' | 'presentation' | 'report',
   workbenchPath: string,
   order: number,
+  config: CreationScenarioConfig,
 ): RuyiShowcaseConversationDefinition {
   const resultId = `showcase-res-${id}`;
+  const submission: RuyiCapabilitySubmission = {
+    capabilityId,
+    prompt: userText,
+    attachments: [],
+    confirmedParams: config.confirmedParams,
+    directWorkbench: true,
+  };
   return {
     id,
     title,
@@ -365,26 +378,21 @@ function buildCreationScenario(
     displayOrder: order,
     build: (ownerId) => {
       const messages = [
-        mkMessage(`showcase-${id}-m1`, id, 'user', userText, demoClock(110 + order)),
+        mkMessage(`showcase-${id}-m1`, id, 'user', userText, demoClock(110 + order), {
+          capabilityId,
+          capabilitySubmission: submission,
+        }),
         mkMessage(
           `showcase-${id}-m2`,
           id,
           'assistant',
-          `已收到您的${capName}需求（参数摘要见消息记录），已为您打开${capName}工作台。`,
-          demoClock(111 + order),
-          { capabilityId },
-        ),
-        mkMessage(`showcase-${id}-m3`, id, 'user', '按默认参数生成', demoClock(115 + order)),
-        mkMessage(
-          `showcase-${id}-m4`,
-          id,
-          'assistant',
-          `已完成「${resultTitle}」，可在成果卡片中继续打开或编辑。`,
-          demoClock(120 + order),
+          `已完成「${resultTitle}」，可在成果卡片中预览或下载。`,
+          demoClock(115 + order),
           {
             kind: 'result',
             resultId,
             capabilityId,
+            actions: [{ type: 'preview-result', label: `预览${capName}成果` }],
           },
         ),
       ];
@@ -397,11 +405,12 @@ function buildCreationScenario(
         capabilityId,
         status: 'completed',
         workbenchHref: `${workbenchPath}?sourceConversationId=${id}`,
-        createdAt: demoClock(120 + order),
-        updatedAt: demoClock(120 + order),
+        createdAt: demoClock(115 + order),
+        updatedAt: demoClock(115 + order),
+        snapshot: config.snapshot,
       };
       return {
-        conversation: mkConversation(id, ownerId, title, messages.map((m) => m.id), { lastCapabilityId: capabilityId, updatedAt: demoClock(120 + order) }),
+        conversation: mkConversation(id, ownerId, title, messages.map((m) => m.id), { lastCapabilityId: capabilityId, updatedAt: demoClock(115 + order) }),
         messages,
         results: [result],
       };
@@ -410,9 +419,47 @@ function buildCreationScenario(
 }
 
 const creationScenarios: RuyiShowcaseConversationDefinition[] = [
-  buildCreationScenario('showcase-document', '起草会议通知', 'document', '如意公文', '帮我起草一份数字化转型推进会议通知', '数字化转型推进会议通知', 'document', '/pc_client/ruyi-zone/document', 8),
-  buildCreationScenario('showcase-presentation', '生成经营分析 PPT', 'presentation', '如意PPT', '做一份季度经营分析PPT', '季度经营分析演示文稿', 'presentation', '/pc_client/ruyi-zone/presentation', 9),
-  buildCreationScenario('showcase-advisor', '生成项目周报', 'advisor', '如意参谋', '生成本周项目周报', '本周项目周报', 'report', '/pc_client/ruyi-zone/advisor', 10),
+  buildCreationScenario('showcase-document', '起草会议通知', 'document', '如意公文', '帮我起草一份数字化转型推进会议通知', '数字化转型推进会议通知', 'document', '/pc_client/ruyi-zone/document', 8, {
+    confirmedParams: { docType: '通知', docLength: '600-1200', templateName: '红头通知' },
+    snapshot: {
+      paramsSummary: [
+        { label: '公文类型', value: '通知' },
+        { label: '篇幅', value: '600-1200 字' },
+        { label: '模板', value: '红头通知' },
+      ],
+      templateName: '红头通知',
+      outline: ['会议背景与目的', '会议时间与地点', '参会人员与要求', '有关事项说明'],
+      contentPreview: '数字化转型推进会议通知\n\n各部门：\n为加快推进公司数字化转型工作，经研究决定召开数字化转型推进会议。现将有关事项通知如下：\n\n一、会议时间：本周五 14:00-16:00\n二、会议地点：总部 3F 第一会议室\n三、参会人员：各部门负责人及数字化专项组成员\n四、会议议题：数字化阶段成果汇报、下一阶段重点任务部署\n\n请各单位提前准备汇报材料，准时参会。\n\n（原型演示内容）',
+    },
+  }),
+  buildCreationScenario('showcase-presentation', '生成经营分析 PPT', 'presentation', '如意PPT', '做一份季度经营分析PPT', '季度经营分析演示文稿', 'presentation', '/pc_client/ruyi-zone/presentation', 9, {
+    confirmedParams: { topic: '季度经营分析', pageCount: '6-10页', textStyle: '简洁', audience: '大众', scene: '通用', tone: '专业', template: '吉祥主题' },
+    snapshot: {
+      paramsSummary: [
+        { label: '页数', value: '6-10页' },
+        { label: '受众', value: '大众' },
+        { label: '场景', value: '通用' },
+        { label: '语气', value: '专业' },
+        { label: '模板', value: '吉祥主题' },
+      ],
+      templateName: '吉祥主题',
+      outline: ['本季度经营概览', '核心业务指标分析', '重点项目进展', '风险与应对', '下季度工作计划'],
+      contentPreview: '季度经营分析演示文稿\n\n1. 封面：季度经营分析\n2. 本季度经营概览\n3. 核心业务指标分析\n4. 重点项目进展\n5. 风险与应对\n6. 下季度工作计划\n\n（原型演示内容）',
+    },
+  }),
+  buildCreationScenario('showcase-advisor', '生成项目周报', 'advisor', '如意参谋', '生成本周项目周报', '本周项目周报', 'report', '/pc_client/ruyi-zone/advisor', 10, {
+    confirmedParams: { reportType: '工作汇报', reportCycle: '本周', analysisTarget: '本周项目进展', dataSource: '项目管理平台' },
+    snapshot: {
+      paramsSummary: [
+        { label: '汇报类型', value: '工作汇报' },
+        { label: '汇报周期', value: '本周' },
+        { label: '分析对象', value: '本周项目进展' },
+        { label: '数据来源', value: '项目管理平台' },
+      ],
+      outline: ['本周总体进展', '关键节点完成情况', '风险与问题', '下周计划'],
+      contentPreview: '本周项目周报\n\n【总体进展】本周各项工作按计划推进，关键节点按期完成。\n\n【风险与对策】无重大风险项。\n\n【下周计划】持续推进既定安排。\n\n（原型演示内容）',
+    },
+  }),
 ];
 
 /* 任务恢复与异常场景 */
@@ -521,13 +568,13 @@ function buildTaskRecoveryScenario(): RuyiShowcaseConversationDefinition {
   };
 }
 
-/* 成果权限场景（可打开/失效/无权限——脱敏） */
+/* 成果状态场景（已完成/已删除——对齐 V4 状态收敛） */
 function buildResultStatesScenario(): RuyiShowcaseConversationDefinition {
   const id = 'showcase-result-states';
   return {
     id,
-    title: 'AI 成果与权限状态',
-    summary: '成果状态示例',
+    title: 'AI 成果状态示例',
+    summary: '已完成与已删除成果示例',
     displayOrder: 13,
     build: (ownerId) => {
       const results: RuyiResultReference[] = [
@@ -541,6 +588,15 @@ function buildResultStatesScenario(): RuyiShowcaseConversationDefinition {
           status: 'completed',
           workbenchHref: `/pc_client/ruyi-zone/document?sourceConversationId=${id}`,
           createdAt: demoClock(160),
+          snapshot: {
+            paramsSummary: [
+              { label: '公文类型', value: '方案' },
+              { label: '模板', value: '蓝色简报' },
+            ],
+            templateName: '蓝色简报',
+            outline: ['建设背景与目标', '总体架构设计', '重点建设内容', '实施计划与保障'],
+            contentPreview: '新版智能办公系统方案\n\n一、建设背景与目标\n二、总体架构设计\n三、重点建设内容\n四、实施计划与保障\n\n（原型演示内容）',
+          },
         },
         {
           id: 'showcase-res-states-invalid',
@@ -574,13 +630,18 @@ function buildResultStatesScenario(): RuyiShowcaseConversationDefinition {
           'assistant',
           r.status === 'deleted' ? `成果「${r.title}」已删除。` : `成果「${r.title}」已生成，可预览或下载。`,
           demoClock(160 + i),
-          { kind: 'result', resultId: r.id, capabilityId: r.capabilityId },
+          {
+            kind: 'result',
+            resultId: r.id,
+            capabilityId: r.capabilityId,
+            ...(r.status === 'completed' ? { actions: [{ type: 'preview-result' as const, label: '预览成果' }] } : {}),
+          },
         ),
       );
       // 前置一条用户消息使场景成立
       messages.unshift(mkMessage('showcase-result-states-m0', id, 'user', '看看我最近生成的成果', demoClock(159)));
       return {
-        conversation: mkConversation(id, ownerId, 'AI 成果与权限状态', messages.map((m) => m.id), { updatedAt: demoClock(162) }),
+        conversation: mkConversation(id, ownerId, 'AI 成果状态示例', messages.map((m) => m.id), { updatedAt: demoClock(162) }),
         messages,
         results,
       };

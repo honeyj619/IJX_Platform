@@ -101,8 +101,11 @@ function createUserState(ownerId: string): RuyiUserState {
   };
 }
 
-/** V3.4：showcase 预置对话版本（内容升级时 +1 触发保留式重合并） */
-const SHOWCASE_SEED_VERSION = 1;
+/** V6：showcase 预置对话版本（内容升级时 +1 触发保留式重合并；v2=对齐成果预览/下载、工具锁定、创作快照链路） */
+const SHOWCASE_SEED_VERSION = 2;
+
+/** V7：如意工具能力集合——与智能体调用（iKnow/人力小福/IT服务助手）区分；只有工具产生的成果进入 AI 成果中心 */
+const RUYI_TOOL_CAPABILITY_IDS = new Set<string>(['document', 'presentation', 'advisor', 'translation']);
 
 function createInitialState(): RuyiPrototypeState {
   // V3.4：默认状态即能力直展示——固定 IM 会话含综合对话 + 空间 13 场景预置会话
@@ -177,22 +180,29 @@ function mergeRuyiShowcaseSeed(state: RuyiStore): void {
     }
   }
 
-  // 空间预置场景：追加缺失项（用户删除的不复活——只补从未存在过的 ID；被用户删除的会话不在 state.conversations，
-  // 但我们不追踪"删过哪些"，因此只在 showcaseSeedVersion 升级时全量补缺：用户当前数据不含该 ID 即视为需要补入。
-  // 若产品要求"删除后永不复活"，可将 SHOWCASE_SEED_VERSION 保持不变并在删除时记录 tombstone——原型阶段以版本门控为准）
+  // 空间预置场景：V2 升级起对 showcase-* 预置实体强制覆盖（旧文案/旧结构不残留）；
+  // 用户自建/非预置数据全部保留；用户删除的预置会话在版本升级时会随全量覆盖复活（原型阶段可接受）
   ruyiShowcaseDefinitions.forEach((def) => {
-    if (conversations[def.id]) return;
     const bundle = def.build(state.currentOwnerId ?? RUYI_MAIN_OWNER_ID);
     conversations[def.id] = bundle.conversation;
-    bundle.messages.forEach((m) => { if (!messages[m.id]) messages[m.id] = m; });
-    (bundle.tasks ?? []).forEach((t) => { if (!tasks[t.id]) tasks[t.id] = t; });
-    (bundle.results ?? []).forEach((r) => { if (!results[r.id]) results[r.id] = r; });
+    bundle.messages.forEach((m) => { messages[m.id] = m; });
+    (bundle.tasks ?? []).forEach((t) => { tasks[t.id] = t; });
+    (bundle.results ?? []).forEach((r) => { results[r.id] = r; });
   });
 
-  // 预置消息/任务/成果实体补齐（固定会话分支可能只补了 conversation）
-  Object.entries(seed.messages).forEach(([id, m]) => { if (!messages[id]) messages[id] = m; });
-  Object.entries(seed.tasks).forEach(([id, t]) => { if (!tasks[id]) tasks[id] = t; });
-  Object.entries(seed.results).forEach(([id, r]) => { if (!results[id]) results[id] = r; });
+  // 预置消息/任务/成果实体补齐（showcase-* 前缀强制覆盖；其余补缺）
+  Object.entries(seed.messages).forEach(([id, m]) => {
+    if (id.startsWith('showcase-')) messages[id] = m;
+    else if (!messages[id]) messages[id] = m;
+  });
+  Object.entries(seed.tasks).forEach(([id, t]) => {
+    if (id.startsWith('showcase-')) tasks[id] = t;
+    else if (!tasks[id]) tasks[id] = t;
+  });
+  Object.entries(seed.results).forEach(([id, r]) => {
+    if (id.startsWith('showcase-')) results[id] = r;
+    else if (!results[id]) results[id] = r;
+  });
 
   // 用户索引补缺（固定会话 + 未收录场景；不覆盖用户新建顺序——追加在尾部）
   if (owner) {
@@ -225,7 +235,7 @@ interface RuyiStoreActions {
   initializeUser: (ownerId: string) => void;
   createConversation: (ownerId?: string) => RuyiConversation;
   renameConversation: (conversationId: string, title: string) => boolean;
-  deleteConversation: (conversationId: string) => void;
+  deleteConversation: (conversationId: string, options?: { deleteResults?: boolean }) => void;
   selectCapability: (conversationId: string, capabilityId: RuyiConversation['activeCapabilityId']) => void;
   /** V4：会话已使用插件工具时返回该工具 capabilityId（工具锁定），纯对话会话返回 null */
   getConversationLockedTool: (conversationId: string) => RuyiConversation['activeCapabilityId'];
@@ -375,7 +385,7 @@ export const useRuyiStore = create<RuyiStore>()(
         return true;
       },
 
-      deleteConversation: (conversationId) => {
+      deleteConversation: (conversationId, options) => {
         // P1：固定系统会话（PC 消息如意助手）不可删除，保护 IM 连续性
         if (conversationId === FIXED_SYSTEM_CONVERSATION_ID) return;
         set((state) => {
@@ -391,11 +401,16 @@ export const useRuyiStore = create<RuyiStore>()(
             Object.entries(state.messages).filter(([id]) => remainingMessageIds.has(id)),
           );
 
-          // 保留成果，仅清空来源会话关联
+          // V7：默认保留成果（仅清空来源会话关联）；勾选"同时删除成果"时置 deleted（仍可在成果中心"已删除"筛选追溯）
           const updatedResults = Object.fromEntries(
             Object.entries(state.results).map(([id, result]) =>
               result.conversationId === conversationId
-                ? [id, { ...result, conversationId: null }]
+                ? [
+                    id,
+                    options?.deleteResults
+                      ? { ...result, status: 'deleted' as const, conversationId: null, updatedAt: new Date().toISOString() }
+                      : { ...result, conversationId: null },
+                  ]
                 : [id, result],
             ),
           );
@@ -1202,7 +1217,9 @@ export const useRuyiStore = create<RuyiStore>()(
         if (!owner) return [];
         let results = owner.resultIds
           .map((id) => state.results[id])
-          .filter((r): r is RuyiResultReference => !!r);
+          .filter((r): r is RuyiResultReference => !!r)
+          // V7：只有如意工具（公文/PPT/参谋/翻译）产生的成果进入 AI 成果；智能体调用（iKnow/人力小福/IT服务助手）不产生成果
+          .filter((r) => RUYI_TOOL_CAPABILITY_IDS.has(r.capabilityId));
         if (filter?.type && filter.type !== 'all') {
           results = results.filter((r) => r.type === filter.type);
         }

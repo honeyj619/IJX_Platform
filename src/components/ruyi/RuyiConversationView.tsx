@@ -32,7 +32,10 @@ interface RuyiConversationViewProps {
   onSend: () => void;
   /** 插件入口选择（选中/切换/收起由父层统一处理） */
   onSelectPlugin: (capabilityId: RuyiCapability["id"]) => void;
-  onUploadAttachment?: () => void;
+  onUploadAttachment: () => void;
+  /** V7.1：输入态附件（发送按钮旁固定上传，随发送提交） */
+  attachments: string[];
+  onRemoveAttachment: (name: string) => void;
   onAction: (type: RuyiMessageActionType, message: RuyiMessage) => void;
   /** 统一插件面板（会话内选中插件时显示在 Composer 内） */
   panelDrafts: RuyiPanelDrafts;
@@ -53,6 +56,8 @@ export default function RuyiConversationView({
   onSend,
   onSelectPlugin,
   onUploadAttachment,
+  attachments,
+  onRemoveAttachment,
   onAction,
   panelDrafts,
   onPanelDraftChange,
@@ -133,6 +138,8 @@ export default function RuyiConversationView({
             onSend={onSend}
             onSubmitPlugin={(submission) => onSubmitCapability?.(submission)}
             onUploadAttachment={onUploadAttachment}
+            attachments={attachments}
+            onRemoveAttachment={onRemoveAttachment}
             panelDrafts={panelDrafts}
             onPanelDraftChange={onPanelDraftChange}
             submitting={capabilitySubmitting}

@@ -75,7 +75,7 @@ export function validatePanelSubmission(
       return "";
     }
     case "translation": {
-      if (!drafts.translation.sourceText.trim()) return "请输入待翻译内容";
+      // V7.1：翻译面板不再有"待翻译内容"输入——内容来自输入框文本或上传的翻译文件（文件翻译），此处不再校验
       return "";
     }
     default:
@@ -139,7 +139,8 @@ export function buildPanelSubmission(
       const t = drafts.translation;
       return {
         ...base,
-        prompt: t.sourceText.trim(),
+        // V7.1：待翻译内容来自主输入框文本（文件翻译场景 prompt 可为空，内容由附件承载）
+        prompt: promptText.trim(),
         attachments: [],
         confirmedParams: {
           sourceLanguage: t.sourceLanguage,

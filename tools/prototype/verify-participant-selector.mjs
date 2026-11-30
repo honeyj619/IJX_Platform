@@ -9,7 +9,7 @@
  *              本脚本改为捕获 window.open 出的子窗口，断言点保持等价。
  *
  * 验收点（真实键盘/鼠标事件）：
- * 1. 工具栏"创建日程"打开独立窗口且标题为"创建日程"；输入框占位"添加联系人、群或邮箱"
+ * 1. 工具栏"创建日程"打开独立窗口且标题为"创建日程"；输入框占位"请选择参与人"
  * 2. 输入姓名命中联系人并添加为标签；重复输入显示已选状态且不可重复添加
  * 3. 账号搜索（zhuge）命中联系人；群搜索命中群（类型 + 成员数）；外部邮箱可添加
  * 4. 键盘 ArrowDown + Enter 添加；Escape 只关闭浮层；Enter 不越权添加已选项
@@ -153,7 +153,7 @@ async function run() {
     const headerText = await win.locator('h1').first().textContent();
     report('创建日程按钮打开任务窗口且标题为"创建日程"', headerText?.includes('创建日程') === true && win.url().includes(TASK_WINDOW_ROUTE), `标题=${headerText} url=${win.url()}`);
     const field = win.locator('[data-requirement-id="custom-20261028-005"]');
-    const input = field.locator('input[placeholder="添加联系人、群或邮箱"]');
+    const input = field.locator('input[placeholder="请选择参与人"]');
     report('参与者输入框占位文案', await input.count() === 1);
 
     // 2. 姓名搜索 + 添加
@@ -269,17 +269,17 @@ async function run() {
       && await tagLocator(win, 'partner@example.com').count() === 1);
 
     // 8. 保存：添加会议室后保存，校验 meetingStore 参与者展开与去重
-    await win.locator('input[placeholder="请输入标题"]').fill('参与者回归测试');
-    await win.locator('button:has-text("+ 添加会议室")').click();
+    await win.locator('input[placeholder="日程、活动主题"]').fill('参与者回归测试');
+    await win.getByRole('button', { name: /选择会议室/ }).click();
     const roomDialog = win.locator('[data-requirement-id="ruyi-meetings-room-picker"]');
     await roomDialog.waitFor({ state: 'visible', timeout: 5_000 });
     await roomDialog.locator('button:has-text("6404")').first().click();
     await roomDialog.getByRole('button', { name: '确定', exact: true }).click();
     await win.waitForTimeout(200);
-    const saved = await win.getByRole('button', { name: '确定', exact: true }).isEnabled();
+    const saved = await win.getByRole('button', { name: '提交', exact: true }).isEnabled();
     report('添加会议室后可保存', saved === true);
     const closed = waitReturnToSource(page);
-    await win.getByRole('button', { name: '确定', exact: true }).click();
+    await win.getByRole('button', { name: '提交', exact: true }).click();
     report('保存后任务窗口返回来源页', await closed === true);
 
     const store = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'), MEETING_STORAGE_KEY);
@@ -298,14 +298,14 @@ async function run() {
 
     // 9. 重新打开不残留上一次未保存内容；随后不添加会议室保存普通日程（会议室选填）
     win = await openTaskWindow(page);
-    const reopenTitle = await win.locator('input[placeholder="请输入标题"]').inputValue();
+    const reopenTitle = await win.locator('input[placeholder="日程、活动主题"]').inputValue();
     const reopenTags = await tagCount(win);
     report('重新打开窗口不残留未保存内容', reopenTitle === '' && reopenTags === 0, `标题=${reopenTitle} 标签=${reopenTags}`);
 
     // 10. 会议室选填：仅填标题直接保存普通日程，只落日历事件、不建会议记录
-    await win.locator('input[placeholder="请输入标题"]').fill('日程回归测试');
+    await win.locator('input[placeholder="日程、活动主题"]').fill('日程回归测试');
     const plainClosed = waitReturnToSource(page);
-    await win.getByRole('button', { name: '确定', exact: true }).click();
+    await win.getByRole('button', { name: '提交', exact: true }).click();
     report('无会议室普通日程可保存', await plainClosed === true);
     const plainStore = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'), MEETING_STORAGE_KEY);
     const plainEvent = (plainStore.calendarEvents ?? []).find((event) => event.title === '日程回归测试');
@@ -325,8 +325,8 @@ async function run() {
       await page.setViewportSize({ width, height: 900 });
       await win.waitForTimeout(300);
       const winField = win.locator('[data-requirement-id="custom-20261028-005"]');
-      const inputBox = await winField.locator('input[placeholder="添加联系人、群或邮箱"]').boundingBox();
-      const boxHeight = await winField.locator('div.min-h-9').boundingBox();
+      const inputBox = await winField.locator('input[placeholder="请选择参与人"]').boundingBox();
+      const boxHeight = await winField.locator('div.min-h-10').boundingBox();
       const batchBox = await winField.getByRole('button', { name: /批量添加/ }).boundingBox();
       const okLayout = Boolean(inputBox && batchBox)
         && batchBox.x >= inputBox.x + inputBox.width - 2
@@ -335,7 +335,7 @@ async function run() {
         `input=${JSON.stringify(inputBox)} button=${JSON.stringify(batchBox)}`);
       // 空态高度约定：输入框容器 py-1 + 输入行 h-7 = 36px，与右侧 h-9 按钮精确等高
       const heightAligned = Boolean(boxHeight && batchBox) && Math.abs(boxHeight.height - batchBox.height) <= 0.5;
-      report(`宽度 ${width} 下输入框与批量添加按钮等高`, heightAligned,
+      report(`宽度 ${width} 下输入区与批量添加按钮等高`, heightAligned,
         `input高=${boxHeight?.height} button高=${batchBox?.height}`);
       await closeTaskWindow(page);
     }

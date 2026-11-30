@@ -138,11 +138,12 @@ const isMeetingSubPath = (path: string) => {
   return normalized === `${WEB_CLIENT_BASE}/meetings` || normalized.startsWith(`${WEB_CLIENT_BASE}/meetings/`);
 };
 
-/** V3.5：如意空间内部视图（主页面/会话/AI任务中心/任务详情/AI成果中心）不记录到"打开的页面"；
+/** V6：如意空间内部视图（主页面/新对话草稿/会话/AI成果中心）不记录到"打开的页面"；
  *  公文/PPT/参谋师专业工作台（/ruyi-zone/document|presentation|advisor）是独立页面，必须记录 */
 const isRuyiZoneInternalPath = (path: string) => {
   const relative = stripClientBase(normalizePagePath(path));
   if (relative === '/ruyi-zone') return true;
+  if (relative === '/ruyi-zone/draft') return true;
   if (/^\/ruyi-zone\/conversations\/[^/]+$/.test(relative)) return true;
   if (relative === '/ruyi-zone/tasks') return true;
   if (/^\/ruyi-zone\/tasks\/[^/]+$/.test(relative)) return true;
@@ -275,9 +276,9 @@ export default function Layout({ children }: LayoutProps) {
     openPortalLink({ url, label, mode: 'auto', navigate });
   };
   
-  // 清理会话内已误加入的主导航页面（历史会话/旧逻辑残留）
+  // 清理会话内已误加入的主导航页面/内部视图页面（历史会话/旧逻辑残留；如意空间草稿等内部视图不入"打开的页面"）
   useEffect(() => {
-    const stale = pages.filter(page => isMainNavPath(page.path, navPaths));
+    const stale = pages.filter(page => isMainNavPath(page.path, navPaths) || isRuyiZoneInternalPath(page.path));
     if (stale.length > 0) stale.forEach(page => removePage(page.path));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -356,6 +357,8 @@ export default function Layout({ children }: LayoutProps) {
                 active={!('external' in item && item.external) && (
                   normalizePagePath(location.pathname) === normalizePagePath(item.to)
                   || (item.to === clientPath('/meetings') && location.pathname.startsWith(`${clientPath('/meetings')}/`))
+                  // V6：如意空间内部视图（新对话草稿/会话/成果中心）保持"如意空间"导航选中
+                  || (item.to === clientPath('/ruyi-zone') && (location.pathname === clientPath('/ruyi-zone') || location.pathname.startsWith(`${clientPath('/ruyi-zone')}/`)))
                 )}
                 collapsed={!showNavigation}
                 badge={item.badge}

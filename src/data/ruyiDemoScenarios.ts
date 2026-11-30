@@ -138,16 +138,12 @@ export type RuyiDemoScenarioId =
   | 'failure-states'
   | 'user-isolation'
   /* ---- V2 ---- */
-  | 'v2-task-center'
-  | 'v2-task-detail'
   | 'v2-multi-task'
   | 'v2-cross-day-resume'
   | 'v2-result-center'
   | 'v2-cross-device'
   | 'v2-conversation-filter'
-  | 'v2-task-empty'
   | 'v2-result-empty'
-  | 'v2-task-error'
 ;
 
 export const ruyiDemoScenarioIds: RuyiDemoScenarioId[] = [
@@ -159,16 +155,12 @@ export const ruyiDemoScenarioIds: RuyiDemoScenarioId[] = [
   'result-states',
   'failure-states',
   'user-isolation',
-  'v2-task-center',
-  'v2-task-detail',
   'v2-multi-task',
   'v2-cross-day-resume',
   'v2-result-center',
   'v2-cross-device',
   'v2-conversation-filter',
-  'v2-task-empty',
   'v2-result-empty',
-  'v2-task-error',
 ];
 
 /**
@@ -192,16 +184,12 @@ export const ruyiDemoScenarioDefinitions: Record<RuyiDemoScenarioId, RuyiDemoSce
   'result-states': { id: 'result-states', title: '成果状态', entryRoute: '/pc_client/ruyi-zone', entryConversationId: 'conv-0006', resetLabel: '重置成果状态场景' },
   'failure-states': { id: 'failure-states', title: '失败与重试', entryRoute: '/pc_client/ruyi-zone', entryConversationId: 'conv-0007', resetLabel: '重置失败重试场景' },
   'user-isolation': { id: 'user-isolation', title: '用户隔离', entryRoute: '/pc_client/ruyi-zone', resetLabel: '重置用户隔离场景' },
-  'v2-task-center': { id: 'v2-task-center', title: 'AI 任务中心', entryRoute: '/pc_client/ruyi-zone/tasks', resetLabel: '重置任务中心场景' },
-  'v2-task-detail': { id: 'v2-task-detail', title: '任务详情', entryRoute: '/pc_client/ruyi-zone/tasks', resetLabel: '重置任务详情场景' },
   'v2-multi-task': { id: 'v2-multi-task', title: '多任务选择', entryRoute: '/pc_client/ruyi-zone/conversations/conv-v2-multi', entryConversationId: 'conv-v2-multi', resetLabel: '重置多任务场景' },
   'v2-cross-day-resume': { id: 'v2-cross-day-resume', title: '跨日恢复', entryRoute: '/pc_client/ruyi-zone/conversations/conv-v2-cross-day', entryConversationId: 'conv-v2-cross-day', resetLabel: '重置跨日恢复场景' },
   'v2-result-center': { id: 'v2-result-center', title: 'AI 成果中心', entryRoute: '/pc_client/ruyi-zone/results', resetLabel: '重置成果中心场景' },
   'v2-cross-device': { id: 'v2-cross-device', title: '跨端协同', entryRoute: '/pc_client/ruyi-zone/conversations/conv-v2-cross-device', entryConversationId: 'conv-v2-cross-device', resetLabel: '重置跨端场景' },
   'v2-conversation-filter': { id: 'v2-conversation-filter', title: '会话筛选', entryRoute: '/pc_client/ruyi-zone', resetLabel: '重置会话筛选场景' },
-  'v2-task-empty': { id: 'v2-task-empty', title: '任务空状态', entryRoute: '/pc_client/ruyi-zone/tasks', resetLabel: '重置任务空状态场景' },
   'v2-result-empty': { id: 'v2-result-empty', title: '成果空状态', entryRoute: '/pc_client/ruyi-zone/results', resetLabel: '重置成果空状态场景' },
-  'v2-task-error': { id: 'v2-task-error', title: '任务错误状态', entryRoute: '/pc_client/ruyi-zone/tasks', resetLabel: '重置任务错误场景' },
 };
 
 function buildDefaultState(): RuyiPrototypeState {
@@ -380,7 +368,7 @@ function buildConversationManagementState(): RuyiPrototypeState {
     convId,
     'assistant',
     'result',
-    '已生成会议纪要，可在成果卡片中继续编辑。',
+    '已生成会议纪要，可在成果卡片中预览或下载。',
     { resultId },
   );
 
@@ -397,47 +385,36 @@ function buildConversationManagementState(): RuyiPrototypeState {
   return state;
 }
 
+/** capability-states：纯对话（可选工具） vs 已用工具（锁定，重新生成出口）对比演示 */
 function buildCapabilityStatesState(): RuyiPrototypeState {
   const state = buildDefaultState();
   state.demoScenarioId = 'capability-states';
 
-  const convId = makeId('conv', 4);
-  const m1 = createMessage(
-    makeId('msg', 40),
-    convId,
-    'user',
-    'text',
-    '把“会议改到下午三点”翻译成英文',
-  );
-  const m2 = createMessage(
-    makeId('msg', 41),
-    convId,
-    'assistant',
-    'text',
-    'The meeting has been rescheduled to 3 PM.',
-    { capabilityId: 'translation' },
-  );
-  const m3 = createMessage(
-    makeId('msg', 42),
-    convId,
-    'system',
-    'capability-status',
-    '已切换至如意PPT，可直接描述演示文稿需求。',
-    { capabilityId: 'presentation' },
-  );
+  // 会话一：纯翻译对话（无能力提交——打开后可自由选择插件工具）
+  const convPlain = makeId('conv', 4);
+  const p1 = createMessage(makeId('msg', 40), convPlain, 'user', 'text', '把“会议改到下午三点”翻译成英文');
+  const p2 = createMessage(makeId('msg', 41), convPlain, 'assistant', 'text', 'The meeting has been rescheduled to 3 PM.', { capabilityId: 'translation' });
+  state.messages[p1.id] = p1;
+  state.messages[p2.id] = p2;
+  state.conversations[convPlain] = createConversation(convPlain, '翻译问答', [p1.id, p2.id], { lastCapabilityId: 'translation' });
+  state.users[DEMO_OWNER_ID].conversationIds.push(convPlain);
 
-  state.messages[m1.id] = m1;
-  state.messages[m2.id] = m2;
-  state.messages[m3.id] = m3;
-
-  state.conversations[convId] = createConversation(
-    convId,
-    '翻译与PPT需求',
-    [m1.id, m2.id, m3.id],
-    { activeCapabilityId: 'presentation', lastCapabilityId: 'presentation' },
-  );
-
-  state.users[DEMO_OWNER_ID].conversationIds.push(convId);
+  // 会话二：已提交公文创作（capabilitySubmission——工具锁定，换工具唯一方式=新建对话）
+  const convLocked = makeId('conv', 41);
+  const l1 = createMessage(makeId('msg', 42), convLocked, 'user', 'text', '帮我起草一份数字化转型推进会议通知');
+  state.messages[l1.id] = {
+    ...l1,
+    capabilityId: 'document',
+    capabilitySubmission: {
+      capabilityId: 'document',
+      prompt: '帮我起草一份数字化转型推进会议通知',
+      attachments: [],
+      confirmedParams: { docType: '通知', docLength: '600-1200', templateName: '红头通知' },
+      directWorkbench: true,
+    },
+  };
+  state.conversations[convLocked] = createConversation(convLocked, '起草会议通知', [l1.id], { lastCapabilityId: 'document' });
+  state.users[DEMO_OWNER_ID].conversationIds.push(convLocked);
 
   return state;
 }
@@ -678,218 +655,6 @@ function buildUserIsolationState(): RuyiPrototypeState {
 
 /* ================= V2 场景构建器 ================= */
 
-/** v2-task-center：7 种状态任务 + 各自来源会话 */
-function buildV2TaskCenterState(): RuyiPrototypeState {
-  const state = buildDefaultState();
-  state.demoScenarioId = 'v2-task-center';
-  const t = (n: number) => dynamicIso(0, 9, n);
-
-  // 会话：任务中心演示（每任务一条来源会话消息）
-  const convIds = {
-    collecting: 'conv-v2-collecting',
-    confirm: 'task-v2-confirm-conv',
-    interrupted: 'conv-v2-interrupted',
-    executing: 'conv-v2-executing',
-    failed: 'conv-v2-failed',
-    completed: 'conv-v2-completed',
-    cancelled: 'conv-v2-cancelled',
-  };
-
-  // 1. 待补参：安排项目复盘会
-  const m1 = createMessage(makeId('msg', 200), convIds.collecting, 'user', 'text', '帮我安排项目复盘会');
-  state.messages[m1.id] = m1;
-  state.conversations[convIds.collecting] = createConversation(convIds.collecting, '安排项目复盘会', [m1.id], { activeTaskId: 'task-v2-collecting' });
-  state.tasks['task-v2-collecting'] = createV2Task('task-v2-collecting', convIds.collecting, {
-    status: 'collecting',
-    title: '安排项目复盘会',
-    goal: '创建项目复盘会议并通知参会人',
-    type: 'create-meeting',
-    slots: { title: '项目复盘会', dateText: '明天', resolvedDate: dynamicDateOffset(1) },
-    missingSlots: ['startTime', 'endTime', 'attendeeNames'],
-    nextAction: '还需补充会议时间与参会人',
-    createdAt: t(0),
-    updatedAt: t(5),
-    events: [{
-      id: 'task-v2-collecting-evt-1', taskId: 'task-v2-collecting', type: 'parameter-updated',
-      label: '识别到会议日期为明天', status: 'collecting', device: 'pc-client', createdAt: t(1),
-    }],
-  });
-  state.users[DEMO_OWNER_ID].conversationIds.push(convIds.collecting);
-  state.users[DEMO_OWNER_ID].taskIds.push('task-v2-collecting');
-
-  // 2. 待确认：发送本周项目周报（参数齐全）——详情 demo 也复用该任务 ID task-v2-confirm
-  const m2 = createMessage(makeId('msg', 201), convIds.confirm, 'user', 'text', '生成本周项目周报并发给张飞');
-  state.messages[m2.id] = m2;
-  state.conversations[convIds.confirm] = createConversation(convIds.confirm, '本周项目周报', [m2.id], { activeTaskId: 'task-v2-confirm' });
-  state.tasks['task-v2-confirm'] = createV2Task('task-v2-confirm', convIds.confirm, {
-    status: 'awaiting-confirmation',
-    title: '发送本周项目周报',
-    goal: '汇总本周进展生成周报并发送给张飞',
-    type: 'generate-report',
-    parameters: [
-      { key: 'reportType', label: '报告类型', value: '项目周报', required: true, confirmed: true },
-      { key: 'period', label: '统计周期', value: '本周（周一至周五）', required: true, confirmed: true },
-      { key: 'receiver', label: '发送对象', value: '张飞', required: true, confirmed: true },
-    ],
-    nextAction: '等待确认后生成并发送',
-    createdAt: t(10),
-    updatedAt: t(15),
-    events: [{
-      id: 'task-v2-confirm-evt-1', taskId: 'task-v2-confirm', type: 'parameter-updated',
-      label: '参数收集完成', status: 'awaiting-confirmation', device: 'pc-client', createdAt: t(14),
-    }],
-  });
-  state.users[DEMO_OWNER_ID].conversationIds.push(convIds.confirm);
-  state.users[DEMO_OWNER_ID].taskIds.push('task-v2-confirm');
-
-  // 3. 中断：准备季度经营分析 PPT
-  const m3 = createMessage(makeId('msg', 202), convIds.interrupted, 'user', 'text', '做一份季度经营分析PPT');
-  state.messages[m3.id] = m3;
-  state.conversations[convIds.interrupted] = createConversation(convIds.interrupted, '季度经营分析PPT', [m3.id], { activeTaskId: 'task-v2-interrupted' });
-  state.tasks['task-v2-interrupted'] = createV2Task('task-v2-interrupted', convIds.interrupted, {
-    status: 'interrupted',
-    title: '准备季度经营分析 PPT',
-    goal: '生成 Q3 经营分析演示文稿',
-    type: 'prepare-presentation',
-    parameters: [
-      { key: 'topic', label: '主题', value: 'Q3 经营分析', required: true, confirmed: true },
-      { key: 'audience', label: '受众', value: '管理层', required: true, confirmed: true },
-      { key: 'pageCount', label: '页数', value: '', required: true, confirmed: false },
-    ],
-    nextAction: '可恢复：继续补充页数要求',
-    createdAt: dynamicIso(1, 14),
-    updatedAt: dynamicIso(1, 15),
-    events: [{
-      id: 'task-v2-interrupted-evt-1', taskId: 'task-v2-interrupted', type: 'interrupted',
-      label: '用户切换话题，任务暂停', status: 'interrupted', device: 'pc-web', createdAt: dynamicIso(1, 15),
-    }],
-  });
-  state.users[DEMO_OWNER_ID].conversationIds.push(convIds.interrupted);
-  state.users[DEMO_OWNER_ID].taskIds.push('task-v2-interrupted');
-
-  // 4. 执行中：起草制度通知
-  const m4 = createMessage(makeId('msg', 203), convIds.executing, 'user', 'text', '起草考勤制度修订通知');
-  state.messages[m4.id] = m4;
-  state.conversations[convIds.executing] = createConversation(convIds.executing, '考勤制度修订通知', [m4.id], { activeTaskId: 'task-v2-executing' });
-  state.tasks['task-v2-executing'] = createV2Task('task-v2-executing', convIds.executing, {
-    status: 'executing',
-    title: '起草制度通知',
-    goal: '生成考勤制度修订通知初稿',
-    type: 'draft-document',
-    parameters: [
-      { key: 'docType', label: '公文类型', value: '通知', required: true, confirmed: true },
-      { key: 'topic', label: '主题', value: '考勤制度修订', required: true, confirmed: true },
-    ],
-    nextAction: '正在生成，请稍候',
-    createdAt: t(20),
-    updatedAt: t(22),
-    events: [{
-      id: 'task-v2-executing-evt-1', taskId: 'task-v2-executing', type: 'executing',
-      label: '开始生成通知草稿', status: 'executing', device: 'pc-client', createdAt: t(22),
-    }],
-  });
-  state.users[DEMO_OWNER_ID].conversationIds.push(convIds.executing);
-  state.users[DEMO_OWNER_ID].taskIds.push('task-v2-executing');
-
-  // 5. 失败：创建跨部门会议
-  const m5 = createMessage(makeId('msg', 204), convIds.failed, 'user', 'text', '创建跨部门协调会');
-  state.messages[m5.id] = m5;
-  state.conversations[convIds.failed] = createConversation(convIds.failed, '跨部门协调会', [m5.id], { activeTaskId: 'task-v2-failed' });
-  state.tasks['task-v2-failed'] = createV2Task('task-v2-failed', convIds.failed, {
-    status: 'failed',
-    title: '创建跨部门会议',
-    goal: '邀请市场部与研发部参加协调会',
-    type: 'create-meeting',
-    slots: {
-      title: '跨部门协调会',
-      dateText: '今天',
-      resolvedDate: dynamicDateOffset(0),
-      startTime: '15:00',
-      endTime: '16:00',
-      attendeeNames: ['张飞', '赵云'],
-      location: '3 号会议室',
-    },
-    missingSlots: [],
-    failureReason: '会议室 3 号厅该时段已被占用',
-    nextAction: '可重试或修改会议室后重试',
-    createdAt: t(30),
-    updatedAt: t(35),
-    events: [{
-      id: 'task-v2-failed-evt-1', taskId: 'task-v2-failed', type: 'failed',
-      label: '会议室占用导致创建失败', status: 'failed', device: 'pc-client', createdAt: t(35),
-    }],
-  });
-  state.users[DEMO_OWNER_ID].conversationIds.push(convIds.failed);
-  state.users[DEMO_OWNER_ID].taskIds.push('task-v2-failed');
-
-  // 6. 已完成：生成客户沟通汇报（关联成果）
-  const resultId = 'res-v2-completed';
-  const convCompleted = convIds.completed;
-  const m6 = createMessage(makeId('msg', 205), convCompleted, 'user', 'text', '整理客户沟通要点汇报');
-  state.messages[m6.id] = m6;
-  state.conversations[convCompleted] = createConversation(convCompleted, '客户沟通汇报', [m6.id], { lastCapabilityId: 'advisor' });
-  state.results[resultId] = {
-    id: resultId,
-    ownerId: DEMO_OWNER_ID,
-    conversationId: convCompleted,
-    type: 'report',
-    title: '客户沟通汇报',
-    capabilityId: 'advisor',
-    status: 'completed',
-    workbenchHref: `/pc_client/ruyi-zone/advisor?sourceConversationId=${convCompleted}`,
-    createdAt: dynamicIso(2, 16),
-    updatedAt: dynamicIso(2, 16),
-    taskId: 'task-v2-completed',
-  };
-  state.tasks['task-v2-completed'] = createV2Task('task-v2-completed', convCompleted, {
-    status: 'completed',
-    title: '生成客户沟通汇报',
-    goal: '汇总客户沟通要点形成汇报',
-    type: 'generate-report',
-    parameters: [
-      { key: 'reportType', label: '报告类型', value: '客户沟通汇报', required: true, confirmed: true },
-      { key: 'receiver', label: '发送对象', value: '诸葛亮', required: true, confirmed: true },
-    ],
-    nextAction: '已完成，可打开成果或再次处理',
-    resultIds: [resultId],
-    createdAt: dynamicIso(2, 15),
-    updatedAt: dynamicIso(2, 16),
-    events: [{
-      id: 'task-v2-completed-evt-1', taskId: 'task-v2-completed', type: 'completed',
-      label: '汇报已生成', status: 'completed', device: 'pc-web', createdAt: dynamicIso(2, 16),
-    }],
-  });
-  state.users[DEMO_OWNER_ID].conversationIds.push(convCompleted);
-  state.users[DEMO_OWNER_ID].taskIds.push('task-v2-completed');
-  state.users[DEMO_OWNER_ID].resultIds.push(resultId);
-
-  // 7. 已取消：整理会议纪要（只在"全部"出现）
-  const convCancelled = convIds.cancelled;
-  const m7 = createMessage(makeId('msg', 206), convCancelled, 'user', 'text', '帮我整理会议纪要');
-  state.messages[m7.id] = m7;
-  state.conversations[convCancelled] = createConversation(convCancelled, '会议纪要整理', [m7.id]);
-  state.tasks['task-v2-cancelled'] = createV2Task('task-v2-cancelled', convCancelled, {
-    status: 'cancelled',
-    title: '整理会议纪要',
-    goal: '根据录音整理会议纪要',
-    type: 'draft-document',
-    createdAt: dynamicIso(3, 11),
-    updatedAt: dynamicIso(3, 12),
-    events: [{
-      id: 'task-v2-cancelled-evt-1', taskId: 'task-v2-cancelled', type: 'cancelled',
-      label: '用户取消任务', status: 'cancelled', device: 'pc-client', createdAt: dynamicIso(3, 12),
-    }],
-  });
-  state.users[DEMO_OWNER_ID].conversationIds.push(convCancelled);
-  state.users[DEMO_OWNER_ID].taskIds.push('task-v2-cancelled');
-
-  return state;
-}
-
-/** v2-task-detail：聚焦待确认任务的详情操作演示（复用 task-v2-confirm） */
-function buildV2TaskDetailState(): RuyiPrototypeState {
-  return buildV2TaskCenterState();
-}
 
 /** v2-multi-task：同会话两个可继续任务，输入"继续刚才的任务"触发选择 */
 function buildV2MultiTaskState(): RuyiPrototypeState {
@@ -1137,18 +902,46 @@ function buildV2CrossDeviceState(): RuyiPrototypeState {
   return state;
 }
 
-/** v2-conversation-filter：搜索/筛选演示（含任务与成果关联的会话） */
+/** v2-conversation-filter：搜索/筛选演示（含成果会话 + 普通会话；侧栏筛选=全部/含成果） */
 function buildV2ConversationFilterState(): RuyiPrototypeState {
-  const state = buildV2TaskCenterState();
-  state.demoScenarioId = 'v2-conversation-filter';
-  // buildV2TaskCenterState 已含：带任务会话（7 个）+ 成果会话（conv-v2-completed）
-  return state;
-}
-
-/** v2-task-empty：任务空状态 */
-function buildV2TaskEmptyState(): RuyiPrototypeState {
   const state = buildDefaultState();
-  state.demoScenarioId = 'v2-task-empty';
+  state.demoScenarioId = 'v2-conversation-filter';
+
+  // 含成果会话：演示"含成果"筛选
+  const convResult = 'conv-v2-filter-result';
+  const resultId = 'res-v2-filter-doc';
+  const msgId = makeId('msg', 230);
+  state.results[resultId] = {
+    id: resultId,
+    ownerId: DEMO_OWNER_ID,
+    conversationId: convResult,
+    type: 'document',
+    title: '数字化推进工作方案',
+    capabilityId: 'document',
+    status: 'completed',
+    workbenchHref: `/pc_client/ruyi-zone/document?sourceConversationId=${convResult}`,
+    createdAt: dynamicIso(1, 9),
+    updatedAt: dynamicIso(1, 10),
+  };
+  state.messages[msgId] = createMessage(
+    msgId,
+    convResult,
+    'assistant',
+    'result',
+    '已完成「数字化推进工作方案」，可在成果卡片中预览或下载。',
+    { resultId },
+  );
+  state.conversations[convResult] = createConversation(convResult, '起草推进方案', [msgId], { lastCapabilityId: 'document' });
+  state.users[DEMO_OWNER_ID].conversationIds.push(convResult);
+  state.users[DEMO_OWNER_ID].resultIds.push(resultId);
+
+  // 普通问答会话：不出现在"含成果"筛选
+  const convPlain = 'conv-v2-filter-plain';
+  const plainMsg = createMessage(makeId('msg', 231), convPlain, 'user', 'text', '查一下今天的日程安排');
+  state.messages[plainMsg.id] = plainMsg;
+  state.conversations[convPlain] = createConversation(convPlain, '日程查询', [plainMsg.id]);
+  state.users[DEMO_OWNER_ID].conversationIds.push(convPlain);
+
   return state;
 }
 
@@ -1156,13 +949,6 @@ function buildV2TaskEmptyState(): RuyiPrototypeState {
 function buildV2ResultEmptyState(): RuyiPrototypeState {
   const state = buildDefaultState();
   state.demoScenarioId = 'v2-result-empty';
-  return state;
-}
-
-/** v2-task-error：任务中心错误状态（点击"重新加载模拟数据"后进入正常确定性列表） */
-function buildV2TaskErrorState(): RuyiPrototypeState {
-  const state = buildV2TaskCenterState();
-  state.demoScenarioId = 'v2-task-error';
   return state;
 }
 
@@ -1175,16 +961,12 @@ const scenarioBuilders: Record<RuyiDemoScenarioId, () => RuyiPrototypeState> = {
   'result-states': buildResultStatesState,
   'failure-states': buildFailureStatesState,
   'user-isolation': buildUserIsolationState,
-  'v2-task-center': buildV2TaskCenterState,
-  'v2-task-detail': buildV2TaskDetailState,
   'v2-multi-task': buildV2MultiTaskState,
   'v2-cross-day-resume': buildV2CrossDayResumeState,
   'v2-result-center': buildV2ResultCenterState,
   'v2-cross-device': buildV2CrossDeviceState,
   'v2-conversation-filter': buildV2ConversationFilterState,
-  'v2-task-empty': buildV2TaskEmptyState,
   'v2-result-empty': buildV2ResultEmptyState,
-  'v2-task-error': buildV2TaskErrorState,
 };
 
 export function loadRuyiDemoScenario(scenarioId: string): RuyiPrototypeState | null {

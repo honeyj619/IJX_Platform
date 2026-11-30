@@ -100,7 +100,7 @@
 * `/app` 不受移动端门禁限制，任意窗口宽度均可访问；`/download` 的 App 入口行为保持不变。
 * IM 消息模块承载在 App「消息」入口（`/app/prototype/message`）下，产品与验收规范归 `src/prototype/harness/`。
 * 「打开的页面」记录规则：如意会议主页面及其 Tab（`/pc_client/meetings`、`/pc_client/meetings/rooms`、`/pc_client/meetings/recordings`）属于主页面，不记录到「打开的页面」；录制详情 `/pc_client/meetings/recordings/:recordingId` 是独立新页面，必须记录到「打开的页面」。
-* 「打开的页面」记录规则（如意空间）：如意空间主页面、会话（`/pc_client/ruyi-zone/conversations/:conversationId`）、AI 任务中心、任务详情、AI 成果中心属于如意空间内部视图，不记录到「打开的页面」；公文（`/ruyi-zone/document`）、PPT（`/ruyi-zone/presentation`）、参谋师（`/ruyi-zone/advisor`）专业工作台是独立页面，记录到「打开的页面」。
+* 「打开的页面」记录规则（如意空间）：如意空间主页面、新对话草稿窗口（`/pc_client/ruyi-zone/draft`）、会话（`/pc_client/ruyi-zone/conversations/:conversationId`）、AI 成果中心属于如意空间内部视图，不记录到「打开的页面」，导航栏保持「如意空间」选中（AI 任务中心/任务详情已下线）；公文（`/ruyi-zone/document`）、PPT（`/ruyi-zone/presentation`）、参谋师（`/ruyi-zone/advisor`）专业工作台是独立页面，记录到「打开的页面」。
 
 ## 7. 编码与文本规范
 
@@ -154,6 +154,24 @@ App 端与移动端 H5 完整设计基线见 `docs/APP_UI_GUIDELINES.md`（官�
 * 所有消息对话视图（PC 消息页各会话类型、如意空间会话页、未来新增的对话界面）统一遵守「置底原则」：打开/切换对话即定位到底部最新消息；发新消息时保持最底。
 * 用户上翻查看历史时不强制拉底；回到接近底部后恢复自动跟随新消息。
 * 详细规则与实现基线见 `docs/UI_DESIGN_GUIDELINES.md`「消息对话滚动规范」；不得在任何消息视图中实现另一套滚动策略（如首次打开置顶）。
+
+### 8.5 成果卡片交互（全局强制）
+
+* 如意空间/如意助手的成果（会话内成果卡、AI 成果中心、未来新增成果展示位）统一遵守固定交互：**预览 = 弹框展示生成文件（`RuyiResultPreviewModal`，不离开当前页面）；下载 = Blob 文件；重新生成 = 进入对应功能工作台（携带来源会话并预填上次提交参数）；删除 = 确认弹框**。
+* 打开成果一律不允许直接跳转工作台；成果状态只有 `completed | deleted`；重新生成按钮仅对有工作台的能力（公文/PPT/参谋）展示。
+* 详细规则与实现基线见 `docs/UI_DESIGN_GUIDELINES.md`「如意空间成果卡片交互规范」；涉及成果的任何新增/改造必须先对照该节执行。
+
+### 8.6 新对话首页骨架与插件吸顶（全局强制）
+
+* 如意空间所有智能体的新对话首页统一复用 `RuyiAssistantHome` 固定骨架：顶锚定布局，头像、问候语（预留两行）、插件槽位、对话框的位置跨智能体逐像素一致；其余智能体的插件槽位渲染同尺寸透明占位。
+* 插件激活后插件行 `sticky top-0` 吸顶；插件配置面板是输入卡下方的**独立卡片**（`RuyiConversationComposer`），向下滚动时输入卡移出视口、吸顶行下方直达面板，不得出现"吸顶 tab + 输入框残留"叠层；四个插件（公文/PPT/参谋/翻译）结构、吸顶与滚动行为完全一致，不得单独定制。
+* 详细规则与实现基线见 `docs/UI_DESIGN_GUIDELINES.md`「如意空间新对话首页骨架与插件吸顶规范」；涉及首页骨架或 Composer 的任何新增/改造必须先对照该节执行。
+
+### 8.7 视图切换与成果导航栏（全局强制）
+
+* 如意空间 / AI 成果的切换 tab 位于主工作面顶部工具栏，**独立于内容区之外**（工作门户同款构成）；切换时内容区连同导航栏整体切换，tab 不得放进任何导航栏。
+* AI 成果视图使用独立导航栏 `RuyiResultSidebar`（搜索 + 最近 10 条成果记录），布局设计规范与对话导航栏 `RuyiConversationSidebar` 一致（同宽度、同语义令牌、同搜索框/列表项规格）；点击记录 = 预览弹框。
+* 详细规则见 `docs/UI_DESIGN_GUIDELINES.md`「视图切换与成果导航栏」。
 
 ## 9. Mock 数据规范
 
