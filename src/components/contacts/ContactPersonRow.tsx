@@ -1,4 +1,4 @@
-import { Bell } from 'lucide-react';
+import { Bell, Monitor } from 'lucide-react';
 import type { ContactPerson } from '@/data/contactDirectory';
 import ContactAvatar from './ContactAvatar';
 
@@ -10,7 +10,7 @@ interface ContactPersonRowProps {
   onSelect: (person: ContactPerson) => void;
 }
 
-/** 通讯录人员行：渐变头像 + 状态点 + 姓名 + 标签 + 「职位 | 签名」 */
+/** 通讯录人员行：渐变头像 + 电脑在线标识 + 姓名 + 标签 + 「职位 | 签名」 */
 export default function ContactPersonRow({ person, active = false, reminded = false, onSelect }: ContactPersonRowProps) {
   const secondary = [person.title, person.signature].filter(Boolean).join(' | ');
   return (
@@ -21,10 +21,16 @@ export default function ContactPersonRow({ person, active = false, reminded = fa
         ? 'bg-gray-50 dark:bg-gray-800'
         : 'hover:bg-gray-50 dark:hover:bg-gray-800'}`}
     >
-      <ContactAvatar name={person.name} status={person.status} showStatus size={44} />
+      <ContactAvatar name={person.name} size={44} />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-base font-semibold text-[var(--ui-text-title)]">{person.name}</span>
+          {person.pcStatus === 'online' ? (
+            <Monitor size={14} className="shrink-0 fill-sky-500 text-sky-500" aria-label="电脑在线" />
+          ) : null}
+          {person.pcStatus === 'offline' ? (
+            <Monitor size={14} className="shrink-0 fill-gray-400 text-gray-400 dark:fill-gray-500 dark:text-gray-500" aria-label="电脑离线" />
+          ) : null}
           {person.badges?.map((badge) => (
             <span
               key={badge}

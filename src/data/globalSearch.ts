@@ -50,6 +50,12 @@ export interface GlobalSearchItem {
   keywords: string[];
   target: GlobalSearchTarget;
   anchor?: SystemAppAnchor;
+  /** 流程来源系统（仅 processes），用于系统类别二级筛选与分组 */
+  system?: string;
+  /** 流程类型：我的待办 / 已办事宜 / 我的请求（仅 processes） */
+  flowType?: string;
+  /** 列表行右侧日期 MM-DD（仅 processes） */
+  occurredOn?: string;
 }
 
 export interface GlobalSearchNavigationState {
@@ -73,6 +79,58 @@ const peopleItems: GlobalSearchItem[] = contactDirectory.slice(0, 8).map(person 
     conversationKind: 'person',
   },
 }));
+
+// 流程：详情字段与待办一致（【单据类型】编号　由XX 创建于XX　当前节点：XX）；
+// 来源系统 / 流程类型 / 日期用于流程 tab 的系统类别二级筛选、分组与行尾日期
+type ProcessSearchSeed = [
+  id: number,
+  title: string,
+  description: string,
+  system: string,
+  flowType: string,
+  occurredOn: string,
+];
+
+const processSearchSeeds: ProcessSearchSeed[] = [
+  [1, '项目立项申请', `【项目立项申请流程】 编号LX-2026-0021　由${MAIN_USER_NAME} 创建于2026-11-28 10:30:00　当前节点：2.部门负责人审批`, 'OA系统', '我的待办', '11-28'],
+  [2, '合同签署授权委托书', `【合同签署授权流程】 编号QW-2026-0035　由${getDemoPerson(9)} 创建于2026-11-26 15:45:00　当前节点：3.法务审核`, 'OA系统', '已办事宜', '11-26'],
+  [3, '预算调整申请', `【预算调整申请流程】 编号YS-2026-0018　由${getDemoPerson(3)} 创建于2026-11-25 09:15:00　当前节点：归档`, 'OA系统', '我的请求', '11-25'],
+  [4, '用章申请', `【用章申请流程】 编号YZ-2026-0057　由${getDemoPerson(16)} 创建于2026-11-20 14:02:00　当前节点：1、申请人提交`, 'OA系统', '我的请求', '11-20'],
+  [5, '智能办公系统开发需求', `【IT需求提报流程】 编号IT-2026-0113　由${getDemoPerson(2)} 创建于2026-11-27 11:20:00　当前节点：5.开发排期`, 'IT需求提报', '已办事宜', '11-27'],
+  [6, '门户卡片配置需求', `【IT需求提报流程】 编号IT-2026-0118　由${getDemoPerson(4)} 创建于2026-11-25 16:40:00　当前节点：3.需求评审`, 'IT需求提报', '我的待办', '11-25'],
+  [7, '移动端适配改造需求', `【IT需求提报流程】 编号IT-2026-0109　由${getDemoPerson(0)} 创建于2026-11-21 09:05:00　当前节点：归档`, 'IT需求提报', '我的请求', '11-21'],
+  [8, '人事异动审批', `【人事异动流程】 编号HR-2026-0066　由${getDemoPerson(14)} 创建于2026-11-24 13:30:00　当前节点：2.人力资源部审核`, 'EHR', '我的待办', '11-24'],
+  [9, '培训报名申请', `【培训报名流程】 编号PX-2026-0031　由${getDemoPerson(15)} 创建于2026-11-22 10:10:00　当前节点：归档`, 'EHR', '已办事宜', '11-22'],
+  [10, '数据库巡检告警处理工单', `【故障工单流程】 编号GD-2026-0108　由${getDemoPerson(12)} 创建于2026-11-23 15:07:00　当前节点：4.运维主管审批`, '运维管理平台', '我的待办', '11-23'],
+  [11, '系统账号权限开通申请', `【权限开通流程】 编号QX-2026-0077　由${getDemoPerson(13)} 创建于2026-11-19 09:48:00　当前节点：3.安全审核`, '运维管理平台', '已办事宜', '11-19'],
+  [12, '差旅报销单', `【差旅报销流程】 编号BX-2026-0125　由${getDemoPerson(6)} 创建于2026-11-27 18:05:00　当前节点：2.财务审核`, '费控商旅', '我的待办', '11-27'],
+  [13, '出差申请', `【出差申请流程】 编号CC-2026-0089　由${getDemoPerson(5)} 创建于2026-11-18 08:55:00　当前节点：归档`, '费控商旅', '我的请求', '11-18'],
+];
+
+// 模拟各来源系统的接口响应速度（ms，越小越先返回）：全部视图排序与流程 tab 分组顺序的依据；
+// 实际接入时以接口真实响应顺序替换
+const PROCESS_SYSTEM_RESPONSE_MS: Record<string, number> = {
+  'OA系统': 120,
+  'IT需求提报': 260,
+  EHR: 410,
+  运维管理平台: 560,
+  费控商旅: 700,
+};
+
+const processSystemResponseMs = (system?: string) =>
+  (system !== undefined ? PROCESS_SYSTEM_RESPONSE_MS[system] : undefined) ?? Number.MAX_SAFE_INTEGER;
+
+/** 来源系统按模拟接口响应速度升序 */
+export const sortProcessSystems = (systems: string[]): string[] =>
+  [...systems].sort((left, right) => processSystemResponseMs(left) - processSystemResponseMs(right));
+
+/** 流程结果按来源系统响应速度排序，同系统内按日期倒序 */
+export const sortProcessSearchItems = (items: GlobalSearchItem[]): GlobalSearchItem[] =>
+  [...items].sort((left, right) => {
+    const delta = processSystemResponseMs(left.system) - processSystemResponseMs(right.system);
+    if (delta !== 0) return delta;
+    return (right.occurredOn ?? '').localeCompare(left.occurredOn ?? '');
+  });
 
 export const globalSearchItems: GlobalSearchItem[] = [
   ...peopleItems,
@@ -204,19 +262,19 @@ export const globalSearchItems: GlobalSearchItem[] = [
     keywords: ['待办', '事项', '任务', String(todoStatus), String(system), String(title)],
     target: { type: 'route' as const, path: '/pc_client/enterprise', entityId: Number(entityId) },
   })),
-  // 流程：与待办保持一致的详情字段结构——【单据类型】编号　由XX 创建于XX　当前节点：XX
-  ...[
-    [1, '项目立项申请', `【项目立项申请流程】 编号LX-2026-0021　由${MAIN_USER_NAME} 创建于2026-07-21 10:30:00　当前节点：2.部门负责人审批`],
-    [2, '合同签署授权委托书', `【合同签署授权流程】 编号QW-2026-0035　由${getDemoPerson(9)} 创建于2026-07-20 15:45:00　当前节点：3.法务审核`],
-    [3, '预算调整申请', `【预算调整申请流程】 编号YS-2026-0018　由${getDemoPerson(3)} 创建于2026-07-19 09:15:00　当前节点：归档`],
-    [4, '设备采购申请', `【设备采购申请流程】 编号CG-2026-0042　由${getDemoPerson(1)} 创建于2026-07-18 14:20:00　当前节点：1、申请人提交`],
-  ].map(([entityId, title, description]) => ({
+  // 流程条目见上方 processSearchSeeds：来源系统 / 流程类型 / 日期随条目携带
+  ...processSearchSeeds.map(([
+    entityId, title, description, system, flowType, occurredOn,
+  ]) => ({
     id: `process-${entityId}`,
     category: 'processes' as const,
-    title: String(title),
-    description: String(description),
-    keywords: ['流程', '审批', '申请', '项目', String(title)],
-    target: { type: 'route' as const, path: '/pc_client/process', entityId: Number(entityId) },
+    title,
+    description,
+    keywords: ['流程', '审批', '申请', '项目', title],
+    system,
+    flowType,
+    occurredOn,
+    target: { type: 'route' as const, path: '/pc_client/process', entityId },
   })),
   // 业务系统名称与类别对齐 Business 页 systems 数据（categoryGroups：财务系统/人力系统/综合系统/运行系统/营销系统）
   ...[

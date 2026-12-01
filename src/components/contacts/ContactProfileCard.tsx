@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronDown, ChevronRight, Copy, Ellipsis, MessageSquare, Phone, Video, X,
+  ChevronDown, ChevronRight, Copy, Ellipsis, MessageSquare, Monitor, Phone, Video, X,
 } from 'lucide-react';
 import type { ContactPerson } from '@/data/contactDirectory';
 import { useContactDirectoryStore } from '@/store/contactDirectoryStore';
 import { openChatWithContact } from '@/utils/contactMessaging';
 import Modal from '@/components/interaction/Modal';
-import { CONTACT_STATUS_DOT, CONTACT_STATUS_LABEL } from '@/constants/contactStatus';
 import ContactAvatar from './ContactAvatar';
 import ContactMoreMenu from './ContactMoreMenu';
 
@@ -126,8 +125,19 @@ export default function ContactProfileCard({ open, person, onClose, onToast, onE
           <div className="min-w-0 flex-1 pt-10">
             <h2 className="truncate text-xl font-semibold text-[var(--ui-text-title)]">{person.name}</h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-[var(--ui-text-weak)]">
-              <span className={`inline-block h-2 w-2 rounded-full ${CONTACT_STATUS_DOT[person.status ?? 'offline']}`} aria-hidden="true" />
-              {CONTACT_STATUS_LABEL[person.status ?? 'offline']}
+              {person.pcStatus === 'online' ? (
+                <>
+                  <Monitor size={14} className="shrink-0 fill-sky-500 text-sky-500" aria-hidden="true" />
+                  在线
+                </>
+              ) : null}
+              {person.pcStatus === 'offline' ? (
+                <>
+                  <Monitor size={14} className="shrink-0 fill-gray-400 text-gray-400 dark:fill-gray-500 dark:text-gray-500" aria-hidden="true" />
+                  离线
+                </>
+              ) : null}
+              {!person.pcStatus ? '电脑不在线' : null}
             </p>
           </div>
         </div>

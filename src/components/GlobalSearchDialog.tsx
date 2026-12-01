@@ -19,6 +19,8 @@ import {
   GLOBAL_SEARCH_CATEGORY_LABELS,
   GLOBAL_SEARCH_CATEGORY_ORDER,
   searchGlobalItems,
+  sortProcessSearchItems,
+  sortProcessSystems,
   type GlobalSearchCategory,
   type GlobalSearchItem,
   type GlobalSearchNavigationState,
@@ -92,13 +94,17 @@ function ResultRow({ item, query, onClick }: { item: GlobalSearchItem; query: st
         <span className="block truncate text-sm font-medium text-gray-900">
           <HighlightedText text={item.title} query={query} />
         </span>
-        {item.description && (
+        {(item.description || item.flowType) && (
           <span className="mt-0.5 block truncate text-xs text-gray-500">
-            <HighlightedText text={item.description} query={query} />
+            <HighlightedText text={item.flowType ? `${item.flowType} · ${item.description}` : item.description} query={query} />
           </span>
         )}
       </span>
-      <ChevronRight size={16} className="shrink-0 text-gray-300 group-hover:text-theme-500" />
+      {item.occurredOn ? (
+        <span className="shrink-0 text-xs tabular-nums text-gray-400">{item.occurredOn}</span>
+      ) : (
+        <ChevronRight size={16} className="shrink-0 text-gray-300 group-hover:text-theme-500" />
+      )}
     </button>
   );
 }
@@ -153,11 +159,16 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
   const normalizedQuery = query.trim();
   const results = useMemo(() => searchGlobalItems(query), [query]);
   const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
+  const [processSystem, setProcessSystem] = useState<'all' | string>('all');
 
-  // 搜索词、分类或应用类型变化时分页重新计数
+  // 搜索词、分类、应用类型或流程系统变化时分页重新计数；搜索词与分类变化时流程系统筛选复位
   useEffect(() => {
     setVisibleCount(SEARCH_PAGE_SIZE);
-  }, [normalizedQuery, filter, appAnchor]);
+  }, [normalizedQuery, filter, appAnchor, processSystem]);
+
+  useEffect(() => {
+    setProcessSystem('all');
+  }, [normalizedQuery, filter]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -174,12 +185,28 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     ]),
   ), [results]);
 
+  // 流程结果按模拟接口响应速度排序（OA系统最先），供全部视图前 3 条与流程 tab 分组复用
+  const processResults = groupedResults.get('processes') ?? [];
+  const sortedProcessResults = useMemo(
+    () => sortProcessSearchItems(processResults),
+    [processResults],
+  );
+  const processSystems = useMemo(
+    () => sortProcessSystems([...new Set(sortedProcessResults
+      .map(item => item.system)
+      .filter((system): system is string => Boolean(system)))]),
+    [sortedProcessResults],
+  );
+
   const visibleFilteredResults = useMemo(() => {
     if (filter === 'all') return [];
-    const categoryResults = groupedResults.get(filter) ?? [];
+    let categoryResults = groupedResults.get(filter) ?? [];
+    if (filter === 'processes' && processSystem !== 'all') {
+      categoryResults = categoryResults.filter(item => item.system === processSystem);
+    }
     if (filter !== 'system-apps' || appAnchor === 'all') return categoryResults;
     return categoryResults.filter(item => item.anchor === appAnchor);
-  }, [appAnchor, filter, groupedResults]);
+  }, [appAnchor, filter, groupedResults, processSystem]);
 
   const pagedFilteredResults = useMemo(
     () => visibleFilteredResults.slice(0, visibleCount),
@@ -229,7 +256,10 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     body = (
       <div>
         {GLOBAL_SEARCH_CATEGORY_ORDER.map(category => {
-          const categoryResults = groupedResults.get(category) ?? [];
+          // 流程按来源系统响应速度排序：全部视图默认展示前 3 条（来源系统响应最快者，如 OA系统）
+          const categoryResults = category === 'processes'
+            ? sortedProcessResults
+            : groupedResults.get(category) ?? [];
           return (
             <ResultSection
               key={category}
@@ -243,6 +273,75 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
             />
           );
         })}
+      </div>
+    );
+  } else if (filter === 'processes' && processResults.length > 0) {
+    body = (
+      <div>
+        {/* 系统类别二级筛选：全部系统 = 按来源系统分组，每组前 3 条；单系统 = 该系统全部结果（分页懒加载） */}
+        <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5">
+          <span className="shrink-0 text-xs text-gray-400">系统类别</span>
+          <button
+            type="button"
+            onClick={() => setProcessSystem('all')}
+            className={`h-7 shrink-0 rounded-md px-2.5 text-xs font-medium ${processSystem === 'all' ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+          >
+            全部系统
+          </button>
+          {processSystems.map(system => (
+            <button
+              type="button"
+              key={system}
+              onClick={() => setProcessSystem(system)}
+              className={`h-7 shrink-0 rounded-md px-2.5 text-xs font-medium ${processSystem === system ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+            >
+              {system}
+            </button>
+          ))}
+        </div>
+        {processSystem === 'all' ? (
+          processSystems.map(system => {
+            const systemItems = sortedProcessResults
+              .filter(item => item.system === system)
+              .slice(0, 3);
+            return (
+              <section key={system} className="border-b border-gray-100 last:border-b-0">
+                <div className="flex items-center justify-between bg-gray-50/70 px-4 py-2.5">
+                  <span className="text-sm font-semibold text-gray-800">{system}</span>
+                  <button
+                    type="button"
+                    onClick={() => setProcessSystem(system)}
+                    className="flex items-center gap-0.5 text-xs font-medium text-theme-600 hover:text-theme-700"
+                  >
+                    查看更多
+                    <ChevronRight size={12} />
+                  </button>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {systemItems.map(item => (
+                    <ResultRow key={item.id} item={item} query={normalizedQuery} onClick={() => handleItemClick(item)} />
+                  ))}
+                </div>
+              </section>
+            );
+          })
+        ) : (
+          <div>
+            <ResultSection
+              category="processes"
+              items={pagedFilteredResults}
+              query={normalizedQuery}
+              onItemClick={handleItemClick}
+              showCount={false}
+            />
+            {hasMoreFilteredResults && (
+              <div className="flex items-center justify-center gap-2 py-3 text-xs text-gray-400">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-200 border-t-theme-500" />
+                <span>加载中…（{pagedFilteredResults.length}/{visibleFilteredResults.length}）</span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   } else {

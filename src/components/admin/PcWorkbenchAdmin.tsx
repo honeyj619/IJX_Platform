@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronRight, Image as ImageIcon, LayoutGrid, Plus, Search, X } from 'lucide-react';
+import { CheckCircle2, Image as ImageIcon, LayoutGrid, Plus, Search, X } from 'lucide-react';
 import ContactPicker, { type ContactSelection } from '../ContactPicker';
 import { getUserGroups, subscribeUserGroups, type UserGroupRecord } from '../../data/userGroups';
 import {
@@ -13,7 +13,7 @@ import {
   type PcWorkbenchCardConfig,
 } from '../../data/pcWorkbenchCards';
 
-type EditorMode = 'pick-type' | 'pick-template' | 'edit' | null;
+type EditorMode = 'edit' | null;
 type CardDraft = {
   kind: 'component' | 'link';
   id: string;
@@ -44,25 +44,6 @@ const emptyDraft = (): CardDraft => ({
   enabled: true,
   sort: 99,
 });
-
-const componentDraft = (componentKey: string, sort: number): CardDraft => {
-  const template = findTemplate(componentKey) ?? PC_CARD_TEMPLATES[0];
-  return {
-    kind: 'component',
-    id: `pc-card-${template.componentKey}`,
-    componentKey: template.componentKey,
-    title: template.name,
-    description: template.description,
-    iconUrl: '',
-    availability: 'all',
-    rangeTargets: [],
-    entryUrl: '',
-    detailUrl: template.defaultDetailUrl ?? '',
-    defaultVisible: true,
-    enabled: true,
-    sort,
-  };
-};
 
 /** 地址校验：站内 /... 路径或合法 http/https */
 const isValidAddress = (value: string): boolean => {
@@ -134,10 +115,10 @@ export default function PcWorkbenchAdmin() {
     .sort((a, b) => a.sort - b.sort);
 
   const openCreate = () => {
-    setDraft(emptyDraft());
+    setDraft({ ...emptyDraft(), sort: cards.length + 1 });
     setRangeTargetsDraft([]);
     setIsCreate(true);
-    setEditorMode('pick-type');
+    setEditorMode('edit');
   };
 
   const openEdit = (card: PcWorkbenchCardConfig) => {
@@ -147,21 +128,28 @@ export default function PcWorkbenchAdmin() {
     setEditorMode('edit');
   };
 
-  const beginCreateComponent = () => {
-    if (availableTemplates.length === 0) { showToast('全部内置组件模板均已配置', true); return; }
-    setDraft(componentDraft(availableTemplates[0].componentKey, cards.length + 1));
-    setRangeTargetsDraft([]);
-    setEditorMode('pick-template');
+  /** 新增弹框内切换卡片类型：内置组件预填首个可用模板信息 */
+  const handleCreateKindChange = (kind: 'component' | 'link') => {
+    if (kind === draft.kind) return;
+    if (kind === 'component') {
+      const template = availableTemplates[0];
+      if (!template) return;
+      setDraft(prev => ({ ...prev, kind, id: `pc-card-${template.componentKey}`, componentKey: template.componentKey, title: template.name, description: template.description, detailUrl: template.defaultDetailUrl ?? '' }));
+    } else {
+      setDraft(prev => ({ ...prev, kind, id: `pc-card-link-${Date.now().toString(36)}`, componentKey: undefined }));
+    }
   };
 
-  const beginCreateLink = () => {
-    setDraft({ ...emptyDraft(), sort: cards.length + 1 });
-    setRangeTargetsDraft([]);
-    setEditorMode('edit');
+  /** 新增弹框内切换内置组件模板：同步预填标题、描述与默认详情地址 */
+  const handleCreateTemplateChange = (componentKey: string) => {
+    const template = findTemplate(componentKey);
+    if (!template) return;
+    setDraft(prev => ({ ...prev, id: `pc-card-${template.componentKey}`, componentKey: template.componentKey, title: template.name, description: template.description, detailUrl: template.defaultDetailUrl ?? '' }));
   };
 
   const saveDraft = () => {
     if (!draft.title.trim()) { showToast('请输入卡片标题', true); return; }
+    if (draft.kind === 'component' && !draft.componentKey) { showToast('请选择组件模板', true); return; }
     if (!isValidAddress(draft.entryUrl ?? '')) { showToast('主地址仅支持站内 /... 路径或合法 http/https 地址', true); return; }
     if (!isValidAddress(draft.detailUrl ?? '')) { showToast('详情地址仅支持站内 /... 路径或合法 http/https 地址', true); return; }
     if (draft.kind === 'link' && !(draft.entryUrl ?? '').trim()) { showToast('应用入口卡片必须填写主地址', true); return; }
@@ -288,64 +276,6 @@ export default function PcWorkbenchAdmin() {
         </table>
       </div>
 
-      {/* 新增第一步：选择卡片类型 */}
-      {editorMode === 'pick-type' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
-          <div className="w-full max-w-xl rounded-lg bg-white p-6 shadow-2xl" data-requirement-id="pc-card-type">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">选择卡片类型</h3>
-                <p className="mt-1 text-sm text-gray-500">内置组件卡片绑定前台已注册组件；应用入口卡片配置任意站内或外部地址。</p>
-              </div>
-              <button onClick={() => setEditorMode(null)} className="text-gray-400 hover:text-gray-700"><X size={20} /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" onClick={beginCreateComponent} disabled={availableTemplates.length === 0} className="flex items-start gap-3 rounded-lg border border-gray-200 p-4 text-left transition-colors hover:border-[#2f75b5] hover:bg-blue-50/40 disabled:cursor-not-allowed disabled:opacity-50">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#2f75b5] text-white"><LayoutGrid size={18} /></div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">内置组件卡片</p>
-                  <p className="mt-1 text-xs leading-5 text-gray-500">渲染数据概览、周历等复杂组件；一个模板仅可配置一次，不可删除。</p>
-                </div>
-              </button>
-              <button type="button" onClick={beginCreateLink} className="flex items-start gap-3 rounded-lg border border-gray-200 p-4 text-left transition-colors hover:border-[#2f75b5] hover:bg-blue-50/40">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-white"><ChevronRight size={18} /></div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">应用入口卡片</p>
-                  <p className="mt-1 text-xs leading-5 text-gray-500">配置标题、图标与主地址的快捷入口；可创建多条，支持删除。</p>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 内置组件模板选择 */}
-      {editorMode === 'pick-template' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
-          <div className="w-full max-w-2xl rounded-lg bg-white p-6 shadow-2xl">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">选择内置组件模板</h3>
-                <p className="mt-1 text-sm text-gray-500">仅显示尚未配置的模板；模板绑定后不可修改。</p>
-              </div>
-              <button onClick={() => setEditorMode(null)} className="text-gray-400 hover:text-gray-700"><X size={20} /></button>
-            </div>
-            <div className="grid max-h-[50vh] grid-cols-2 gap-3 overflow-y-auto">
-              {availableTemplates.map(template => (
-                <button key={template.componentKey} type="button" onClick={() => { setDraft(componentDraft(template.componentKey, cards.length + 1)); setRangeTargetsDraft([]); setEditorMode('edit'); }} className="flex items-start gap-3 rounded-lg border border-gray-200 p-4 text-left transition-colors hover:border-[#2f75b5] hover:bg-blue-50/40">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white ${template.defaultIcon.tone}`}><LayoutGrid size={18} /></div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-900">{template.name}</p>
-                    <p className="mt-1 text-xs leading-5 text-gray-500">{template.description}</p>
-                  </div>
-                </button>
-              ))}
-              {availableTemplates.length === 0 && <p className="col-span-2 py-10 text-center text-sm text-gray-400">全部模板均已配置</p>}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* 卡片配置编辑 */}
       {editorMode === 'edit' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
@@ -362,15 +292,31 @@ export default function PcWorkbenchAdmin() {
             <div className="scrollbar-hover min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
               <section data-requirement-id="pc-card-basics">
                 <p className="mb-2 text-xs font-semibold text-gray-500">基础信息</p>
-                <div className={draft.kind === 'component' ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
-                  <label className="block text-sm text-gray-700">卡片标题<span className="text-red-500"> *</span>
-                    <input value={draft.title ?? ''} onChange={event => setDraft(prev => ({ ...prev, title: event.target.value }))} placeholder="覆盖模板默认标题" className="mt-1.5 h-10 w-full rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]" />
-                  </label>
-                  {draft.kind === 'component' && (
-                    <label className="block text-sm text-gray-700">组件模板（只读）
-                      <input value={findTemplate(draft.componentKey ?? '')?.name ?? String(draft.componentKey ?? '')} readOnly className="mt-1.5 h-10 w-full rounded border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500 outline-none" />
+                <div className="grid grid-cols-2 gap-3">
+                  {isCreate && (
+                    <label className="block text-sm text-gray-700" data-requirement-id="pc-card-type">卡片类型<span className="ml-1 text-xs text-gray-400">（保存后不可变更）</span>
+                      <select value={draft.kind} onChange={event => handleCreateKindChange(event.target.value === 'component' ? 'component' : 'link')} className="mt-1.5 h-10 w-full rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]">
+                        <option value="link">应用入口卡片</option>
+                        <option value="component" disabled={availableTemplates.length === 0}>内置组件卡片{availableTemplates.length === 0 ? '（模板已配满）' : ''}</option>
+                      </select>
                     </label>
                   )}
+                  {draft.kind === 'component' && (
+                    <label className="block text-sm text-gray-700">组件模板{isCreate ? '' : '（只读）'}
+                      {isCreate ? (
+                        <select value={draft.componentKey ?? ''} onChange={event => handleCreateTemplateChange(event.target.value)} className="mt-1.5 h-10 w-full rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]">
+                          {availableTemplates.map(template => (
+                            <option key={template.componentKey} value={template.componentKey}>{template.name}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input value={findTemplate(draft.componentKey ?? '')?.name ?? String(draft.componentKey ?? '')} readOnly className="mt-1.5 h-10 w-full rounded border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500 outline-none" />
+                      )}
+                    </label>
+                  )}
+                  <label className="block text-sm text-gray-700">卡片标题<span className="text-red-500"> *</span>
+                    <input value={draft.title ?? ''} onChange={event => setDraft(prev => ({ ...prev, title: event.target.value }))} placeholder={draft.kind === 'component' ? '覆盖模板默认标题' : '请输入卡片标题'} className="mt-1.5 h-10 w-full rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]" />
+                  </label>
                 </div>
                 <label className="mt-3 block text-sm text-gray-700">卡片描述
                   <input value={draft.description ?? ''} onChange={event => setDraft(prev => ({ ...prev, description: event.target.value }))} placeholder="用于后台列表与前台辅助说明" className="mt-1.5 h-10 w-full rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]" />

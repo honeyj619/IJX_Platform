@@ -28,14 +28,14 @@ export default function MeetingShell({ onAction, children }: Props) {
         <div className="px-4 pb-2 pt-4">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">如意会议</h2>
         </div>
-        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-2">
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-2" data-requirement-id="custom-20261201-003">
           {actions.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
               onClick={() => onAction(key)}
               className="flex h-12 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-gray-700 transition-colors hover:bg-[#EBEDF0] dark:text-gray-200 dark:hover:bg-gray-700"
-            >
+             data-requirement-id="custom-20261201-004">
               <Icon size={18} className="shrink-0 text-gray-500 dark:text-gray-400" />
               {label}
             </button>

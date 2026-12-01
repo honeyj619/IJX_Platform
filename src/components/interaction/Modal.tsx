@@ -12,6 +12,8 @@ interface ModalProps {
   zIndexClassName?: string;
   /** 自定义顶部区域：传入后替换默认白底标题栏（关闭按钮需由自定义区域提供） */
   header?: ReactNode;
+  /** 抑制 Esc 关闭（确认弹框叠加时由外层使用，避免 Esc 同时关闭两层） */
+  escapeDisabled?: boolean;
 }
 
 const focusableSelector = [
@@ -19,7 +21,7 @@ const focusableSelector = [
   'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
-export default function Modal({ open, title, children, onClose, footer, widthClassName = 'max-w-lg', closeOnBackdrop = true, zIndexClassName = 'z-[110]', header }: ModalProps) {
+export default function Modal({ open, title, children, onClose, footer, widthClassName = 'max-w-lg', closeOnBackdrop = true, zIndexClassName = 'z-[110]', header, escapeDisabled = false }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,7 +34,10 @@ export default function Modal({ open, title, children, onClose, footer, widthCla
       (first ?? panelRef.current)?.focus();
     }, 0);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
+      if (event.key === 'Escape') {
+        if (escapeDisabled) return;
+        event.preventDefault(); onClose(); return;
+      }
       if (event.key !== 'Tab' || !panelRef.current) return;
       const focusable = [...panelRef.current.querySelectorAll<HTMLElement>(focusableSelector)].filter((element) => element.offsetParent !== null);
       if (focusable.length === 0) { event.preventDefault(); panelRef.current.focus(); return; }
@@ -48,7 +53,7 @@ export default function Modal({ open, title, children, onClose, footer, widthCla
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };
-  }, [onClose, open]);
+  }, [onClose, open, escapeDisabled]);
 
   if (!open) return null;
   return (

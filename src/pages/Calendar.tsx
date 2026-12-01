@@ -4,7 +4,9 @@ import { MAIN_USER_NAME, getDemoPerson } from '../data/people';
 import { useLocation } from 'react-router-dom';
 import type { GlobalSearchNavigationState } from '../data/globalSearch';
 import { useMeetingStore } from '../store/meetingStore';
+import { detailProfileOf, type CalendarEventRecord } from '../store/meetingStore';
 import { openScheduleTaskWindow } from '../utils/taskWindow';
+import CalendarEventDetailDialog from '../components/calendar/CalendarEventDetailDialog';
 
 interface CalendarItem {
   id: string;
@@ -18,8 +20,11 @@ interface CalendarItem {
 export default function Calendar() {
   const location = useLocation();
   const calendarEvents = useMeetingStore((state) => state.calendarEvents);
-  const [currentDate, setCurrentDate] = useState(new Date('2025-05-22'));
+  // 默认视图定位到 2026-10：会议联动演示日程（客户调研总结会/技术架构评审会/周会）所在月份
+  const [currentDate, setCurrentDate] = useState(new Date('2026-10-29'));
   const [searchQuery, setSearchQuery] = useState('');
+  // 日程详情弹框：个人日程 / 会议 / 休假三类，其余类别维持编辑子窗口现状
+  const [detailEvent, setDetailEvent] = useState<CalendarEventRecord | null>(null);
   const [calendarList, setCalendarList] = useState<CalendarItem[]>([
     { id: '1', name: MAIN_USER_NAME, color: 'bg-slate-600', type: 'managed', checked: true },
     { id: '2', name: '我的任务', color: 'bg-pink-500', type: 'managed', checked: true },
@@ -48,6 +53,17 @@ export default function Calendar() {
       openScheduleTaskWindow({ mode: 'calendar', action: 'create', preset: { source: 'portal' } });
       window.history.replaceState(null, '', window.location.pathname);
     }
+  }, []);
+
+  // 演示定位：?demoEvent=<id> 翻到演示日程所在月份（仅用于演示验收，不入正式交互）。
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const demoEventId = params.get('demoEvent');
+    if (!demoEventId) return;
+    const targetEvent = calendarEvents.find((event) => event.id === demoEventId);
+    if (!targetEvent) return;
+    setCurrentDate(new Date(`${targetEvent.date}T00:00:00`));
+    window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
   const [isTallViewport, setIsTallViewport] = useState(false);
@@ -117,6 +133,21 @@ export default function Calendar() {
     setCalendarList(prev => prev.map(item =>
       item.id === id ? { ...item, checked: !item.checked } : item
     ));
+  };
+
+  /**
+   * 月格事件点击：
+   * - 会议日程（带 meetingId，含会议中心联动）→ 详情弹框（数据由弹框从关联会议记录取）；
+   * - 个人日程 / 会议 / 休假 → 详情弹框；
+   * - 未接入详情弹框的类别（detailProfileOf 为 pending，如值班/外出）→ 维持原编辑子窗口现状。
+   */
+  const openEventDetail = (event: CalendarEventRecord) => {
+    const record = calendarEvents.find((item) => item.id === event.id) ?? event;
+    if (record.meetingId || detailProfileOf(record) !== 'pending') {
+      setDetailEvent(record);
+      return;
+    }
+    openScheduleTaskWindow({ mode: 'calendar', action: 'edit', id: record.id });
   };
 
 
@@ -343,9 +374,7 @@ export default function Calendar() {
                               key={event.id}
                               role="button"
                               tabIndex={0}
-                              onClick={() => event.meetingId
-                                ? openScheduleTaskWindow({ mode: 'meeting', action: 'edit', id: event.meetingId })
-                                : openScheduleTaskWindow({ mode: 'calendar', action: 'edit', id: event.id })}
+                              onClick={() => openEventDetail(event)}
                               onKeyDown={(keyEvent) => { if (keyEvent.key === 'Enter' || keyEvent.key === ' ') keyEvent.currentTarget.click(); }}
                               className={`text-xs px-2 py-1.5 rounded-lg truncate ${event.type === 'meeting' ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' : event.type === 'business' ? 'bg-theme-50 dark:bg-theme-900/20 text-theme-700 dark:text-theme-300' : event.type === 'vacation' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-gray-700 text-slate-600 dark:text-slate-300'}`}
                             >
@@ -363,6 +392,13 @@ export default function Calendar() {
         </div>
       </div>
 
+      {detailEvent && (
+        <CalendarEventDetailDialog
+          event={detailEvent}
+          onClose={() => setDetailEvent(null)}
+          onDeleted={() => setDetailEvent(null)}
+        />
+      )}
     </>
   );
 }

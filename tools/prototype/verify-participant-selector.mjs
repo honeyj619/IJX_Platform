@@ -45,7 +45,7 @@ const DEV_PORT = 5213;
 const DEV_BASE = `http://127.0.0.1:${DEV_PORT}`;
 const TEST_ROUTE = '/pc_client/calendar';
 const TASK_WINDOW_ROUTE = '/pc_client/calendar/create';
-const MEETING_STORAGE_KEY = 'ijx-ruyi-meeting-store-v1';
+const MEETING_STORAGE_KEY = 'ijx-ruyi-meeting-store-v2';
 
 const results = [];
 function report(name, ok, detail = '') {

@@ -10,7 +10,7 @@ import ContactCategoryNav from '@/components/contacts/ContactCategoryNav';
 import ContactDeptRow from '@/components/contacts/ContactDeptRow';
 import ContactEmptyScope from '@/components/contacts/ContactEmptyScope';
 import ContactPersonRow from '@/components/contacts/ContactPersonRow';
-import ContactProfileCard from '@/components/contacts/ContactProfileCard';
+import { useContactProfileCard } from '@/components/contacts/useContactProfileCard';
 import { CONTACT_SCOPES, type ContactScope } from '@/constants/contactScopes';
 
 /** 公司根到目标节点的路径（面包屑）；找不到时回落到根 */
@@ -28,10 +28,6 @@ export default function Contacts() {
 
   const [scope, setScope] = useState<ContactScope>('org');
   const [selectedDeptId, setSelectedDeptId] = useState<string>(CONTACT_ORG_ROOT.id);
-  const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
-  const [cardOpen, setCardOpen] = useState(false);
-  const [toast, setToast] = useState('');
-  const showToast = (text: string) => { setToast(text); window.setTimeout(() => setToast(''), 2200); };
 
   /** 特别提醒分类的列表来源：名片中开启「特别提醒」的联系人 */
   const reminderIds = useMemo(
@@ -57,7 +53,18 @@ export default function Contacts() {
     [reminderIds],
   );
 
-  const selected = selectedContactId ? contactDirectory.find((person) => person.id === selectedContactId) ?? null : null;
+  const enterDepartmentOf = (person: ContactPerson) => {
+    const target = (CONTACT_ORG_ROOT.children ?? []).find((child) => child.name === person.department);
+    setScope('org');
+    setSelectedDeptId(target?.id ?? CONTACT_ORG_ROOT.id);
+  };
+
+  /** 联系人名片固定工具：状态、toast 由工具内部管理，其他功能可直接复用 */
+  const { openCard, closeCard, activePersonId, element: cardElement } = useContactProfileCard({
+    onEnterDepartment: enterDepartmentOf,
+  });
+
+  const enterPerson = (person: ContactPerson) => openCard(person);
 
   const currentMembers = useMemo(() => {
     const ids = new Set(currentNode.memberIds ?? []);
@@ -66,22 +73,10 @@ export default function Contacts() {
 
   const handleScopeChange = (next: ContactScope) => {
     setScope(next);
-    setSelectedContactId(null);
-    setCardOpen(false);
+    closeCard();
   };
 
   const enterNode = (nodeId: string) => setSelectedDeptId(nodeId);
-
-  const enterPerson = (person: ContactPerson) => {
-    setSelectedContactId(person.id);
-    setCardOpen(true);
-  };
-
-  const enterDepartmentOf = (person: ContactPerson) => {
-    const target = (CONTACT_ORG_ROOT.children ?? []).find((child) => child.name === person.department);
-    setScope('org');
-    setSelectedDeptId(target?.id ?? CONTACT_ORG_ROOT.id);
-  };
 
   const listContent = () => {
     if (scope === 'org') {
@@ -97,7 +92,7 @@ export default function Contacts() {
             <ContactPersonRow
               key={person.id}
               person={person}
-              active={person.id === selectedContactId}
+              active={person.id === activePersonId}
               reminded={reminderIds.has(person.id)}
               onSelect={enterPerson}
             />
@@ -114,7 +109,7 @@ export default function Contacts() {
         <ContactPersonRow
           key={person.id}
           person={person}
-          active={person.id === selectedContactId}
+          active={person.id === activePersonId}
           reminded
           onSelect={enterPerson}
         />
@@ -144,22 +139,12 @@ export default function Contacts() {
         title={scopeMeta.label}
         breadcrumb={scope === 'org' ? breadcrumb : undefined}
         onNavigateCrumb={enterNode}
-        footerNote={scope === 'org' ? '在线状态为演示数据（mock）' : undefined}
+        footerNote={scope === 'org' ? '电脑在线状态为演示数据（mock）' : undefined}
       >
         {listContent()}
       </ContactBrowser>
 
-      <ContactProfileCard
-        open={cardOpen}
-        person={selected}
-        onClose={() => setCardOpen(false)}
-        onToast={showToast}
-        onEnterDepartment={enterDepartmentOf}
-      />
-
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 z-[130] -translate-x-1/2 rounded-lg bg-gray-900/90 px-4 py-2 text-sm text-white shadow-lg dark:bg-gray-100/95 dark:text-gray-900">{toast}</div>
-      )}
+      {cardElement}
     </div>
   );
 }

@@ -17,6 +17,8 @@ export interface ContactPerson {
   account?: string;
   /** 在线状态（2026-11-17 PC Client 通讯录：无真实在线服务，固定 mock 派生） */
   status?: 'online' | 'busy' | 'away' | 'offline';
+  /** 电脑在线状态（2026-12-01 通讯录在线标识改造）：online=蓝色电脑、offline=灰色电脑、不设置=电脑不在线（无图标） */
+  pcStatus?: 'online' | 'offline';
   /** 名片签名（2026-11-26 通讯录名片改造：演示数据，部分人留空以覆盖空态） */
   signature?: string;
   /** 人员标签（2026-11-26 通讯录名片改造：演示数据，如 管理员 / 负责人） */
@@ -106,6 +108,8 @@ export const contactDirectory: ContactPerson[] = directoryDefinition.flatMap(([d
       employeeNo: `H000-${String(6700 + sequence).padStart(7, '0')}`,
       account: email.split('@')[0],
       status: demoStatuses[sequence % 4],
+      // 电脑在线标识：按序取模派生，覆盖「在线 / 离线 / 电脑不在线」三种演示形态（mock）
+      pcStatus: (['online', 'offline', undefined] as const)[sequence % 3],
       signature: DEMO_SIGNATURES[name],
       badges: DEMO_BADGES[name],
     };

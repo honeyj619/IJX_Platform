@@ -263,7 +263,7 @@ export default function MeetingCenter() {
       if (action?.kind === 'start') { setStartTarget(meeting); setMeetingTitle(meeting.title); setParticipants(meeting.participants.filter((name) => name !== MAIN_USER_NAME)); setPassword(''); setDialog('start'); return; }
       setDetailMeeting(meeting);
     };
-    return <div key={meeting.id} role="button" tabIndex={0} onClick={() => setDetailMeeting(meeting)} onKeyDown={(event) => { if (event.key === 'Enter') setDetailMeeting(meeting); }} className={`group flex min-h-[108px] w-full cursor-pointer items-center gap-4 rounded-lg px-4 py-4 text-left transition-colors hover:bg-[#EBEDF0] dark:hover:bg-gray-700/60 ${muted ? 'opacity-65' : ''}`}>
+    return <div key={meeting.id} role="button" tabIndex={0} onClick={() => setDetailMeeting(meeting)} onKeyDown={(event) => { if (event.key === 'Enter') setDetailMeeting(meeting); }} className={`group flex min-h-[108px] w-full cursor-pointer items-center gap-4 rounded-lg px-4 py-4 text-left transition-colors hover:bg-[#EBEDF0] dark:hover:bg-gray-700/60 ${muted ? 'opacity-65' : ''}`} data-requirement-id="custom-20261201-006">
       <div className="w-[88px] shrink-0">
         <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">{historyDateLabel(meeting)}</div>
         <div className="mt-1 text-xs text-gray-500">{meeting.scheduledStart.slice(11, 16)} - {meeting.scheduledEnd.slice(11, 16)}</div>
@@ -325,7 +325,7 @@ export default function MeetingCenter() {
         {view === 'meetings' ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4" data-requirement-id="custom-20261104-001">
             {currentMeetings.length > 0 && <section>
-              <div className="mb-2 flex items-end gap-3"><h2 className="text-base font-semibold text-gray-900 dark:text-white">当前会议 <span className="text-xs font-normal text-gray-400">{currentMeetings.length} 场</span></h2><span className="text-xs text-gray-400">进行中、待开始和审批中的会议</span></div>
+              <div className="mb-2 flex items-end gap-3"><h2 className="text-base font-semibold text-gray-900 dark:text-white">当前会议 <span className="text-xs font-normal text-gray-400">{currentMeetings.length} 场</span></h2><span className="text-xs text-gray-400" data-requirement-id="custom-20261201-005">进行中、待开始和审批中的会议</span></div>
               <div className="divide-y divide-gray-100 dark:divide-gray-700/60">{currentMeetings.map((m) => meetingRow(m))}</div>
             </section>}
             {history.length > 0 && <section className="mt-5">

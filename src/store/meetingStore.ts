@@ -14,6 +14,50 @@ export interface ParticipantStatus {
   checkInMethod?: 'qr' | 'online';
 }
 
+/** 日程类别（产品口径 14 类）；月格配色仍由 type 承担，category 只服务详情弹框 */
+export type EventCategory =
+  | 'personal' | 'meeting' | 'leave' | 'company-meeting' | 'milestone'
+  | 'statutory-holiday' | 'shift-change' | 'public-calendar' | 'aoc-shift'
+  | 'company-duty' | 'aircrew-shift' | 'flight-task' | 'aircrew-training' | 'shift-rest';
+
+export const EVENT_CATEGORY_LABELS: Record<EventCategory, string> = {
+  personal: '个人日程',
+  meeting: '会议',
+  leave: '休假',
+  'company-meeting': '公司会议',
+  milestone: '大事件',
+  'statutory-holiday': '法定假日',
+  'shift-change': '调班',
+  'public-calendar': '公共日历',
+  'aoc-shift': 'AOC排班日程',
+  'company-duty': '公司值班',
+  'aircrew-shift': '空勤排班',
+  'flight-task': '飞行任务',
+  'aircrew-training': '空勤排班训练任务',
+  'shift-rest': '排班休息',
+};
+
+/** 详情渲染档：本轮只实现前三档，其余归为 pending（不进详情弹框） */
+export type DetailProfile = 'personal' | 'meeting' | 'leave' | 'pending';
+
+export const DETAIL_PROFILE_BY_CATEGORY: Partial<Record<EventCategory, DetailProfile>> = {
+  personal: 'personal',
+  meeting: 'meeting',
+  leave: 'leave',
+};
+
+/** 渲染档：本轮未接入的类别、以及旧数据未分类事件一律返回 'pending'（维持现状，不开空壳详情） */
+export function detailProfileOf(event: Pick<CalendarEventRecord, 'category'>): DetailProfile {
+  return event.category ? (DETAIL_PROFILE_BY_CATEGORY[event.category] ?? 'pending') : 'pending';
+}
+
+export type EventRsvpStatus = 'accepted' | 'declined' | 'pending';
+
+export interface EventParticipant {
+  name: string;
+  response: EventRsvpStatus;
+}
+
 export interface CalendarEventRecord {
   id: string;
   date: string;
@@ -23,6 +67,20 @@ export interface CalendarEventRecord {
   endTime?: string;
   location?: string;
   meetingId?: string;
+  /** 日程类别（14 类）；旧数据迁移只补 meeting→'meeting'、vacation→'leave'，其余保持 undefined */
+  category?: EventCategory;
+  /** 休假子类型（如 '因公外出' / '年假' / '病假'）；休假详情标题取该值 */
+  leaveType?: string;
+  organizer?: string;
+  creator?: string;
+  participants?: EventParticipant[];
+  /** 会议室纯房号（如 '6404'） */
+  room?: string;
+  /** 会议类型（部门级 / 处室级） */
+  meetingLevel?: string;
+  reminder?: string;
+  repeatRule?: string;
+  description?: string;
 }
 
 export interface RoomBookingRecord {
@@ -143,7 +201,8 @@ export interface MeetingRecord {
   attendance?: Record<string, { joinedAt?: string; leftAt?: string }>;
 }
 
-const STORAGE_KEY = 'ijx-ruyi-meeting-store-v1';
+const STORAGE_KEY = 'ijx-ruyi-meeting-store-v2';
+const LEGACY_STORAGE_KEY = 'ijx-ruyi-meeting-store-v1';
 
 const demoTranscript: TranscriptSegment[] = [
   { id: 'ts-1', speaker: getDemoPerson(1), start: 0, end: 28, text: '大家好，今天我们讨论项目最新进展。过去一周里取得了明显成果，也遇到了一些阶段性问题。' },
@@ -286,6 +345,79 @@ const defaultCalendarEvents: CalendarEventRecord[] = [
   { id: 'calendar-7', date: '2025-05-31', title: '休', type: 'vacation' },
 ];
 
+// ===== 本轮演示数据：日程详情弹框（个人日程 / 休假·因公外出 / 会议），姓名合规（主用户 + 演示人）=====
+const calendarDemoScheduleParticipants: EventParticipant[] = [
+  { name: MAIN_USER_NAME, response: 'accepted' },
+  ...[1, 2, 3, 4, 5].map((i) => ({ name: getDemoPerson(i), response: 'pending' as const })),
+];
+const calendarDemoMeetingParticipants: EventParticipant[] = [
+  { name: MAIN_USER_NAME, response: 'accepted' },
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ name: getDemoPerson(i), response: 'pending' as const })),
+];
+
+const demoCalendarEvents: CalendarEventRecord[] = [
+  {
+    id: 'calendar-demo-schedule', date: '2026-11-25', title: 'ijx开发沟通', type: 'other',
+    category: 'personal', startTime: '13:30', endTime: '15:30',
+    organizer: MAIN_USER_NAME, creator: MAIN_USER_NAME,
+    participants: calendarDemoScheduleParticipants,
+    room: '6404', meetingLevel: '部门级', reminder: '提前15分钟', repeatRule: '不重复',
+  },
+  {
+    id: 'calendar-demo-leave', date: '2026-11-27', title: '因公外出', type: 'vacation',
+    category: 'leave', leaveType: '因公外出', startTime: '09:00', endTime: '13:00',
+    creator: MAIN_USER_NAME,
+    participants: [{ name: MAIN_USER_NAME, response: 'accepted' }],
+    reminder: '无需提醒', repeatRule: '不重复',
+  },
+  {
+    id: 'calendar-demo-meeting', date: '2026-10-29', title: 'ijx项目执行沟通', type: 'meeting',
+    category: 'meeting', startTime: '13:30', endTime: '16:00',
+    organizer: MAIN_USER_NAME, creator: MAIN_USER_NAME,
+    participants: calendarDemoMeetingParticipants,
+    room: '6502', meetingLevel: '处室级', reminder: '提前15分钟', repeatRule: '不重复',
+    description: '项目需求沟通、调研工作',
+  },
+  // ===== 会议中心联动演示数据：日历点击会议日程 → 详情弹框（数据取自关联会议记录）=====
+  {
+    id: 'calendar-demo-meeting-exportable', date: '2026-10-29', title: '客户调研总结会', type: 'meeting',
+    category: 'meeting', startTime: '09:30', endTime: '10:30',
+    meetingId: 'meeting-demo-exportable', location: '线上会议',
+    organizer: MAIN_USER_NAME, creator: MAIN_USER_NAME,
+    reminder: '提前15分钟', repeatRule: '不重复',
+  },
+  {
+    id: 'calendar-demo-meeting-architecture', date: '2026-10-28', title: '技术架构评审会', type: 'meeting',
+    category: 'meeting', startTime: '10:00', endTime: '11:20',
+    meetingId: 'meeting-architecture', location: '公司第一会议室',
+    organizer: getDemoPerson(7), creator: getDemoPerson(7),
+    room: '6502', reminder: '提前15分钟', repeatRule: '不重复',
+    description: '评审新一代服务端架构与容量规划',
+  },
+  {
+    id: 'calendar-demo-meeting-weekly', date: '2026-10-31', title: '工作门户体验优化周会', type: 'meeting',
+    category: 'meeting', startTime: '10:00', endTime: '11:00',
+    meetingId: 'meeting-weekly-sync', location: '6407 会议室',
+    organizer: MAIN_USER_NAME, creator: MAIN_USER_NAME,
+    room: '6407', reminder: '提前15分钟', repeatRule: '每周',
+  },
+];
+
+/** v1 → v2 迁移：旧日程按 type 补类别（meeting→会议、vacation→休假）；business/other 不分类，维持原编辑窗口 */
+const migrateCalendarEvents = (events: CalendarEventRecord[] | undefined): CalendarEventRecord[] =>
+  (events ?? defaultCalendarEvents).map((event) => {
+    if (event.category) return event;
+    if (event.type === 'meeting') return { ...event, category: 'meeting' as const };
+    if (event.type === 'vacation') return { ...event, category: 'leave' as const };
+    return event;
+  });
+
+/** 按 id 合并日程详情演示事件，不覆盖本地已有数据 */
+const mergeDemoCalendarEvents = (events: CalendarEventRecord[]): CalendarEventRecord[] => [
+  ...demoCalendarEvents.filter((demo) => !events.some((event) => event.id === demo.id)),
+  ...events,
+];
+
 const defaultRecordings: MeetingRecording[] = [
   {
     id: 'recording-architecture-main', name: '技术架构评审会', source: 'meeting', meetingId: 'meeting-architecture', createdAt: '2026-10-28 10:01',
@@ -321,6 +453,10 @@ interface MeetingStoreState {
   updateRecording: (id: string, patch: Partial<MeetingRecording>) => void;
   createSchedule: (draft: ScheduleMeetingDraft) => MeetingRecord | undefined;
   updateCalendarEvent: (id: string, patch: Partial<CalendarEventRecord>) => void;
+  /** 新增日历事件：缺省按个人日程建档，创建人/参与者默认为主用户 */
+  addCalendarEvent: (event: CalendarEventRecord) => void;
+  /** 删除日历事件；带 meetingId 的会议类日程同步移除关联会议记录与会议室占用 */
+  removeCalendarEvent: (id: string) => void;
   /** 取消会议：保留记录标已取消，同步移除日历事件与会议室占用 */
   cancelMeeting: (id: string, operator: string) => void;
   /** 修改会议：同步更新日历事件与会议室占用 */
@@ -354,7 +490,8 @@ const normalizeMeeting = (meeting: MeetingRecord): MeetingRecord => ({
 
 const loadState = (): PersistedMeetingState => {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    // v2 优先；仅存有 v1 旧数据时读取并迁移到 v2 口径
+    const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<PersistedMeetingState>;
       const savedMeetings = saved.meetings ?? defaultMeetings;
@@ -367,17 +504,17 @@ const loadState = (): PersistedMeetingState => {
         meetings,
         recordings: (saved.recordings ?? defaultRecordings).map((recording) => recording.id === 'recording-architecture-main' && !recording.coverUrl ? { ...recording, coverUrl: '/assets/navigation-background.png' } : recording),
         roomBookings: saved.roomBookings ?? defaultRoomBookings,
-        calendarEvents: saved.calendarEvents ?? defaultCalendarEvents,
+        calendarEvents: mergeDemoCalendarEvents(migrateCalendarEvents(saved.calendarEvents)),
       };
     }
   } catch {
     // 损坏的演示数据回退到默认值。
   }
   return {
-    meetings: defaultMeetings,
+    meetings: defaultMeetings.map(normalizeMeeting),
     recordings: defaultRecordings,
     roomBookings: defaultRoomBookings,
-    calendarEvents: defaultCalendarEvents,
+    calendarEvents: mergeDemoCalendarEvents(migrateCalendarEvents(defaultCalendarEvents)),
   };
 };
 
@@ -488,6 +625,31 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
     const calendarEvents = state.calendarEvents.map((event) => event.id === id ? { ...event, ...patch } : event);
     persist({ ...state, calendarEvents });
     return { calendarEvents };
+  }),
+  addCalendarEvent: (event) => set((state) => {
+    const enriched: CalendarEventRecord = {
+      ...event,
+      category: event.category ?? 'personal',
+      creator: event.creator ?? MAIN_USER_NAME,
+      participants: event.participants ?? [{ name: MAIN_USER_NAME, response: 'accepted' }],
+    };
+    const calendarEvents = [enriched, ...state.calendarEvents];
+    persist({ ...state, calendarEvents });
+    return { calendarEvents };
+  }),
+  removeCalendarEvent: (id) => set((state) => {
+    const target = state.calendarEvents.find((event) => event.id === id);
+    if (!target) return state;
+    const calendarEvents = state.calendarEvents.filter((event) => event.id !== id);
+    if (!target.meetingId) {
+      persist({ ...state, calendarEvents });
+      return { calendarEvents };
+    }
+    // 会议类日程删除：同步移除关联会议记录与会议室占用
+    const meetings = state.meetings.filter((meeting) => meeting.id !== target.meetingId);
+    const roomBookings = state.roomBookings.filter((booking) => booking.meetingId !== target.meetingId);
+    persist({ meetings, recordings: state.recordings, roomBookings, calendarEvents });
+    return { meetings, roomBookings, calendarEvents };
   }),
   cancelMeeting: (id, operator) => set((state) => {
     const target = state.meetings.find((meeting) => meeting.id === id);
@@ -627,7 +789,7 @@ if (typeof window !== 'undefined') {
         meetings: (saved.meetings ?? defaultMeetings).map(normalizeMeeting),
         recordings: saved.recordings ?? defaultRecordings,
         roomBookings: saved.roomBookings ?? defaultRoomBookings,
-        calendarEvents: saved.calendarEvents ?? defaultCalendarEvents,
+        calendarEvents: mergeDemoCalendarEvents(migrateCalendarEvents(saved.calendarEvents)),
       });
     } catch {
       // 损坏的跨窗口数据不覆盖当前可用状态。
