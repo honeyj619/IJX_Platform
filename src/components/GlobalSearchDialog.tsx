@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronRight,
   FileText,
+  ListTodo,
   MessageCircle,
   MessagesSquare,
   Search,
@@ -34,12 +35,16 @@ interface GlobalSearchDialogProps {
 type SearchFilter = 'all' | GlobalSearchCategory;
 type AppAnchorFilter = 'all' | SystemAppAnchor;
 
+// 分类结果分页：与全部视图「每类最多 3 条」规则同源，分类页按 10 条/页向下懒加载
+const SEARCH_PAGE_SIZE = 10;
+
 const categoryIcons: Record<GlobalSearchCategory, typeof Search> = {
   people: UserRound,
   groups: MessagesSquare,
   'chat-records': MessageCircle,
   calendar: CalendarDays,
   documents: FileText,
+  todos: ListTodo,
   processes: Workflow,
   'business-systems': Building2,
   'system-apps': Sparkles,
@@ -105,6 +110,7 @@ function ResultSection({
   onItemClick,
   onMore,
   totalCount,
+  showCount = true,
 }: {
   category: GlobalSearchCategory;
   items: GlobalSearchItem[];
@@ -112,6 +118,7 @@ function ResultSection({
   onItemClick: (item: GlobalSearchItem) => void;
   onMore?: () => void;
   totalCount?: number;
+  showCount?: boolean;
 }) {
   if (items.length === 0) return null;
   const Icon = categoryIcons[category];
@@ -120,7 +127,7 @@ function ResultSection({
       <div className="flex items-center gap-2 bg-gray-50/70 px-4 py-2.5">
         <Icon size={15} className="text-gray-500" />
         <h3 className="text-sm font-semibold text-gray-800">{GLOBAL_SEARCH_CATEGORY_LABELS[category]}</h3>
-        <span className="text-xs text-gray-400">{totalCount ?? items.length} 条</span>
+        {showCount && <span className="text-xs text-gray-400">{totalCount ?? items.length} 条</span>}
       </div>
       <div className="divide-y divide-gray-100">
         {items.map(item => <ResultRow key={item.id} item={item} query={query} onClick={() => onItemClick(item)} />)}
@@ -145,6 +152,12 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
   const [appAnchor, setAppAnchor] = useState<AppAnchorFilter>('all');
   const normalizedQuery = query.trim();
   const results = useMemo(() => searchGlobalItems(query), [query]);
+  const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
+
+  // 搜索词、分类或应用类型变化时分页重新计数
+  useEffect(() => {
+    setVisibleCount(SEARCH_PAGE_SIZE);
+  }, [normalizedQuery, filter, appAnchor]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -168,6 +181,20 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     return categoryResults.filter(item => item.anchor === appAnchor);
   }, [appAnchor, filter, groupedResults]);
 
+  const pagedFilteredResults = useMemo(
+    () => visibleFilteredResults.slice(0, visibleCount),
+    [visibleCount, visibleFilteredResults],
+  );
+  const hasMoreFilteredResults = visibleFilteredResults.length > pagedFilteredResults.length;
+
+  const handleResultsScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    if (!hasMoreFilteredResults) return;
+    const el = event.currentTarget;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+      setVisibleCount(count => count + SEARCH_PAGE_SIZE);
+    }
+  };
+
   const openTarget = (target: GlobalSearchTarget, assistantQuery?: string) => {
     const path = target.type === 'message' ? '/pc_client' : target.path;
     navigate(path, { state: createNavigationState(normalizedQuery, target, assistantQuery) });
@@ -188,7 +215,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
           <Search size={22} />
         </span>
         <p className="text-sm font-medium text-gray-700">输入关键词搜索协同平台内容</p>
-        <p className="mt-1 text-xs text-gray-400">支持人员、消息、日程、文档、流程和系统应用</p>
+        <p className="mt-1 text-xs text-gray-400">支持人员、消息、日程、文档、待办、流程和系统应用</p>
       </div>
     );
   } else if (results.length === 0) {
@@ -211,6 +238,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
               query={normalizedQuery}
               onItemClick={handleItemClick}
               totalCount={categoryResults.length}
+              showCount={category !== 'processes'}
               onMore={categoryResults.length > 3 ? () => selectFilter(category) : undefined}
             />
           );
@@ -219,12 +247,21 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     );
   } else {
     body = visibleFilteredResults.length > 0 ? (
-      <ResultSection
-        category={filter}
-        items={visibleFilteredResults}
-        query={normalizedQuery}
-        onItemClick={handleItemClick}
-      />
+      <div>
+        <ResultSection
+          category={filter}
+          items={pagedFilteredResults}
+          query={normalizedQuery}
+          onItemClick={handleItemClick}
+          showCount={filter !== 'processes'}
+        />
+        {hasMoreFilteredResults && (
+          <div className="flex items-center justify-center gap-2 py-3 text-xs text-gray-400">
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-200 border-t-theme-500" />
+            <span>加载中…（{pagedFilteredResults.length}/{visibleFilteredResults.length}）</span>
+          </div>
+        )}
+      </div>
     ) : (
       <div className="flex min-h-[260px] items-center justify-center text-sm text-gray-500">当前分类暂无匹配结果</div>
     );
@@ -240,7 +277,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
         onMouseDown={event => event.stopPropagation()}
       >
         <div className="shrink-0 border-b border-gray-100 px-5 py-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" data-requirement-id="custom-20261201-002">
             <Search size={19} className="shrink-0 text-gray-400" />
             <input
               type="search"
@@ -313,7 +350,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
           </button>
         )}
 
-        <div className="mt-4 min-h-0 flex-1 overflow-y-auto border-t border-gray-100">{body}</div>
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto border-t border-gray-100" onScroll={handleResultsScroll}>{body}</div>
       </div>
     </div>
   );

@@ -140,49 +140,55 @@ export default function NavigationConfig() {
       {/* Top bar */}
       <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
         <div className="flex items-center gap-4">
-          {/* User group dropdown */}
-          <div className="relative" ref={dropdownRef}>
-            <button
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded text-sm text-gray-700 hover:border-gray-400 transition-colors min-w-[140px]"
-            >
-              <span className="flex-1 text-left">{selectedGroupName}</span>
-              <ChevronDown size={16} className={`transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {dropdownOpen && (
-              <div className="absolute top-full left-0 mt-1 w-72 bg-white border border-gray-200 rounded shadow-lg z-50 py-2">
-                <div className="px-3 py-2 text-xs text-gray-400 flex items-center gap-1">
-                  <Info size={12} />
-                  为用户组自定义导航栏，优先级从高到低
-                </div>
-                {USER_GROUPS.map(group => (
-                  <button
-                    key={group.id}
-                    onClick={() => { setSelectedGroup(group.id); setDropdownOpen(false); }}
-                    className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors"
-                  >
-                    <span className={selectedGroup === group.id ? 'text-[#2f75b5] font-medium' : 'text-gray-700'}>
-                      {group.name}
-                    </span>
-                    {selectedGroup === group.id && <Check size={16} className="text-[#2f75b5]" />}
-                  </button>
-                ))}
-                <div className="border-t border-gray-100 mt-1 pt-1 flex items-center gap-4 px-3 py-2">
-                  <button className="text-sm text-[#2f75b5] hover:text-[#28669f] flex items-center gap-1">
-                    <Plus size={14} /> 新建用户组
-                  </button>
-                  <button className="text-sm text-[#2f75b5] hover:text-[#28669f] flex items-center gap-1">
-                    <Pencil size={14} /> 编辑用户组
-                  </button>
-                </div>
+          {activeTab === 'default' ? (
+            <span className="text-sm text-gray-700">导航栏默认配置</span>
+          ) : (
+            <>
+              {/* User group dropdown */}
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  onClick={() => setDropdownOpen(!dropdownOpen)}
+                  className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded text-sm text-gray-700 hover:border-gray-400 transition-colors min-w-[140px]"
+                >
+                  <span className="flex-1 text-left">{selectedGroupName}</span>
+                  <ChevronDown size={16} className={`transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {dropdownOpen && (
+                  <div className="absolute top-full left-0 mt-1 w-72 bg-white border border-gray-200 rounded shadow-lg z-50 py-2">
+                    <div className="px-3 py-2 text-xs text-gray-400 flex items-center gap-1">
+                      <Info size={12} />
+                      为用户组自定义导航栏，优先级从高到低
+                    </div>
+                    {USER_GROUPS.map(group => (
+                      <button
+                        key={group.id}
+                        onClick={() => { setSelectedGroup(group.id); setDropdownOpen(false); }}
+                        className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors"
+                      >
+                        <span className={selectedGroup === group.id ? 'text-[#2f75b5] font-medium' : 'text-gray-700'}>
+                          {group.name}
+                        </span>
+                        {selectedGroup === group.id && <Check size={16} className="text-[#2f75b5]" />}
+                      </button>
+                    ))}
+                    <div className="border-t border-gray-100 mt-1 pt-1 flex items-center gap-4 px-3 py-2">
+                      <button className="text-sm text-[#2f75b5] hover:text-[#28669f] flex items-center gap-1">
+                        <Plus size={14} /> 新建用户组
+                      </button>
+                      <button className="text-sm text-[#2f75b5] hover:text-[#28669f] flex items-center gap-1">
+                        <Pencil size={14} /> 编辑用户组
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <span className="text-sm text-gray-500 flex items-center gap-1">
-            可为不同用户组配置不同的应用
-            <Info size={14} className="text-gray-400" />
-          </span>
+              <span className="text-sm text-gray-500 flex items-center gap-1">
+                可为不同用户组配置不同的应用
+                <Info size={14} className="text-gray-400" />
+              </span>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-3">

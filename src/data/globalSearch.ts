@@ -1,4 +1,5 @@
 import { contactDirectory } from './contactDirectory';
+import { getDemoPerson, MAIN_USER_NAME } from './people';
 
 export const GLOBAL_SEARCH_CATEGORY_ORDER = [
   'people',
@@ -6,6 +7,7 @@ export const GLOBAL_SEARCH_CATEGORY_ORDER = [
   'chat-records',
   'calendar',
   'documents',
+  'todos',
   'processes',
   'business-systems',
   'system-apps',
@@ -20,6 +22,7 @@ export const GLOBAL_SEARCH_CATEGORY_LABELS: Record<GlobalSearchCategory, string>
   'chat-records': '聊天记录',
   calendar: '日程',
   documents: '文档',
+  todos: '待办',
   processes: '流程',
   'business-systems': '业务系统',
   'system-apps': '系统应用',
@@ -183,11 +186,30 @@ export const globalSearchItems: GlobalSearchItem[] = [
     keywords: ['文档', '知识库', '项目', String(title)],
     target: { type: 'route' as const, path: '/pc_client/ekb', entityId: Number(entityId) },
   })),
+  // 待办：字段结构对齐「我的待办」页面列表行——待办标题 / 【单据类型】编号 由XX 创建于XX 当前节点：XX；
+  // 描述格式复用 ProcessReferenceFilePicker 的既有约定；创建人统一走 getDemoPerson（people.ts），
+  // 所属系统与待办状态（待处理/待阅/被退回/未读）入 keywords 支持检索
   ...[
-    [1, '项目立项申请', '待审批 · 梁吉力'],
-    [2, '合同签署授权委托书', '待审批 · 郭嘉'],
-    [3, '预算调整申请', '已通过 · 关羽'],
-    [4, '设备采购申请', '已拒绝 · 曹操'],
+    [1, '关于智能办公系统项目验收材料的会签申请', `【流程会签】 编号HP-2026-0116　由${getDemoPerson(9)} 创建于2026-11-26 16:23:32　当前节点：3.部门领导审批`, 'OA系统', '待处理'],
+    [2, '关于旅游度假平台OA流程需求开发申请', `【OA流程开发需求申请】 编号XQ-2026-0127　由${getDemoPerson(16)} 创建于2026-09-14 10:52:33　当前节点：6.软件工程师执行`, 'OA系统', '待处理'],
+    [3, `关于${getDemoPerson(2)}的休假申请`, `【休假申请】 编号QJ-2025-0094　由${getDemoPerson(2)} 创建于2025-09-30 14:15:20　当前节点：1、申请人提交`, 'OA系统', '待阅'],
+    [4, 'EHR系统维护合同付款申请', `【审批付款单（合同系统生成）】 编号FK-2024-0395　由${getDemoPerson(10)} 创建于2024-09-12 11:35:13　当前节点：归档`, 'EHR', '待处理'],
+    [5, '关于《员工差旅管理办法（R4）》修订版的学习会签流程', `【公文会签】 编号HP-2026-0312　由${getDemoPerson(8)} 创建于2026-10-08 09:41:12　当前节点：2.部门负责人会签`, 'OA系统', '被退回'],
+    [6, '关于综合数据分析平台数据库巡检告警的处理工单', `【故障工单】 编号GD-2026-0108　由${getDemoPerson(12)} 创建于2026-10-21 15:07:45　当前节点：4.运维主管审批`, '运维管理平台', '未读'],
+  ].map(([entityId, title, description, system, todoStatus]) => ({
+    id: `todo-${entityId}`,
+    category: 'todos' as const,
+    title: String(title),
+    description: String(description),
+    keywords: ['待办', '事项', '任务', String(todoStatus), String(system), String(title)],
+    target: { type: 'route' as const, path: '/pc_client/enterprise', entityId: Number(entityId) },
+  })),
+  // 流程：与待办保持一致的详情字段结构——【单据类型】编号　由XX 创建于XX　当前节点：XX
+  ...[
+    [1, '项目立项申请', `【项目立项申请流程】 编号LX-2026-0021　由${MAIN_USER_NAME} 创建于2026-07-21 10:30:00　当前节点：2.部门负责人审批`],
+    [2, '合同签署授权委托书', `【合同签署授权流程】 编号QW-2026-0035　由${getDemoPerson(9)} 创建于2026-07-20 15:45:00　当前节点：3.法务审核`],
+    [3, '预算调整申请', `【预算调整申请流程】 编号YS-2026-0018　由${getDemoPerson(3)} 创建于2026-07-19 09:15:00　当前节点：归档`],
+    [4, '设备采购申请', `【设备采购申请流程】 编号CG-2026-0042　由${getDemoPerson(1)} 创建于2026-07-18 14:20:00　当前节点：1、申请人提交`],
   ].map(([entityId, title, description]) => ({
     id: `process-${entityId}`,
     category: 'processes' as const,
@@ -286,13 +308,34 @@ export const globalSearchItems: GlobalSearchItem[] = [
   },
 ];
 
+/**
+ * 各类别检索字段规则：
+ * - title-description：只按标题与内容匹配（内容 = 描述里承载的结构化信息，如待办/流程的单据信息）；
+ * - title-description-keywords：标题 + 内容 + keywords 标签均参与匹配。
+ * 流程、待办不含单据关键词标签，靠内容字段支撑检索。
+ */
+const SEARCH_FIELD_RULES: Record<GlobalSearchCategory, 'title-description' | 'title-description-keywords'> = {
+  people: 'title-description-keywords',
+  groups: 'title-description-keywords',
+  'chat-records': 'title-description-keywords',
+  calendar: 'title-description-keywords',
+  documents: 'title-description-keywords',
+  todos: 'title-description',
+  processes: 'title-description',
+  'business-systems': 'title-description-keywords',
+  'system-apps': 'title-description-keywords',
+};
+
 export const searchGlobalItems = (query: string): GlobalSearchItem[] => {
   const normalized = query.trim().toLocaleLowerCase();
   if (!normalized) return [];
-  return globalSearchItems.filter(item =>
-    [item.title, item.description, ...item.keywords]
+  return globalSearchItems.filter(item => {
+    const fields = SEARCH_FIELD_RULES[item.category] === 'title-description'
+      ? [item.title, item.description]
+      : [item.title, item.description, ...item.keywords];
+    return fields
       .join(' ')
       .toLocaleLowerCase()
-      .includes(normalized),
-  );
+      .includes(normalized);
+  });
 };
