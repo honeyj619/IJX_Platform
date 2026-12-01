@@ -51,7 +51,7 @@ export type RuyiMessageKind =
 export type RuyiMessageActionType =
   | 'open-result'
   | 'open-workbench'
-  /** V4：成果预览（Modal，不跳工作台）/ 下载 / 基于快照的重新生成（展开对应工具 UI） */
+  /** V4：成果预览（Modal，不跳工作台）/ 下载 / 基于快照进入工作台再创作（成果卡文案「深度创作」；'regenerate' 语义保留给对话内回复工具栏） */
   | 'preview-result'
   | 'download-result'
   | 'regenerate-with-tool'
@@ -137,7 +137,7 @@ export type RuyiResultType = 'document' | 'presentation' | 'report' | 'translati
 /** V4：成果状态收敛——生成即完成，删除为软删（旧 editable/invalid/forbidden 在 store migrate 中映射） */
 export type RuyiResultStatus = 'completed' | 'deleted';
 
-/** V4：工作台生成快照（参数/模板/大纲随成果回流到对话页展示，并供"重新生成"预填） */
+/** V4：工作台生成快照（参数/模板/大纲随成果回流到对话页展示，并供「深度创作」预填） */
 export interface RuyiGenerationSnapshot {
   /** 用户确认的参数摘要 */
   paramsSummary: Array<{ label: string; value: string }>;

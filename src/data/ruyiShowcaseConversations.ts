@@ -350,7 +350,7 @@ interface CreationScenarioConfig {
   snapshot: RuyiGenerationSnapshot;
 }
 
-/** 创作场景工厂：用户提交（含结构化参数，工具锁定）→ 成果回流卡（预览/下载/重新生成） */
+/** 创作场景工厂：用户提交（含结构化参数，工具锁定）→ 成果回流卡（预览/下载/深度创作） */
 function buildCreationScenario(
   id: string,
   title: string,

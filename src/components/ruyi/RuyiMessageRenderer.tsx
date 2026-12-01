@@ -145,7 +145,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
         </div>
         <div className="max-w-3xl flex-1">
           <p className="mb-3 leading-7 text-gray-900 dark:text-gray-100">{message.content}</p>
-          {/* V4：打开成果不再跳工作台——预览/下载/重新生成统一走新动作；重新生成仅对有工作台的能力展示 */}
+          {/* V4：打开成果不再跳工作台——预览/下载/深度创作统一走新动作；深度创作仅对有工作台的能力展示（文案约定：成果卡用「深度创作」，「重新生成」保留给对话内回复工具栏） */}
           <RuyiResultCard
             result={result}
             onPreview={() => onAction("preview-result", message)}

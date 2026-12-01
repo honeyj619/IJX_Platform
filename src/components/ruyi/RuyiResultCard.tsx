@@ -1,5 +1,5 @@
 import type { RuyiResultReference } from "../../types/ruyi";
-import { FileText, Presentation, BarChart3, Languages, Eye, Download, RotateCcw, Trash2 } from "lucide-react";
+import { FileText, Presentation, BarChart3, Languages, Eye, Download, Sparkles, Trash2 } from "lucide-react";
 import { canOpenRuyiResult } from "../../utils/ruyiResultPresentation";
 
 const typeIcon: Record<RuyiResultReference["type"], React.ReactNode> = {
@@ -11,14 +11,17 @@ const typeIcon: Record<RuyiResultReference["type"], React.ReactNode> = {
 
 /**
  * V4：会话内成果卡。
- * 操作：预览（弹框展示生成文件）/ 下载 / 重新生成（进入对应功能工作台，预填上次参数）/ 删除（已完成后允许）。
+ * 操作：预览（弹框展示生成文件）/ 下载 / 深度创作（进入对应功能工作台，预填上次参数）/ 删除（已完成后允许）。
+ *
+ * 文案约定（harness §8.5）：成果卡动作叫「深度创作」，不叫「重新生成」——
+ * 「重新生成」保留给对话内 AI 回复工具栏（原地追加新回复），两者行为不同（跳工作台 vs 原地重写）。
  * 回流快照（参数/模板/大纲）直接渲染在卡片内。
  */
 interface RuyiResultCardProps {
   result: RuyiResultReference;
   onPreview: () => void;
   onDownload: () => void;
-  /** 有工作台的能力展示"重新生成"（跳转对应工作台并预填上次参数） */
+  /** 有工作台的能力展示"深度创作"（跳转对应工作台并预填上次参数） */
   onRegenerate?: () => void;
   onDelete?: () => void;
 }
@@ -91,7 +94,7 @@ export default function RuyiResultCard({ result, onPreview, onDownload, onRegene
           <p className="mt-0.5 text-[11px] text-gray-400">生成于 {new Date(result.createdAt).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })}</p>
         </div>
       </div>
-      {/* 操作行：预览 / 下载 / 重新生成 / 删除 */}
+      {/* 操作行：预览 / 下载 / 深度创作 / 删除 */}
       <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 px-4 py-2.5 dark:border-gray-700">
         <button
           type="button"
@@ -115,8 +118,8 @@ export default function RuyiResultCard({ result, onPreview, onDownload, onRegene
             onClick={onRegenerate}
             className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 transition-colors hover:text-theme-700 dark:text-gray-300 dark:hover:text-theme-300"
           >
-            <RotateCcw size={13} />
-            重新生成
+            <Sparkles size={13} />
+            深度创作
           </button>
         )}
         {onDelete && (

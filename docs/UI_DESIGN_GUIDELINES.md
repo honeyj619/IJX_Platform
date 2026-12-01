@@ -266,7 +266,7 @@
 | 会议参数确认/任务恢复/多任务选择 | `RuyiConfirmationMessage` / `RuyiTaskResumeMessage` / `RuyiMultiTaskResolver` |
 | 公文/PPT/周报（参谋）插件提交 | 不挂卡片——提交直达对应工作台（`directWorkbench`：写轻量需求记录 + 预写 launchContext + 页面导航） |
 | 对话中的参谋/汇报需求（"帮我写周报"） | 参谋需求卡（workbench category，`buildWorkbenchEntryCard` 预填类型/周期/来源，CTA 直达参谋师工作台） |
-| 公文/PPT/周报最终成果 | `RuyiResultCard`（预览/下载/重新生成/删除，交互见「如意空间成果卡片交互规范」） |
+| 公文/PPT/周报最终成果 | `RuyiResultCard`（预览/下载/深度创作/删除，交互见「如意空间成果卡片交互规范」） |
 | 翻译/普通问答 | 文本 + 通用功能条 |
 
 ### 通用功能条（每条完成态助手回复固定显示）
@@ -307,7 +307,7 @@
 | --- | --- | --- |
 | 预览 | 打开 `RuyiResultPreviewModal` 弹框，展示生成文件内容（标题/快照参数/模板/大纲/正文），不离开当前页面 | 所有 `completed` 成果必备 |
 | 下载 | `ruyiResultDownload` 生成 Blob 文件下载 | 所有 `completed` 成果必备 |
-| 重新生成 | 进入对应功能工作台（`regenerate-with-tool`）：携带 `?sourceConversationId=` 来源会话，并保存启动上下文预填上次 `capabilitySubmission` 参数 | 仅对有 `workbenchPath` 的能力（公文/PPT/参谋）展示；翻译等无工作台能力不显示该按钮 |
+| 深度创作 | 进入对应功能工作台（`regenerate-with-tool`）：携带 `?sourceConversationId=` 来源会话，并保存启动上下文预填上次 `capabilitySubmission` 参数 | 仅对有 `workbenchPath` 的能力（公文/PPT/参谋）展示；翻译等无工作台能力不显示该按钮。**文案约定**：成果卡动作用「深度创作」（图标 Sparkles），「重新生成」保留给对话内 AI 回复工具栏（原地追加新回复），两者行为不同禁止混用 |
 | 删除 | 确认弹框后状态置 `deleted` | 仅 `completed` 成果展示 |
 
 ### 快照展示
