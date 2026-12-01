@@ -1,0 +1,32 @@
+# 统一行尾：文本文件一律 LF 入库，检出也保持 LF，
+# 保证本地构建与 CI 构建产物字节一致（entry hash 可比对）。
+* text=auto eol=lf
+
+# Windows 批处理/PowerShell 保留 CRLF（cmd.exe 对 LF 支持不稳）
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制资源明确标记，避免任何转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.otf binary
+*.mp4 binary
+*.webm binary
+*.mp3 binary
+*.wav binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.xlsx binary
+*.xls binary
+*.docx binary
+*.pptx binary
