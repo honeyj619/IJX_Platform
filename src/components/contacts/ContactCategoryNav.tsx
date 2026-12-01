@@ -6,11 +6,10 @@ interface ContactCategoryNavProps {
   companyMark: string;
   scope: ContactScope;
   onScopeChange: (scope: ContactScope) => void;
-  onManage: () => void;
 }
 
 /** 通讯录左栏：栏标题 + 企业头 + 分类菜单 */
-export default function ContactCategoryNav({ company, companyMark, scope, onScopeChange, onManage }: ContactCategoryNavProps) {
+export default function ContactCategoryNav({ company, companyMark, scope, onScopeChange }: ContactCategoryNavProps) {
   return (
     <aside className="flex w-[264px] min-w-[240px] shrink-0 flex-col overflow-hidden border-r border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900">
       <div className="shrink-0 px-5 pb-3 pt-5">
@@ -18,7 +17,7 @@ export default function ContactCategoryNav({ company, companyMark, scope, onScop
       </div>
 
       <div className="shrink-0 px-3 pb-4">
-        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+        <div className="flex items-center gap-3 rounded-xl px-2 py-2" data-requirement-id="custom-20261201-001">
           <span
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[15px] font-semibold text-white"
             style={{ background: 'linear-gradient(135deg, #c9578c, #8f2a63)' }}
@@ -27,7 +26,6 @@ export default function ContactCategoryNav({ company, companyMark, scope, onScop
             {companyMark}
           </span>
           <span className="min-w-0 flex-1 truncate text-base font-semibold text-[var(--ui-text-title)]" title={company}>{company}</span>
-          <button type="button" onClick={onManage} className="shrink-0 text-sm font-medium text-theme-600 hover:underline dark:text-theme-400">管理</button>
         </div>
       </div>
 

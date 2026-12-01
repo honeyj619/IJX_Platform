@@ -11,7 +11,7 @@ import { CONTACT_STATUS_DOT, CONTACT_STATUS_LABEL } from '@/constants/contactSta
 import ContactAvatar from './ContactAvatar';
 import ContactMoreMenu from './ContactMoreMenu';
 
-const EMPTY_PREF = { note: '', specialReminder: false, starred: false };
+const EMPTY_PREF = { note: '', specialReminder: false };
 
 interface ContactProfileCardProps {
   open: boolean;
@@ -28,7 +28,7 @@ interface ContactProfileCardProps {
  */
 export default function ContactProfileCard({ open, person, onClose, onToast, onEnterDepartment }: ContactProfileCardProps) {
   const navigate = useNavigate();
-  const { preferences, setNote, toggleSpecialReminder, toggleStarred } = useContactDirectoryStore();
+  const { preferences, setNote, toggleSpecialReminder } = useContactDirectoryStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
@@ -104,13 +104,7 @@ export default function ContactProfileCard({ open, person, onClose, onToast, onE
             </button>
             <ContactMoreMenu
               open={menuOpen}
-              starred={pref.starred}
               onClose={() => setMenuOpen(false)}
-              onToggleStar={() => {
-                toggleStarred(person.id);
-                setMenuOpen(false);
-                onToast(pref.starred ? '已取消星标' : '已设为星标联系人');
-              }}
               onShare={() => toastUnavailable('分享暂未开放')}
               onReport={() => toastUnavailable('举报暂未开放')}
             />

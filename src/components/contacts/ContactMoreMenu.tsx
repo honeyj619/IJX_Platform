@@ -1,16 +1,14 @@
-import { Share2, Star, TriangleAlert } from 'lucide-react';
+import { Share2, TriangleAlert } from 'lucide-react';
 
 interface ContactMoreMenuProps {
   open: boolean;
-  starred: boolean;
   onClose: () => void;
-  onToggleStar: () => void;
   onShare: () => void;
   onReport: () => void;
 }
 
-/** 名片右上角「...」菜单：分享 / 星标 / 举报（参考图手机菜单；分享与举报无真实能力） */
-export default function ContactMoreMenu({ open, starred, onClose, onToggleStar, onShare, onReport }: ContactMoreMenuProps) {
+/** 名片右上角「...」菜单：分享 / 举报（参考图手机菜单；分享与举报无真实能力） */
+export default function ContactMoreMenu({ open, onClose, onShare, onReport }: ContactMoreMenuProps) {
   if (!open) return null;
   const itemClassName = 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ui-text-body)] transition hover:bg-gray-50 dark:hover:bg-gray-800';
   return (
@@ -23,10 +21,6 @@ export default function ContactMoreMenu({ open, starred, onClose, onToggleStar, 
       >
         <button type="button" role="menuitem" onClick={onShare} className={itemClassName}>
           <Share2 size={16} className="shrink-0 text-[var(--ui-text-weak)]" /> 分享
-        </button>
-        <button type="button" role="menuitem" onClick={onToggleStar} className={itemClassName}>
-          <Star size={16} className={`shrink-0 ${starred ? 'fill-amber-400 text-amber-400' : 'text-[var(--ui-text-weak)]'}`} />
-          {starred ? '取消星标' : '设为星标联系人'}
         </button>
         <button type="button" role="menuitem" onClick={onReport} className={itemClassName}>
           <TriangleAlert size={16} className="shrink-0 text-[var(--ui-text-weak)]" /> 举报该用户

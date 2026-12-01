@@ -1,16 +1,17 @@
-import { Star } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import type { ContactPerson } from '@/data/contactDirectory';
 import ContactAvatar from './ContactAvatar';
 
 interface ContactPersonRowProps {
   person: ContactPerson;
   active?: boolean;
-  starred?: boolean;
+  /** 已开启「特别提醒」：行内展示提醒标记 */
+  reminded?: boolean;
   onSelect: (person: ContactPerson) => void;
 }
 
 /** 通讯录人员行：渐变头像 + 状态点 + 姓名 + 标签 + 「职位 | 签名」 */
-export default function ContactPersonRow({ person, active = false, starred = false, onSelect }: ContactPersonRowProps) {
+export default function ContactPersonRow({ person, active = false, reminded = false, onSelect }: ContactPersonRowProps) {
   const secondary = [person.title, person.signature].filter(Boolean).join(' | ');
   return (
     <button
@@ -32,7 +33,7 @@ export default function ContactPersonRow({ person, active = false, starred = fal
               {badge}
             </span>
           ))}
-          {starred ? <Star size={12} className="shrink-0 fill-amber-400 text-amber-400" aria-label="星标联系人" /> : null}
+          {reminded ? <Bell size={12} className="shrink-0 fill-amber-400 text-amber-400" aria-label="特别提醒" /> : null}
         </span>
         {secondary ? (
           <span className="mt-0.5 block truncate text-sm text-[var(--ui-text-weak)]">{secondary}</span>

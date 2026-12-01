@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Headset, Mail, Star, UserPlus, UserRoundPlus, Users } from 'lucide-react';
+import { Bell, Headset, UserRoundPlus, Users } from 'lucide-react';
 import {
   contactDirectory, CONTACT_ORG_ROOT,
   type ContactPerson, type ContactOrgNode,
@@ -33,8 +33,9 @@ export default function Contacts() {
   const [toast, setToast] = useState('');
   const showToast = (text: string) => { setToast(text); window.setTimeout(() => setToast(''), 2200); };
 
-  const starredIds = useMemo(
-    () => new Set(Object.entries(preferences).filter(([, preference]) => preference.starred).map(([contactId]) => contactId)),
+  /** 特别提醒分类的列表来源：名片中开启「特别提醒」的联系人 */
+  const reminderIds = useMemo(
+    () => new Set(Object.entries(preferences).filter(([, preference]) => preference.specialReminder).map(([contactId]) => contactId)),
     [preferences],
   );
 
@@ -50,10 +51,10 @@ export default function Contacts() {
 
   const scopeMeta = CONTACT_SCOPES.find((item) => item.key === scope) ?? CONTACT_SCOPES[0];
 
-  /** 星标分类的列表来源：已星标联系人 */
-  const starredPeople = useMemo(
-    () => contactDirectory.filter((person) => starredIds.has(person.id)),
-    [starredIds],
+  /** 特别提醒分类的列表来源：已开启特别提醒的联系人 */
+  const reminderPeople = useMemo(
+    () => contactDirectory.filter((person) => reminderIds.has(person.id)),
+    [reminderIds],
   );
 
   const selected = selectedContactId ? contactDirectory.find((person) => person.id === selectedContactId) ?? null : null;
@@ -97,7 +98,7 @@ export default function Contacts() {
               key={person.id}
               person={person}
               active={person.id === selectedContactId}
-              starred={starredIds.has(person.id)}
+              reminded={reminderIds.has(person.id)}
               onSelect={enterPerson}
             />
           ))}
@@ -105,16 +106,16 @@ export default function Contacts() {
       );
     }
 
-    if (scope === 'starred') {
-      if (starredPeople.length === 0) {
-        return <ContactEmptyScope icon={Star} title="暂无星标联系人" description="在联系人名片的更多菜单中设为星标后，会出现在这里" />;
+    if (scope === 'reminder') {
+      if (reminderPeople.length === 0) {
+        return <ContactEmptyScope icon={Bell} title="暂无特别提醒" description="在联系人名片中开启「特别提醒」后，会出现在这里" />;
       }
-      return starredPeople.map((person) => (
+      return reminderPeople.map((person) => (
         <ContactPersonRow
           key={person.id}
           person={person}
           active={person.id === selectedContactId}
-          starred
+          reminded
           onSelect={enterPerson}
         />
       ));
@@ -123,10 +124,6 @@ export default function Contacts() {
     switch (scope) {
       case 'external':
         return <ContactEmptyScope icon={UserRoundPlus} title="暂无外部联系人" description="外部联系人能力尚未接入真实通讯录服务" showSoon />;
-      case 'new':
-        return <ContactEmptyScope icon={UserPlus} title="暂无新的联系人" description="好友申请与新的联系人通知尚未接入" showSoon />;
-      case 'mail':
-        return <ContactEmptyScope icon={Mail} title="暂无邮箱联系人" description="邮箱联系人同步尚未接入" showSoon />;
       case 'groups':
         return <ContactEmptyScope icon={Users} title="我的群组浏览暂未开放" description="群组数据可在消息页查看" showSoon />;
       default:
@@ -141,7 +138,6 @@ export default function Contacts() {
         companyMark={CONTACT_ORG_ROOT.name.charAt(0) || '企'}
         scope={scope}
         onScopeChange={handleScopeChange}
-        onManage={() => showToast('企业管理暂未开放，请在管理后台操作')}
       />
 
       <ContactBrowser
