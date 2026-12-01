@@ -1627,7 +1627,9 @@ surface: 搜索弹框
 route: /pc_client
 order: 1
 title: 搜索结果
-functionalRequirement: ""
+functionalRequirement: |-
+  每项搜索结果最多展示3条，点击“更多”可跳转至对应的类别展示所有搜索结果；
+  所有搜索结果中按10条分页，支持下拉加载；
 businessRules:
   - 人员：姓名 / 部门 · 职位
   - 群聊：群名称（人数）
@@ -1648,7 +1650,8 @@ businessRules:
 
 ## 功能需求
 
-暂无
+每项搜索结果最多展示3条，点击“更多”可跳转至对应的类别展示所有搜索结果；
+所有搜索结果中按10条分页，支持下拉加载；
 
 ## 业务规则
 

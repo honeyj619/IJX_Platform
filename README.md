@@ -43,13 +43,21 @@
 
 ```bash
 npm install
-npm run dev
+npm run dev:react        # 统一预览：127.0.0.1:5173
+npm run preview:status   # 查看预览地址 / 归属
+npm run preview:stop     # 验收结束或推送后关闭
 ```
 
-## 构建
+## 构建与验证
 
 ```bash
-npm run build
+npm run build            # 正式构建（默认 base /）
+npm run build:pages      # GitHub Pages 正式 base（/IJX_Platform/）
+npm run check            # 类型 / 构建 / 路由契约 / 页面冒烟 / 任务窗口契约
+npm run check:pages-base # Pages base 产物与六条入口静态验收
+npm run check:e2e        # 浏览器专项回归（需本机 Chrome）
+npm run check:all        # 以上全部
+npm run deploy:preflight # 推送前预检（分支/工作树 + 校验 + Pages 产物）
 ```
 
 ## 版权声明

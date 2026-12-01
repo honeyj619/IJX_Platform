@@ -1,10 +1,8 @@
-import { createRequire } from 'node:module';
+import { getChromium, getChromePath, getBaseUrl } from '../harness/env.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('D:/NodeJs/node_global/node_modules/openclaw/node_modules/playwright-core');
-
-const BASE = process.env.TASK_WINDOW_BASE || 'http://127.0.0.1:5173';
-const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const chromium = getChromium();
+const BASE = getBaseUrl(process.env.TASK_WINDOW_BASE);
+const CHROME = getChromePath();
 const screenshotPath = process.env.TASK_WINDOW_SCREENSHOT;
 const failures = [];
 const pass = (name, condition, detail = '') => {

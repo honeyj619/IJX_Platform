@@ -87,11 +87,11 @@ React App 原型（`/app/home`、`/app/<platform>/home`、`src/pages/app/`、`Ap
 
 ## 7. Pages base 验收
 
-GitHub Pages basename 为 `/IJX_Platform/`。生产验收构建：
+GitHub Pages basename 为 `/IJX_Platform/`。生产验收已脚本化，不再手写 `$env:VITE_BASE`：
 
-```powershell
-$env:VITE_BASE='/IJX_Platform/'
-npm.cmd run build
+```bash
+npm run check:pages-base                 # 构建 dist + 产物断言 + 六条入口/404 回退（静态）
+npm run check:pages-base -- --browser    # 追加 Chromium 深链回归（本机有 Chrome 时）
 ```
 
-必须验证：`/IJX_Platform/download`、`/IJX_Platform/app/prototype/`、`/IJX_Platform/app/prototype/message`、`/IJX_Platform/pc_client`、`/IJX_Platform/pc_web`、`/IJX_Platform/admin`，且子路由刷新可恢复、无重复前缀或丢失前缀。
+必须验证的六条入口与 `docs/HARNESS_MAP.md §6` 一致：`/IJX_Platform/download`、`/IJX_Platform/app/prototype/`、`/IJX_Platform/app/prototype/message`、`/IJX_Platform/pc_client`、`/IJX_Platform/pc_web`、`/IJX_Platform/admin`，且子路由刷新可恢复、无重复前缀或丢失前缀；线上版本用 `npm run deploy:verify -- --wait 120`。

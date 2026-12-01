@@ -19,20 +19,17 @@
  *
  * 环境约定（与 .workbuddy/scripts 既有 e2e 脚本一致）：
  * - Chrome: C:\Program Files\Google\Chrome\Application\chrome.exe（可用 CHROME_PATH 覆盖）
- * - playwright-core 自 openclaw 依赖注入（可用 PLAYWRIGHT_CORE 覆盖）
+ * - playwright-core 优先取本仓库 node_modules（可用 PLAYWRIGHT_CORE 覆盖，OpenClaw 仅作兜底）
  *
  * 用法：npm.cmd run check:req-mode
  */
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { getChromium, getChromePath } from '../harness/env.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(
-  process.env.PLAYWRIGHT_CORE || 'D:/NodeJs/node_global/node_modules/openclaw/node_modules/playwright-core',
-);
-const CHROME_PATH = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const chromium = getChromium();
+const CHROME_PATH = getChromePath();
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(rootDir, '..', '..');

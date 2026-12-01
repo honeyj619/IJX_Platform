@@ -30,10 +30,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Hermetic checks (types / build / routes / pages / task-window)
+        run: npm run check
+
       - name: Build
         run: npm run build
         env:
           VITE_BASE: /IJX_Platform/
+
+      - name: Pages base static verification
+        run: node tools/prototype/verify-pages-base.mjs
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

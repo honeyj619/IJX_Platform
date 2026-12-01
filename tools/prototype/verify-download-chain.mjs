@@ -4,14 +4,12 @@
 //   /download → Android → /app/prototype/?platform=android → 工作台 → 返回首页
 //   /download → PC客户端 → /pc_client；/download → PC Web → /pc_web
 //   历史兼容路由重定向 + 无 console 错误 + 图片资源加载
-// 运行前置：dev server 已在 BASE 上运行（默认 http://localhost:5173/）。
-import { createRequire } from 'node:module'
+// 运行前置：dev server 已在 BASE 上运行（默认取 .preview-state.json，未启动时回退 http://127.0.0.1:5173）。
+import { getChromium, getChromePath, getBaseUrl } from '../harness/env.mjs'
 
-const require = createRequire(import.meta.url)
-const { chromium } = require('D:/NodeJs/node_global/node_modules/openclaw/node_modules/playwright-core')
-
-const BASE = process.env.APP_CHAIN_BASE || 'http://localhost:5173'
-const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+const chromium = getChromium()
+const BASE = getBaseUrl(process.env.APP_CHAIN_BASE)
+const CHROME = getChromePath()
 
 const results = []
 const errors = []

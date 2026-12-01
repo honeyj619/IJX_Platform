@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { access, readFile, readdir } from 'node:fs/promises'
+import { access, readFile, readdir, stat } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import path from 'node:path'
 
@@ -39,6 +39,68 @@ const routes = [
   { name: 'MessageService', path: '/message/service/sa-it', marker: '/message/service/:accountId' },
   { name: 'MessageFallback', path: '/message/not-exist', marker: '/message/:pathMatch(.*)*' }
 ]
+
+// 产物新鲜度：check:pages 单独运行时不再验证旧构建。
+// 上一次 check:build 刚跑过时直接复用；缺失或早于源码时才补构建。
+const buildInputs = [
+  path.join(process.cwd(), 'src'),
+  path.join(process.cwd(), 'public'),
+  path.join(process.cwd(), 'index.html'),
+  path.join(process.cwd(), 'vite.react.config.mjs'),
+]
+
+async function newestMtime(target) {
+  let info
+  try {
+    info = await stat(target)
+  } catch {
+    return 0
+  }
+  if (info.isFile()) return info.mtimeMs
+  let newest = info.mtimeMs
+  let entries = []
+  try {
+    entries = await readdir(target, { withFileTypes: true })
+  } catch {
+    return newest
+  }
+  for (const entry of entries) {
+    const child = await newestMtime(path.join(target, entry.name))
+    if (child > newest) newest = child
+  }
+  return newest
+}
+
+async function ensureBuildFresh() {
+  let sourceMtime = 0
+  for (const input of buildInputs) {
+    const mtime = await newestMtime(input)
+    if (mtime > sourceMtime) sourceMtime = mtime
+  }
+  let builtMtime = 0
+  try {
+    builtMtime = (await stat(path.join(outputDir, 'index.html'))).mtimeMs
+  } catch {
+    builtMtime = 0
+  }
+  if (builtMtime >= sourceMtime) {
+    console.log('[check:pages] 复用已有构建（产物不旧于源码）：' + outputDir)
+    return
+  }
+  console.log('[check:pages] 构建产物缺失或早于源码，先补一次构建：' + outputDir)
+  await new Promise((resolve, reject) => {
+    const build = spawn(
+      process.execPath,
+      [viteEntry, 'build', '--config', 'vite.react.config.mjs', '--configLoader', 'runner',
+        '--outDir', 'node_modules/.prototype-check-dist', '--emptyOutDir'],
+      { cwd: process.cwd(), stdio: ['ignore', 'inherit', 'inherit'] }
+    )
+    build.on('error', reject)
+    build.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('构建失败，退出码 ' + code))))
+  })
+}
+
+await ensureBuildFresh()
 
 const preview = spawn(
   process.execPath,

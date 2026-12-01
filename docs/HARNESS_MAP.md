@@ -53,11 +53,15 @@
 | `npm run check:pages` | App 页面冒烟（5 入口 + 14 消息子路由） |
 | `npm run check:app-chain` | `/download` 四端入口全链路浏览器回归 |
 | `npm run check` | 上述 + 类型 + 构建 |
+| `npm run check:pages-base` | Pages base（`/IJX_Platform/`）产物断言 + 六条入口 + 404 深链回退（静态、无浏览器） |
 
-Pages 正式 base（`/IJX_Platform/`）构建验收：`VITE_BASE='/IJX_Platform/' npm run build`，然后验证 `/IJX_Platform/download`、`/IJX_Platform/app/prototype/`、`/IJX_Platform/app/prototype/message`、`/IJX_Platform/pc_client`、`/IJX_Platform/pc_web`、`/IJX_Platform/admin`。
+Pages 正式 base（`/IJX_Platform/`）构建验收：`npm run build:pages && npm run check:pages-base`（加 `-- --browser` 追加 Chromium 深链回归）；线上版本用 `npm run deploy:verify -- --wait 120` 核对入口 hash 与六条路由。
 
 ## 7. PC 客户端专项验证入口速查
 
 | 命令 | 覆盖 |
 | --- | --- |
 | `npm run check:req-mode` | 需求模式入口交互回归（真实 pointer/mouse/touch/keyboard，非 DOM `.click()`）：点击开关（含按钮内部文字）、拖拽手柄移动 + 位置持久化且不切换模式、拖后立即点击有效、键盘 Enter/Space、触控 tap、生产只读（无维护入口、不请求 `/__ijx/requirements`）、本机 dev 维护入口可见性与点选流程。独立命令（需本机 Chrome + playwright-core），不并入 `npm run check` |
+| `npm run check:participants` | 日历创建窗口参与者选择器浏览器回归（需本机 Chrome + 预览） |
+| `npm run check:task-window:browser` | 任务窗口浏览器回归（需本机 Chrome + 预览） |
+| `npm run check:e2e` | 上述浏览器专项一键全跑（自动 `preview:ensure`，无需手工起服务） |

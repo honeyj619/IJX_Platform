@@ -3,14 +3,12 @@
 //   来源解析、Web/Client 成功链、全失败分支、sync-fail/launch-fail 不写有效会话、
 //   Admin 设备会话联动（单设备退出 / 全部退出 / 重复登录 / 重复提交）、
 //   刷新恢复默认态、前进后退不绕过门禁、console/pageerror 零新增。
-// 运行前置：dev server 已在 BASE 上运行（默认 http://localhost:5173/）。
-import { createRequire } from 'node:module'
+// 运行前置：dev server 已在 BASE 上运行（默认取 .preview-state.json，未启动时回退 http://127.0.0.1:5173）。
+import { getChromium, getChromePath, getBaseUrl } from '../harness/env.mjs'
 
-const require = createRequire(import.meta.url)
-const { chromium } = require('D:/NodeJs/node_global/node_modules/openclaw/node_modules/playwright-core')
-
-const BASE = process.env.LOGIN_FLOW_BASE || 'http://localhost:5173'
-const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+const chromium = getChromium()
+const BASE = getBaseUrl(process.env.LOGIN_FLOW_BASE)
+const CHROME = getChromePath()
 const STORAGE_KEY = 'ijx-prototype-session-v1'
 
 const results = []
