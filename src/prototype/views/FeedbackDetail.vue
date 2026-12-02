@@ -178,22 +178,22 @@ function statusKey(status) {
   flex: 1;
   min-width: 0;
 }
-.fbd-no { font-size: var(--t2); color: var(--n5); }
+.fbd-no { font-size: var(--t2-size); color: var(--n5); }
 .fbd-cat {
-  font-size: var(--t1);
+  font-size: var(--t1-size);
   color: var(--n6);
   background: var(--n2);
   border-radius: 4px;
   padding: 1px 5px;
 }
 .fbd-status {
-  font-size: var(--t1);
+  font-size: var(--t1-size);
   border-radius: var(--radius-pill);
   padding: 2px 8px;
 }
 .fbd-status.is-pending { color: #b26a00; background: rgba(250, 171, 12, 0.12); }
 .fbd-status.is-doing { color: var(--color-brand-link); background: rgba(25, 137, 250, 0.1); }
-.fbd-status.is-done { color: var(--color-functional-success); background: rgba(103, 194, 58, 0.12); }
+.fbd-status.is-done { color: var(--color-success); background: rgba(103, 194, 58, 0.12); }
 .fbd-content {
   margin-top: 8px;
   font-size: var(--t5-size);
@@ -213,7 +213,7 @@ function statusKey(status) {
   font-size: var(--t4-size);
   color: var(--n7);
 }
-.fbd-attachment__size { font-size: var(--t2); color: var(--n5); flex: none; }
+.fbd-attachment__size { font-size: var(--t2-size); color: var(--n5); flex: none; }
 
 /* 时间线 */
 .fbd-timeline { margin-top: 10px; }
@@ -238,11 +238,11 @@ function statusKey(status) {
 .fbd-timeline__dot.is-last { background: var(--mr); }
 .fbd-timeline__title { font-size: var(--t4-size); line-height: var(--t4-line); font-weight: 500; color: var(--n8); }
 .fbd-timeline__desc { margin-top: 2px; font-size: var(--t3-size); line-height: var(--t3-line); color: var(--n6); }
-.fbd-timeline__meta { margin-top: 3px; font-size: var(--t2); color: var(--n5); }
+.fbd-timeline__meta { margin-top: 3px; font-size: var(--t2-size); color: var(--n5); }
 
 .fbd-resolution {
   margin-top: 4px;
-  border-left: 3px solid var(--color-functional-success);
+  border-left: 3px solid var(--color-success);
   background: rgba(103, 194, 58, 0.08);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 10px 12px;
@@ -261,7 +261,7 @@ function statusKey(status) {
 .fbd-info__row:last-child { border-bottom: none; }
 .fbd-info__label { flex: none; width: 64px; font-size: var(--t3-size); color: var(--n6); }
 .fbd-info__value { flex: 1; min-width: 0; font-size: var(--t3-size); line-height: var(--t3-line); color: var(--n8); word-break: break-all; }
-.fbd-info__path { font-size: var(--t2); color: var(--n5); }
+.fbd-info__path { font-size: var(--t2-size); color: var(--n5); }
 
 /* 会话入口 */
 .fbd-conv {
@@ -288,7 +288,7 @@ function statusKey(status) {
   white-space: nowrap;
 }
 .fbd-conv__desc {
-  font-size: var(--t2);
+  font-size: var(--t2-size);
   color: var(--n6);
   overflow: hidden;
   text-overflow: ellipsis;

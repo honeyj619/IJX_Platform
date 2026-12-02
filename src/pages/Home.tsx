@@ -19,21 +19,16 @@ import {
   Play,
   ExternalLink,
   Link as LinkIcon,
-  File,
   Download,
   Search,
-  Database,
   BarChart3,
   Users,
-  Bell,
   CheckSquare,
   ClipboardList,
-  Building2,
   BookOpen,
   ArrowUpRight,
   ArrowDownRight,
   Minus,
-  Plus,
   Edit3,
   Send,
   Check,
@@ -42,6 +37,8 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { RuyiMessage, RuyiMessageActionType, RuyiMessageFeedback } from '../types/ruyi';
 import { canOpenRuyiResult } from '../utils/ruyiResultPresentation';
+import { downloadRuyiResult } from '../utils/ruyiResultDownload';
+import RuyiResultPreviewModal from '../components/ruyi/RuyiResultPreviewModal';
 import { useRuyiStore } from '../store/ruyiStore';
 import { useShallow } from 'zustand/react/shallow';
 import { FIXED_SYSTEM_CONVERSATION_ID } from '../data/ruyiDemoScenarios';
@@ -209,13 +206,6 @@ interface MessageItemProps {
   isSelected?: boolean;
 }
 
-interface ProcessItem {
-  id: number;
-  title: string;
-  applicant: string;
-  time: string;
-  status: 'pending' | 'approved' | 'rejected';
-}
 
 const messages: Message[] = [
   {
@@ -467,37 +457,6 @@ const messages: Message[] = [
   },
 ];
 
-const processes: ProcessItem[] = [
-  {
-    id: 1,
-    title: "项目立项申请",
-    applicant: MAIN_USER_NAME,
-    time: "2025-07-21 10:30",
-    status: "pending",
-  },
-  {
-    id: 2,
-    title: "合同签署授权委托书",
-    applicant: getDemoPerson(4),
-    time: "2025-07-20 15:45",
-    status: "pending",
-  },
-  {
-    id: 3,
-    title: "预算调整申请",
-    applicant: getDemoPerson(3),
-    time: "2025-07-19 09:15",
-    status: "approved",
-  },
-  {
-    id: 4,
-    title: "设备采购申请",
-    applicant: getDemoPerson(1),
-    time: "2025-07-18 14:20",
-    status: "rejected",
-  },
-];
-
 function formatTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();
@@ -520,6 +479,8 @@ export default function Home() {
   const [assistantFeedback, setAssistantFeedback] = useState<FeedbackIntentResult | null>(null);
   const [assistantSubmittedFeedback, setAssistantSubmittedFeedback] = useState<FeedbackRecord | null>(null);
   const [messageDraft, setMessageDraft] = useState('');
+  /** 消息页成果预览（与如意空间同口径：弹框预览，不跳工作台） */
+  const [previewResultId, setPreviewResultId] = useState<string | null>(null);
   // V3.1：消息页快捷入口 = 快捷提问直发（不持有插件状态、不渲染插件面板）
   const imQuickPrompts = useMemo(() => getQuickPromptsFor('pc-im'), []);
 
@@ -529,6 +490,7 @@ export default function Home() {
   const ruyiMessages = useRuyiStore(
     useShallow((state) => (state.conversations[FIXED_SYSTEM_CONVERSATION_ID]?.messageIds ?? []).map((id) => state.messages[id]).filter(Boolean)),
   );
+  const previewResult = useRuyiStore((state) => (previewResultId ? state.results[previewResultId] ?? null : null));
 
   // 反馈沟通会话（管理后台「联系用户」创建，与 App 消息共享同一份模拟数据）
   const [feedbackConversations, setFeedbackConversations] = useState<FeedbackConversation[]>([]);
@@ -838,10 +800,16 @@ export default function Home() {
         navigate(`/pc_client/ruyi-zone?${params.toString()}`);
         break;
       }
-      case 'open-result': {
-        const result = message.resultId ? useRuyiStore.getState().getResultById(message.resultId) : null;
-        // F2 双重保护：共享安全函数判断，仅可打开状态允许导航
-        if (result && canOpenRuyiResult(result)) navigate(result.workbenchHref);
+      case 'open-result':
+      case 'preview-result': {
+        // 成果统一为会话内预览弹框，不得直接跳工作台（深度创作才进工作台）
+        const previewTarget = message.resultId ? useRuyiStore.getState().getResultById(message.resultId) : null;
+        if (previewTarget && canOpenRuyiResult(previewTarget)) setPreviewResultId(message.resultId!);
+        break;
+      }
+      case 'download-result': {
+        const downloadTarget = message.resultId ? useRuyiStore.getState().getResultById(message.resultId) : null;
+        if (downloadTarget && downloadTarget.status === 'completed') downloadRuyiResult(downloadTarget);
         break;
       }
       case 'open-route': {
@@ -1744,6 +1712,14 @@ export default function Home() {
           {renderContent()}
         </div>
       </div>
+
+      {previewResult && (
+        <RuyiResultPreviewModal
+          result={previewResult}
+          onClose={() => setPreviewResultId(null)}
+          onDownload={downloadRuyiResult}
+        />
+      )}
     </div>
   );
 }
@@ -1842,60 +1818,6 @@ function MessageItem({ message, onClick, isSelected }: MessageItemProps) {
           {message.message}
         </p>
       </div>
-    </div>
-  );
-}
-
-function ProcessCard({ process }: { process: ProcessItem }) {
-  const getStatusIcon = () => {
-    switch (process.status) {
-      case 'pending':
-        return <Clock size={20} className="text-yellow-500" />;
-      case 'approved':
-        return <CheckCircle size={20} className="text-green-500" />;
-      case 'rejected':
-        return <XCircle size={20} className="text-red-500" />;
-    }
-  };
-
-  const getStatusText = () => {
-    switch (process.status) {
-      case 'pending':
-        return '待审批';
-      case 'approved':
-        return '已通过';
-      case 'rejected':
-        return '已拒绝';
-    }
-  };
-
-  return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border border-gray-100 dark:border-gray-700 hover:shadow-md transition-shadow">
-      <div className="flex justify-between items-start mb-2">
-        <h3 className="font-semibold text-lg text-gray-900 dark:text-white">{process.title}</h3>
-        <div className="flex items-center gap-1 text-sm">
-          {getStatusIcon()}
-          <span className={`font-medium ${process.status === 'pending' ? 'text-yellow-500' : process.status === 'approved' ? 'text-green-500' : 'text-red-500'}`}>
-            {getStatusText()}
-          </span>
-        </div>
-      </div>
-      <div className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-        申请人：{process.applicant}
-      </div>
-      <div className="text-sm text-gray-400 dark:text-gray-500 mb-4">
-        提交时间：{process.time}
-      </div>
-      {process.status === 'pending' && (
-        <div className="flex gap-2">
-          <button className="flex-1 px-4 py-2 bg-theme-500 text-white rounded-md hover:bg-theme-600 transition-colors">
-            批准
-          </button>
-          <button className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-            拒绝
-          </button>
-        </div>
-      )}
     </div>
   );
 }
@@ -2001,7 +1923,7 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
   // 渲染单个元素
   const renderElement = (element: ChatMessageElement, index: number) => {
     switch (element.type) {
-      case 'knowledge':
+      case 'knowledge': {
         const knowledgeConfig = cardStyles.header.colors.knowledge;
         return (
           <a
@@ -2041,7 +1963,8 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
             </div>
           </a>
         );
-      case 'dataCard':
+      }
+      case 'dataCard': {
         const dataCardConfig = cardStyles.header.colors.dataCard;
         const ChangeIcon = element.meta?.dataChangeType === 'up' ? ArrowUpRight : element.meta?.dataChangeType === 'down' ? ArrowDownRight : Minus;
         const changeColor = element.meta?.dataChangeType === 'up' ? 'text-green-500' : element.meta?.dataChangeType === 'down' ? 'text-red-500' : 'text-gray-400';
@@ -2080,7 +2003,8 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
             </div>
           </a>
         );
-      case 'approval':
+      }
+      case 'approval': {
         const approvalConfig = cardStyles.header.colors.approval;
         const approvalStatus = element.meta?.approvalStatus || 'pending';
         const statusConfig = cardStyles.status[approvalStatus];
@@ -2126,7 +2050,8 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
             </div>
           </div>
         );
-      case 'schedule':
+      }
+      case 'schedule': {
         const scheduleConfig = cardStyles.header.colors.schedule;
         return (
           <div key={index} className={`rounded-lg ${isMe ? cardStyles.container.me : cardStyles.container.other} shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden mt-2`}>
@@ -2163,6 +2088,7 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
             </div>
           </div>
         );
+      }
       case 'quickAction':
         return (
           <div key={index} className="p-3">
@@ -2188,7 +2114,7 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
             </div>
           </div>
         );
-      case 'form':
+      case 'form': {
         const formConfig = cardStyles.header.colors.form;
         return (
           <div key={index} className={`rounded-lg ${isMe ? cardStyles.container.me : cardStyles.container.other} shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden mt-2`}>
@@ -2245,7 +2171,8 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
             </div>
           </div>
         );
-      case 'approvalList':
+      }
+      case 'approvalList': {
         const approvalListConfig = cardStyles.header.colors.approvalList;
         return (
           <div key={index} className={`rounded-lg ${isMe ? cardStyles.container.me : cardStyles.container.other} shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden mt-2`}>
@@ -2289,6 +2216,7 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
             </div>
           </div>
         );
+      }
       default:
         return null;
     }
@@ -2380,26 +2308,6 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
           </div>
         );
       case 'file':
-        const getFileIcon = (fileType?: string) => {
-          switch (fileType) {
-            case 'pdf':
-              return <FileText size={20} />;
-            case 'xlsx':
-            case 'xls':
-              return <FileText size={20} />;
-            case 'doc':
-            case 'docx':
-              return <FileText size={20} />;
-            case 'ppt':
-            case 'pptx':
-              return <FileText size={20} />;
-            case 'zip':
-            case 'rar':
-              return <File size={20} />;
-            default:
-              return <File size={20} />;
-          }
-        };
         return (
           <div className="p-1">
             <a

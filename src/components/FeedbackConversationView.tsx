@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, MessageCircle } from 'lucide-react';
 import {
   getFeedbackConversation,
@@ -22,10 +22,42 @@ type FeedbackConversationViewProps = {
 export default function FeedbackConversationView({ conversationId, onOpenDetail }: FeedbackConversationViewProps) {
   const [conversation, setConversation] = useState<FeedbackConversation | null>(() => getFeedbackConversationById(conversationId));
   const [draft, setDraft] = useState('');
+  const messagesRef = useRef<HTMLDivElement>(null);
+  /** 用户是否停在接近底部（上翻查看历史时不强制拉底） */
+  const nearBottomRef = useRef(true);
+  /** 自己发送后必须置底，忽略 nearBottom 判断 */
+  const forceScrollRef = useRef(false);
 
   useEffect(() => subscribeFeedbackConversations(() => setConversation(getFeedbackConversationById(conversationId))), [conversationId]);
 
   const messages: FeedbackConversationMessage[] = useMemo(() => conversation?.messages ?? [], [conversation]);
+
+  const scrollToBottom = () => {
+    const el = messagesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+
+  // 打开/切换会话：直接定位到底部最新消息（置底原则）
+  useEffect(() => {
+    nearBottomRef.current = true;
+    forceScrollRef.current = true;
+    const timers = [0, 80, 300].map((delay) => window.setTimeout(() => {
+      if (forceScrollRef.current) scrollToBottom();
+    }, delay));
+    const release = window.setTimeout(() => { forceScrollRef.current = false; }, 320);
+    return () => { timers.forEach(window.clearTimeout); window.clearTimeout(release); };
+  }, [conversationId]);
+
+  // 新消息到达：贴近底部或自己发送时跟随；上翻历史时不打断
+  useEffect(() => {
+    if (forceScrollRef.current || nearBottomRef.current) scrollToBottom();
+  }, [messages.length]);
+
+  const handleMessagesScroll = () => {
+    const el = messagesRef.current;
+    if (!el) return;
+    nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
 
   if (!conversation) {
     return (
@@ -39,17 +71,19 @@ export default function FeedbackConversationView({ conversationId, onOpenDetail 
   const send = (from: 'admin' | 'user') => {
     const text = draft.trim();
     if (!text) return;
+    forceScrollRef.current = true;
     // 动态 import 避免与 Home.tsx 循环依赖（sendFeedbackConversationMessage 来自数据层，无环，直接引亦可）
     void import('../data/feedbackConversations').then(({ sendFeedbackConversationMessage }) => {
       sendFeedbackConversationMessage(conversation.feedbackId, text, from);
       setDraft('');
+      window.setTimeout(() => { forceScrollRef.current = false; }, 320);
     });
   };
 
   return (
     <div className="flex h-full flex-col bg-gray-50">
       {/* 消息流 */}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      <div ref={messagesRef} onScroll={handleMessagesScroll} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {messages.map(message => (
           <div key={message.id} className={message.from === 'user' ? 'flex justify-end' : 'flex justify-start'}>
             <div

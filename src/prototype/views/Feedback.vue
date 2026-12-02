@@ -317,7 +317,7 @@ function showToast(text) {
   line-height: var(--t4-line);
   color: var(--n7);
 }
-.fb-required { color: var(--color-functional-danger); }
+.fb-required { color: var(--color-danger); }
 
 .fb-related {
   display: flex;
@@ -354,7 +354,7 @@ function showToast(text) {
   white-space: nowrap;
 }
 .fb-related__path {
-  font-size: var(--t2);
+  font-size: var(--t2-size);
   line-height: 16px;
   color: var(--n6);
   overflow: hidden;
@@ -412,7 +412,7 @@ function showToast(text) {
 .fb-count {
   margin-top: 4px;
   text-align: right;
-  font-size: var(--t2);
+  font-size: var(--t2-size);
   line-height: 16px;
   color: var(--n5);
 }
@@ -420,12 +420,12 @@ function showToast(text) {
   margin-top: 8px;
   font-size: var(--t3-size);
   line-height: var(--t3-line);
-  color: var(--color-functional-danger);
+  color: var(--color-danger);
 }
 .fb-hint {
   margin-top: 8px;
   text-align: center;
-  font-size: var(--t2);
+  font-size: var(--t2-size);
   line-height: 16px;
   color: var(--n5);
 }
@@ -460,12 +460,12 @@ function showToast(text) {
   gap: 6px;
 }
 .fb-mine__no {
-  font-size: var(--t2);
+  font-size: var(--t2-size);
   line-height: 16px;
   color: var(--n5);
 }
 .fb-mine__cat {
-  font-size: var(--t1);
+  font-size: var(--t1-size);
   line-height: 14px;
   color: var(--n6);
   background: var(--n2);
@@ -474,14 +474,14 @@ function showToast(text) {
 }
 .fb-mine__status {
   margin-left: auto;
-  font-size: var(--t1);
+  font-size: var(--t1-size);
   line-height: 14px;
   border-radius: var(--radius-pill);
   padding: 2px 8px;
 }
 .fb-mine__status.is-pending { color: #b26a00; background: rgba(250, 171, 12, 0.12); }
 .fb-mine__status.is-doing { color: var(--color-brand-link); background: rgba(25, 137, 250, 0.1); }
-.fb-mine__status.is-done { color: var(--color-functional-success); background: rgba(103, 194, 58, 0.12); }
+.fb-mine__status.is-done { color: var(--color-success); background: rgba(103, 194, 58, 0.12); }
 .fb-mine__content {
   margin-top: 6px;
   font-size: var(--t4-size);
@@ -494,7 +494,7 @@ function showToast(text) {
 }
 .fb-mine__foot {
   margin-top: 6px;
-  font-size: var(--t2);
+  font-size: var(--t2-size);
   line-height: 16px;
   color: var(--n5);
 }
