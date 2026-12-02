@@ -56,6 +56,13 @@ export interface GlobalSearchItem {
   flowType?: string;
   /** 列表行右侧日期 MM-DD（仅 processes） */
   occurredOn?: string;
+  /** 日程组织人（仅 calendar） */
+  organizer?: string;
+  /** 日程参与人，不含组织人（仅 calendar） */
+  participants?: string[];
+  /** 日程开始/结束时间 YYYY-MM-DDTHH:mm（仅 calendar），时间筛选与倒序排序依据 */
+  startAt?: string;
+  endAt?: string;
 }
 
 export interface GlobalSearchNavigationState {
@@ -80,7 +87,7 @@ const peopleItems: GlobalSearchItem[] = contactDirectory.slice(0, 8).map(person 
   },
 }));
 
-// 流程：详情字段与待办一致（【单据类型】编号　由XX 创建于XX　当前节点：XX）；
+// 流程：详情字段与待办一致（【单据类型】编号 由XX 创建于XX 当前节点：XX）；
 // 来源系统 / 流程类型 / 日期用于流程 tab 的系统类别二级筛选、分组与行尾日期
 type ProcessSearchSeed = [
   id: number,
@@ -92,19 +99,19 @@ type ProcessSearchSeed = [
 ];
 
 const processSearchSeeds: ProcessSearchSeed[] = [
-  [1, '项目立项申请', `【项目立项申请流程】 编号LX-2026-0021　由${MAIN_USER_NAME} 创建于2026-11-28 10:30:00　当前节点：2.部门负责人审批`, 'OA系统', '我的待办', '11-28'],
-  [2, '合同签署授权委托书', `【合同签署授权流程】 编号QW-2026-0035　由${getDemoPerson(9)} 创建于2026-11-26 15:45:00　当前节点：3.法务审核`, 'OA系统', '已办事宜', '11-26'],
-  [3, '预算调整申请', `【预算调整申请流程】 编号YS-2026-0018　由${getDemoPerson(3)} 创建于2026-11-25 09:15:00　当前节点：归档`, 'OA系统', '我的请求', '11-25'],
-  [4, '用章申请', `【用章申请流程】 编号YZ-2026-0057　由${getDemoPerson(16)} 创建于2026-11-20 14:02:00　当前节点：1、申请人提交`, 'OA系统', '我的请求', '11-20'],
-  [5, '智能办公系统开发需求', `【IT需求提报流程】 编号IT-2026-0113　由${getDemoPerson(2)} 创建于2026-11-27 11:20:00　当前节点：5.开发排期`, 'IT需求提报', '已办事宜', '11-27'],
-  [6, '门户卡片配置需求', `【IT需求提报流程】 编号IT-2026-0118　由${getDemoPerson(4)} 创建于2026-11-25 16:40:00　当前节点：3.需求评审`, 'IT需求提报', '我的待办', '11-25'],
-  [7, '移动端适配改造需求', `【IT需求提报流程】 编号IT-2026-0109　由${getDemoPerson(0)} 创建于2026-11-21 09:05:00　当前节点：归档`, 'IT需求提报', '我的请求', '11-21'],
-  [8, '人事异动审批', `【人事异动流程】 编号HR-2026-0066　由${getDemoPerson(14)} 创建于2026-11-24 13:30:00　当前节点：2.人力资源部审核`, 'EHR', '我的待办', '11-24'],
-  [9, '培训报名申请', `【培训报名流程】 编号PX-2026-0031　由${getDemoPerson(15)} 创建于2026-11-22 10:10:00　当前节点：归档`, 'EHR', '已办事宜', '11-22'],
-  [10, '数据库巡检告警处理工单', `【故障工单流程】 编号GD-2026-0108　由${getDemoPerson(12)} 创建于2026-11-23 15:07:00　当前节点：4.运维主管审批`, '运维管理平台', '我的待办', '11-23'],
-  [11, '系统账号权限开通申请', `【权限开通流程】 编号QX-2026-0077　由${getDemoPerson(13)} 创建于2026-11-19 09:48:00　当前节点：3.安全审核`, '运维管理平台', '已办事宜', '11-19'],
-  [12, '差旅报销单', `【差旅报销流程】 编号BX-2026-0125　由${getDemoPerson(6)} 创建于2026-11-27 18:05:00　当前节点：2.财务审核`, '费控商旅', '我的待办', '11-27'],
-  [13, '出差申请', `【出差申请流程】 编号CC-2026-0089　由${getDemoPerson(5)} 创建于2026-11-18 08:55:00　当前节点：归档`, '费控商旅', '我的请求', '11-18'],
+  [1, '项目立项申请', `【项目立项申请流程】 编号LX-2026-0021\u3000由${MAIN_USER_NAME} 创建于2026-11-28 10:30:00\u3000当前节点：2.部门负责人审批`, 'OA系统', '我的待办', '11-28'],
+  [2, '合同签署授权委托书', `【合同签署授权流程】 编号QW-2026-0035\u3000由${getDemoPerson(9)} 创建于2026-11-26 15:45:00\u3000当前节点：3.法务审核`, 'OA系统', '已办事宜', '11-26'],
+  [3, '预算调整申请', `【预算调整申请流程】 编号YS-2026-0018\u3000由${getDemoPerson(3)} 创建于2026-11-25 09:15:00\u3000当前节点：归档`, 'OA系统', '我的请求', '11-25'],
+  [4, '用章申请', `【用章申请流程】 编号YZ-2026-0057\u3000由${getDemoPerson(16)} 创建于2026-11-20 14:02:00\u3000当前节点：1、申请人提交`, 'OA系统', '我的请求', '11-20'],
+  [5, '智能办公系统开发需求', `【IT需求提报流程】 编号IT-2026-0113\u3000由${getDemoPerson(2)} 创建于2026-11-27 11:20:00\u3000当前节点：5.开发排期`, 'IT需求提报', '已办事宜', '11-27'],
+  [6, '门户卡片配置需求', `【IT需求提报流程】 编号IT-2026-0118\u3000由${getDemoPerson(4)} 创建于2026-11-25 16:40:00\u3000当前节点：3.需求评审`, 'IT需求提报', '我的待办', '11-25'],
+  [7, '移动端适配改造需求', `【IT需求提报流程】 编号IT-2026-0109\u3000由${getDemoPerson(0)} 创建于2026-11-21 09:05:00\u3000当前节点：归档`, 'IT需求提报', '我的请求', '11-21'],
+  [8, '人事异动审批', `【人事异动流程】 编号HR-2026-0066\u3000由${getDemoPerson(14)} 创建于2026-11-24 13:30:00\u3000当前节点：2.人力资源部审核`, 'EHR', '我的待办', '11-24'],
+  [9, '培训报名申请', `【培训报名流程】 编号PX-2026-0031\u3000由${getDemoPerson(15)} 创建于2026-11-22 10:10:00\u3000当前节点：归档`, 'EHR', '已办事宜', '11-22'],
+  [10, '数据库巡检告警处理工单', `【故障工单流程】 编号GD-2026-0108\u3000由${getDemoPerson(12)} 创建于2026-11-23 15:07:00\u3000当前节点：4.运维主管审批`, '运维管理平台', '我的待办', '11-23'],
+  [11, '系统账号权限开通申请', `【权限开通流程】 编号QX-2026-0077\u3000由${getDemoPerson(13)} 创建于2026-11-19 09:48:00\u3000当前节点：3.安全审核`, '运维管理平台', '已办事宜', '11-19'],
+  [12, '差旅报销单', `【差旅报销流程】 编号BX-2026-0125\u3000由${getDemoPerson(6)} 创建于2026-11-27 18:05:00\u3000当前节点：2.财务审核`, '费控商旅', '我的待办', '11-27'],
+  [13, '出差申请', `【出差申请流程】 编号CC-2026-0089\u3000由${getDemoPerson(5)} 创建于2026-11-18 08:55:00\u3000当前节点：归档`, '费控商旅', '我的请求', '11-18'],
 ];
 
 // 模拟各来源系统的接口响应速度（ms，越小越先返回）：全部视图排序与流程 tab 分组顺序的依据；
@@ -131,6 +138,118 @@ export const sortProcessSearchItems = (items: GlobalSearchItem[]): GlobalSearchI
     if (delta !== 0) return delta;
     return (right.occurredOn ?? '').localeCompare(left.occurredOn ?? '');
   });
+
+/* ------------------------------------------------------------------ *
+ * 日程搜索：时间筛选与默认窗口
+ * ------------------------------------------------------------------ */
+
+/** 日程时间快捷选项：今天 / 最近一周 / 最近一个月 / 最近三个月 */
+export type ScheduleTimePreset = 'today' | 'week' | 'month' | 'quarter';
+/** 日程时间筛选状态：快捷选项，或手工修改日期后的自定义区间 */
+export type ScheduleTimeFilter = ScheduleTimePreset | 'custom';
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+const toDateKey = (date: Date) =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+const addDays = (date: Date, days: number) => {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+};
+const addMonths = (date: Date, months: number) => {
+  const next = new Date(date);
+  next.setMonth(next.getMonth() + months);
+  return next;
+};
+const startOfToday = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+/**
+ * 时间选项以当前日期为中心按周期对半取值（开始时间 / 截止时间同时带出，可手工修改）：
+ * 今天 = 当天；最近一周 = 前后各 3 天；最近一个月 = 前后各 15 天；最近三个月 = 前后各 1 个月（默认）。
+ */
+export const buildScheduleTimeRange = (
+  preset: ScheduleTimePreset,
+  now: Date = new Date(),
+): { start: string; end: string } => {
+  const base = startOfToday(now);
+  switch (preset) {
+    case 'today':
+      return { start: toDateKey(base), end: toDateKey(base) };
+    case 'week':
+      return { start: toDateKey(addDays(base, -3)), end: toDateKey(addDays(base, 3)) };
+    case 'month':
+      return { start: toDateKey(addDays(base, -15)), end: toDateKey(addDays(base, 15)) };
+    case 'quarter':
+    default:
+      return { start: toDateKey(addMonths(base, -1)), end: toDateKey(addMonths(base, 1)) };
+  }
+};
+
+/** 全部视图日程默认窗口：当前日期一个月前 ~ 当前日期所在自然周（周一至周日） */
+export const getScheduleDefaultWindow = (
+  now: Date = new Date(),
+): { start: string; end: string } => {
+  const base = startOfToday(now);
+  const weekdayFromMonday = (base.getDay() + 6) % 7;
+  return {
+    start: toDateKey(addMonths(base, -1)),
+    end: toDateKey(addDays(base, 6 - weekdayFromMonday)),
+  };
+};
+
+/** 按 [start, end]（YYYY-MM-DD，闭区间）筛选日程，返回按开始时间倒序的结果 */
+export const filterScheduleItemsByRange = (
+  items: GlobalSearchItem[],
+  start: string,
+  end: string,
+): GlobalSearchItem[] => items
+  .filter(item => {
+    const day = item.startAt?.slice(0, 10);
+    return Boolean(day) && day >= start && day <= end;
+  })
+  .sort((left, right) => (right.startAt ?? '').localeCompare(left.startAt ?? ''));
+
+interface ScheduleSearchSeed {
+  id: number;
+  title: string;
+  organizer: string;
+  /** 参与人，不含组织人 */
+  participants: string[];
+  /** 相对今天的天数偏移（负数=过去） */
+  offsetDays: number;
+  start: string;
+  end: string;
+}
+
+// 日程：时间围绕「今天」生成，保证任意运行日期都能覆盖今天 / 本自然周 / 最近一个月 / 三个月外等区间
+const scheduleSearchSeeds: ScheduleSearchSeed[] = [
+  { id: 1, title: '项目周例会', organizer: MAIN_USER_NAME, participants: [getDemoPerson(9), getDemoPerson(16), getDemoPerson(2)], offsetDays: 0, start: '14:00', end: '15:30' },
+  { id: 2, title: '智能办公系统迭代评审', organizer: getDemoPerson(3), participants: [MAIN_USER_NAME, getDemoPerson(4)], offsetDays: 0, start: '09:30', end: '10:00' },
+  { id: 3, title: '门户体验优化评审', organizer: getDemoPerson(9), participants: [MAIN_USER_NAME, getDemoPerson(6)], offsetDays: 2, start: '10:00', end: '11:00' },
+  { id: 4, title: '知识库质检复盘', organizer: getDemoPerson(16), participants: [getDemoPerson(2)], offsetDays: -1, start: '16:00', end: '17:00' },
+  { id: 5, title: '预算口径对齐会', organizer: getDemoPerson(4), participants: [MAIN_USER_NAME, getDemoPerson(9)], offsetDays: -5, start: '14:00', end: '15:00' },
+  { id: 6, title: '差旅制度宣讲', organizer: getDemoPerson(6), participants: [MAIN_USER_NAME], offsetDays: -12, start: '10:30', end: '11:30' },
+  { id: 7, title: '客服知识库样本评审', organizer: getDemoPerson(2), participants: [getDemoPerson(16), getDemoPerson(5)], offsetDays: -20, start: '15:00', end: '16:00' },
+  { id: 8, title: '三季度经营分析会', organizer: getDemoPerson(5), participants: [MAIN_USER_NAME], offsetDays: -35, start: '09:00', end: '10:00' },
+  { id: 9, title: '年度计划评审', organizer: getDemoPerson(14), participants: [MAIN_USER_NAME, getDemoPerson(15)], offsetDays: 12, start: '13:30', end: '14:30' },
+  { id: 10, title: '组织绩效沟通', organizer: getDemoPerson(15), participants: [MAIN_USER_NAME], offsetDays: -45, start: '11:00', end: '12:00' },
+];
+
+const buildScheduleSearchItem = (seed: ScheduleSearchSeed): GlobalSearchItem => {
+  const dateKey = toDateKey(addDays(startOfToday(new Date()), seed.offsetDays));
+  return {
+    id: `calendar-${seed.id}`,
+    category: 'calendar',
+    title: seed.title,
+    description: `${seed.start}-${seed.end} · 组织人：${seed.organizer} · 参与人 ${seed.participants.length} 人`,
+    keywords: ['日程', '会议', seed.title, seed.organizer, ...seed.participants],
+    organizer: seed.organizer,
+    participants: seed.participants,
+    startAt: `${dateKey}T${seed.start}`,
+    endAt: `${dateKey}T${seed.end}`,
+    target: { type: 'route', path: '/pc_client/calendar', entityId: seed.id },
+  };
+};
 
 export const globalSearchItems: GlobalSearchItem[] = [
   ...peopleItems,
@@ -198,38 +317,8 @@ export const globalSearchItems: GlobalSearchItem[] = [
     keywords: ['项目', '进度', '智能办公', '管理', '项目管理', '智能办公系统项目进度'],
     target: { type: 'message', conversationId: 5, conversationName: '项目管理', conversationKind: 'assistant' },
   },
-  {
-    id: 'calendar-project-kickoff',
-    category: 'calendar',
-    title: '项目立项会议',
-    description: '诸葛亮 · 2025-05-01 14:00-16:00',
-    keywords: ['项目', '立项', '会议', '日程'],
-    target: { type: 'route', path: '/pc_client/calendar', entityId: 1 },
-  },
-  {
-    id: 'calendar-duty',
-    category: 'calendar',
-    title: '值班',
-    description: '梁吉力 · 2025-05-22 09:00-18:00',
-    keywords: ['值班', '日程', '工作'],
-    target: { type: 'route', path: '/pc_client/calendar', entityId: 4 },
-  },
-  {
-    id: 'calendar-beijing',
-    category: 'calendar',
-    title: 'H01253 北京',
-    description: '梁吉力 · 2025-05-04 08:00-10:30',
-    keywords: ['北京', '出差', '航班', '日程'],
-    target: { type: 'route', path: '/pc_client/calendar', entityId: 2 },
-  },
-  {
-    id: 'calendar-shanghai',
-    category: 'calendar',
-    title: 'H01253 上海',
-    description: '梁吉力 · 2025-05-22 13:00-15:30',
-    keywords: ['上海', '出差', '航班', '日程'],
-    target: { type: 'route', path: '/pc_client/calendar', entityId: 5 },
-  },
+  // 日程条目见上方 scheduleSearchSeeds：组织人 / 参与人 / 起止时间随条目携带
+  ...scheduleSearchSeeds.map(buildScheduleSearchItem),
   ...[
     ['doc-1', '03-人力资源手册', '人力资源', 1],
     ['doc-2', '上海吉祥航空股份有限公司奖励客运运输说明2024年3月版', '客运服务', 2],
@@ -248,12 +337,12 @@ export const globalSearchItems: GlobalSearchItem[] = [
   // 描述格式复用 ProcessReferenceFilePicker 的既有约定；创建人统一走 getDemoPerson（people.ts），
   // 所属系统与待办状态（待处理/待阅/被退回/未读）入 keywords 支持检索
   ...[
-    [1, '关于智能办公系统项目验收材料的会签申请', `【流程会签】 编号HP-2026-0116　由${getDemoPerson(9)} 创建于2026-11-26 16:23:32　当前节点：3.部门领导审批`, 'OA系统', '待处理'],
-    [2, '关于旅游度假平台OA流程需求开发申请', `【OA流程开发需求申请】 编号XQ-2026-0127　由${getDemoPerson(16)} 创建于2026-09-14 10:52:33　当前节点：6.软件工程师执行`, 'OA系统', '待处理'],
-    [3, `关于${getDemoPerson(2)}的休假申请`, `【休假申请】 编号QJ-2025-0094　由${getDemoPerson(2)} 创建于2025-09-30 14:15:20　当前节点：1、申请人提交`, 'OA系统', '待阅'],
-    [4, 'EHR系统维护合同付款申请', `【审批付款单（合同系统生成）】 编号FK-2024-0395　由${getDemoPerson(10)} 创建于2024-09-12 11:35:13　当前节点：归档`, 'EHR', '待处理'],
-    [5, '关于《员工差旅管理办法（R4）》修订版的学习会签流程', `【公文会签】 编号HP-2026-0312　由${getDemoPerson(8)} 创建于2026-10-08 09:41:12　当前节点：2.部门负责人会签`, 'OA系统', '被退回'],
-    [6, '关于综合数据分析平台数据库巡检告警的处理工单', `【故障工单】 编号GD-2026-0108　由${getDemoPerson(12)} 创建于2026-10-21 15:07:45　当前节点：4.运维主管审批`, '运维管理平台', '未读'],
+    [1, '关于智能办公系统项目验收材料的会签申请', `【流程会签】 编号HP-2026-0116\u3000由${getDemoPerson(9)} 创建于2026-11-26 16:23:32\u3000当前节点：3.部门领导审批`, 'OA系统', '待处理'],
+    [2, '关于旅游度假平台OA流程需求开发申请', `【OA流程开发需求申请】 编号XQ-2026-0127\u3000由${getDemoPerson(16)} 创建于2026-09-14 10:52:33\u3000当前节点：6.软件工程师执行`, 'OA系统', '待处理'],
+    [3, `关于${getDemoPerson(2)}的休假申请`, `【休假申请】 编号QJ-2025-0094\u3000由${getDemoPerson(2)} 创建于2025-09-30 14:15:20\u3000当前节点：1、申请人提交`, 'OA系统', '待阅'],
+    [4, 'EHR系统维护合同付款申请', `【审批付款单（合同系统生成）】 编号FK-2024-0395\u3000由${getDemoPerson(10)} 创建于2024-09-12 11:35:13\u3000当前节点：归档`, 'EHR', '待处理'],
+    [5, '关于《员工差旅管理办法（R4）》修订版的学习会签流程', `【公文会签】 编号HP-2026-0312\u3000由${getDemoPerson(8)} 创建于2026-10-08 09:41:12\u3000当前节点：2.部门负责人会签`, 'OA系统', '被退回'],
+    [6, '关于综合数据分析平台数据库巡检告警的处理工单', `【故障工单】 编号GD-2026-0108\u3000由${getDemoPerson(12)} 创建于2026-10-21 15:07:45\u3000当前节点：4.运维主管审批`, '运维管理平台', '未读'],
   ].map(([entityId, title, description, system, todoStatus]) => ({
     id: `todo-${entityId}`,
     category: 'todos' as const,

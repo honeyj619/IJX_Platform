@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bot,
@@ -18,6 +18,9 @@ import {
 import {
   GLOBAL_SEARCH_CATEGORY_LABELS,
   GLOBAL_SEARCH_CATEGORY_ORDER,
+  buildScheduleTimeRange,
+  filterScheduleItemsByRange,
+  getScheduleDefaultWindow,
   searchGlobalItems,
   sortProcessSearchItems,
   sortProcessSystems,
@@ -25,8 +28,11 @@ import {
   type GlobalSearchItem,
   type GlobalSearchNavigationState,
   type GlobalSearchTarget,
+  type ScheduleTimeFilter,
+  type ScheduleTimePreset,
   type SystemAppAnchor,
 } from '../data/globalSearch';
+import { searchContacts } from '../utils/personSearch';
 
 interface GlobalSearchDialogProps {
   query: string;
@@ -39,6 +45,16 @@ type AppAnchorFilter = 'all' | SystemAppAnchor;
 
 // 分类结果分页：与全部视图「每类最多 3 条」规则同源，分类页按 10 条/页向下懒加载
 const SEARCH_PAGE_SIZE = 10;
+
+// 日程时间快捷选项：选中后自动带出开始/截止日期，仍可手工修改为自定义区间
+const SCHEDULE_TIME_OPTIONS: Array<{ value: ScheduleTimePreset; label: string }> = [
+  { value: 'today', label: '今天' },
+  { value: 'week', label: '最近一周' },
+  { value: 'month', label: '最近一个月' },
+  { value: 'quarter', label: '最近三个月' },
+];
+
+const DEFAULT_SCHEDULE_RANGE = buildScheduleTimeRange('quarter');
 
 const categoryIcons: Record<GlobalSearchCategory, typeof Search> = {
   people: UserRound,
@@ -160,11 +176,17 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
   const results = useMemo(() => searchGlobalItems(query), [query]);
   const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
   const [processSystem, setProcessSystem] = useState<'all' | string>('all');
+  // 日程筛选：组织人 / 参与人（单选人名）+ 时间区间（默认最近三个月 = 当前日期前后各一个月）
+  const [scheduleOrganizer, setScheduleOrganizer] = useState('');
+  const [scheduleParticipant, setScheduleParticipant] = useState('');
+  const [scheduleTimePreset, setScheduleTimePreset] = useState<ScheduleTimeFilter>('quarter');
+  const [scheduleStart, setScheduleStart] = useState(DEFAULT_SCHEDULE_RANGE.start);
+  const [scheduleEnd, setScheduleEnd] = useState(DEFAULT_SCHEDULE_RANGE.end);
 
-  // 搜索词、分类、应用类型或流程系统变化时分页重新计数；搜索词与分类变化时流程系统筛选复位
+  // 搜索词、分类、应用类型、流程系统或日程筛选变化时分页重新计数；搜索词与分类变化时流程系统筛选复位
   useEffect(() => {
     setVisibleCount(SEARCH_PAGE_SIZE);
-  }, [normalizedQuery, filter, appAnchor, processSystem]);
+  }, [normalizedQuery, filter, appAnchor, processSystem, scheduleOrganizer, scheduleParticipant, scheduleStart, scheduleEnd]);
 
   useEffect(() => {
     setProcessSystem('all');
@@ -198,15 +220,57 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     [sortedProcessResults],
   );
 
+  // 日程：全部视图固定窗口（当前日期一个月前 ~ 当前日期所在自然周），按开始时间倒序取前 3 条
+  const calendarResults = groupedResults.get('calendar') ?? [];
+  const allViewCalendarResults = useMemo(() => {
+    const defaultWindow = getScheduleDefaultWindow();
+    return filterScheduleItemsByRange(calendarResults, defaultWindow.start, defaultWindow.end);
+  }, [calendarResults]);
+
   const visibleFilteredResults = useMemo(() => {
     if (filter === 'all') return [];
     let categoryResults = groupedResults.get(filter) ?? [];
+    if (filter === 'calendar') {
+      const matchedByPeople = categoryResults.filter(item =>
+        (!scheduleOrganizer || item.organizer === scheduleOrganizer)
+        && (!scheduleParticipant || (item.participants ?? []).includes(scheduleParticipant)));
+      return filterScheduleItemsByRange(matchedByPeople, scheduleStart, scheduleEnd);
+    }
     if (filter === 'processes' && processSystem !== 'all') {
       categoryResults = categoryResults.filter(item => item.system === processSystem);
     }
     if (filter !== 'system-apps' || appAnchor === 'all') return categoryResults;
     return categoryResults.filter(item => item.anchor === appAnchor);
-  }, [appAnchor, filter, groupedResults, processSystem]);
+  }, [
+    appAnchor,
+    filter,
+    groupedResults,
+    processSystem,
+    scheduleOrganizer,
+    scheduleParticipant,
+    scheduleStart,
+    scheduleEnd,
+  ]);
+
+  const scheduleFiltersActive = Boolean(scheduleOrganizer || scheduleParticipant)
+    || scheduleTimePreset !== 'quarter'
+    || scheduleStart !== DEFAULT_SCHEDULE_RANGE.start
+    || scheduleEnd !== DEFAULT_SCHEDULE_RANGE.end;
+
+  const resetScheduleFilters = () => {
+    setScheduleOrganizer('');
+    setScheduleParticipant('');
+    setScheduleTimePreset('quarter');
+    setScheduleStart(DEFAULT_SCHEDULE_RANGE.start);
+    setScheduleEnd(DEFAULT_SCHEDULE_RANGE.end);
+  };
+
+  const applySchedulePreset = (preset: ScheduleTimePreset) => {
+    const range = buildScheduleTimeRange(preset);
+    setScheduleTimePreset(preset);
+    setScheduleStart(range.start);
+    setScheduleEnd(range.end);
+  };
 
   const pagedFilteredResults = useMemo(
     () => visibleFilteredResults.slice(0, visibleCount),
@@ -256,10 +320,12 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     body = (
       <div>
         {GLOBAL_SEARCH_CATEGORY_ORDER.map(category => {
-          // 流程按来源系统响应速度排序：全部视图默认展示前 3 条（来源系统响应最快者，如 OA系统）
+          // 流程按来源系统响应速度排序取前 3；日程按默认窗口（一个月前 ~ 本自然周）时间倒序取前 3
           const categoryResults = category === 'processes'
             ? sortedProcessResults
-            : groupedResults.get(category) ?? [];
+            : category === 'calendar'
+              ? allViewCalendarResults
+              : groupedResults.get(category) ?? [];
           return (
             <ResultSection
               key={category}
@@ -273,6 +339,111 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
             />
           );
         })}
+      </div>
+    );
+  } else if (filter === 'calendar') {
+    // 日程：左侧结果（按时间倒序，10 条/页懒加载）+ 右侧筛选栏（组织人 / 参与人 / 时间）
+    body = (
+      <div className="flex items-start">
+        <div className="min-w-0 flex-1">
+          {visibleFilteredResults.length > 0 ? (
+            <>
+              <ResultSection
+                category="calendar"
+                items={pagedFilteredResults}
+                query={normalizedQuery}
+                onItemClick={handleItemClick}
+                totalCount={visibleFilteredResults.length}
+              />
+              {hasMoreFilteredResults && (
+                <div className="flex items-center justify-center gap-2 py-3 text-xs text-gray-400">
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-200 border-t-theme-500" />
+                  <span>加载中…（{pagedFilteredResults.length}/{visibleFilteredResults.length}）</span>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 px-6 text-center">
+              <p className="text-sm text-gray-500">当前筛选条件下暂无日程</p>
+              {scheduleFiltersActive && (
+                <button type="button" onClick={resetScheduleFilters} className="text-xs font-medium text-theme-600 hover:text-theme-700">
+                  重置筛选条件
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <aside
+          className="sticky top-0 w-[214px] shrink-0 space-y-4 border-l border-gray-100 px-3.5 py-3"
+          data-requirement-id="custom-20261202-001"
+        >
+          <section>
+            <h4 className="mb-1.5 text-xs font-medium text-gray-700">组织人</h4>
+            <SchedulePersonFilter
+              placeholder="搜索组织人"
+              value={scheduleOrganizer}
+              onChange={setScheduleOrganizer}
+            />
+          </section>
+          <section>
+            <h4 className="mb-1.5 text-xs font-medium text-gray-700">参与人</h4>
+            <SchedulePersonFilter
+              placeholder="搜索参与人"
+              value={scheduleParticipant}
+              onChange={setScheduleParticipant}
+            />
+          </section>
+          <section>
+            <h4 className="mb-1.5 text-xs font-medium text-gray-700">时间</h4>
+            <div className="space-y-1.5">
+              {SCHEDULE_TIME_OPTIONS.map(option => (
+                <button
+                  type="button"
+                  key={option.value}
+                  onClick={() => applySchedulePreset(option.value)}
+                  className="flex w-full items-center gap-2 text-left text-xs text-gray-600 hover:text-gray-900"
+                >
+                  <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${scheduleTimePreset === option.value ? 'border-theme-600' : 'border-gray-300'}`}>
+                    {scheduleTimePreset === option.value && <span className="h-1.5 w-1.5 rounded-full bg-theme-600" />}
+                  </span>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 space-y-1.5">
+              <input
+                type="date"
+                value={scheduleStart}
+                max={scheduleEnd}
+                onChange={event => {
+                  setScheduleStart(event.target.value);
+                  setScheduleTimePreset('custom');
+                }}
+                aria-label="开始日期"
+                className="h-8 w-full rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-700 outline-none focus:border-theme-400"
+              />
+              <input
+                type="date"
+                value={scheduleEnd}
+                min={scheduleStart}
+                onChange={event => {
+                  setScheduleEnd(event.target.value);
+                  setScheduleTimePreset('custom');
+                }}
+                aria-label="截止日期"
+                className="h-8 w-full rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-700 outline-none focus:border-theme-400"
+              />
+            </div>
+          </section>
+          <button
+            type="button"
+            onClick={resetScheduleFilters}
+            disabled={!scheduleFiltersActive}
+            className="text-xs font-medium text-theme-600 hover:text-theme-700 disabled:cursor-not-allowed disabled:text-gray-300"
+          >
+            重置筛选
+          </button>
+        </aside>
       </div>
     );
   } else if (filter === 'processes' && processResults.length > 0) {
@@ -451,6 +622,126 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
 
         <div className="mt-4 min-h-0 flex-1 overflow-y-auto border-t border-gray-100" onScroll={handleResultsScroll}>{body}</div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 日程筛选的人员输入框（组织人 / 参与人）：输入即展示匹配联系人，
+ * 匹配口径与新建日程弹框的人员搜索一致（姓名精确/前缀优先，其次账号、邮箱、手机、部门、职务）。
+ */
+function SchedulePersonFilter({
+  placeholder,
+  value,
+  onChange,
+}: {
+  placeholder: string;
+  value: string;
+  onChange: (name: string) => void;
+}) {
+  const [keyword, setKeyword] = useState('');
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const matches = useMemo(() => searchContacts(keyword, 6), [keyword]);
+  const safeActiveIndex = matches.length > 0 ? Math.min(activeIndex, matches.length - 1) : -1;
+
+  useEffect(() => { setActiveIndex(0); }, [keyword]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (containerRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [open]);
+
+  const select = (name: string) => {
+    onChange(name);
+    setKeyword('');
+    setOpen(false);
+  };
+
+  if (value) {
+    return (
+      <span className="flex min-h-8 w-full items-center gap-1 rounded-md border border-theme-200 bg-theme-50 px-2 text-xs text-theme-700">
+        <span className="truncate">{value}</span>
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          aria-label={`移除${value}`}
+          title="移除"
+          className="ml-auto flex h-4 w-4 shrink-0 items-center justify-center rounded text-theme-500/70 hover:bg-theme-100 hover:text-theme-700"
+        >
+          <X size={11} />
+        </button>
+      </span>
+    );
+  }
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-autocomplete="list"
+        value={keyword}
+        placeholder={placeholder}
+        onChange={event => {
+          setKeyword(event.target.value);
+          setOpen(event.target.value.trim().length > 0);
+        }}
+        onFocus={() => setOpen(keyword.trim().length > 0)}
+        onKeyDown={event => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            if (!open || matches.length === 0) return;
+            event.preventDefault();
+            const delta = event.key === 'ArrowDown' ? 1 : -1;
+            setActiveIndex((safeActiveIndex + delta + matches.length) % matches.length);
+          } else if (event.key === 'Enter') {
+            if (!open || safeActiveIndex < 0) return;
+            event.preventDefault();
+            select(matches[safeActiveIndex].name);
+          } else if (event.key === 'Escape' && open) {
+            event.stopPropagation();
+            setOpen(false);
+          }
+        }}
+        className="h-8 w-full rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-700 outline-none placeholder:text-gray-400 focus:border-theme-400"
+      />
+      {open && (
+        <div
+          role="listbox"
+          className="absolute right-0 top-[calc(100%+4px)] z-40 max-h-64 w-[240px] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+        >
+          {matches.length > 0 ? matches.map((person, index) => (
+            <button
+              key={person.id}
+              type="button"
+              role="option"
+              aria-selected={index === safeActiveIndex}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => select(person.name)}
+              className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left ${index === safeActiveIndex ? 'bg-theme-50' : 'hover:bg-gray-50'}`}
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[10px] font-semibold text-gray-500">
+                {person.name.slice(0, 1)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-medium text-gray-800">{person.name}</span>
+                <span className="block truncate text-[11px] text-gray-400">
+                  {person.department} · {person.title} · {person.email}
+                </span>
+              </span>
+            </button>
+          )) : (
+            <div className="px-3 py-2 text-xs text-gray-400">未找到联系人</div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

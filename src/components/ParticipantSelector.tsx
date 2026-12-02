@@ -4,6 +4,7 @@ import { contactDirectory, type ContactPerson } from '../data/contactDirectory';
 import ContactPicker, { type ContactSelection } from './ContactPicker';
 import { useImStore } from '../store/imStore';
 import type { Group } from '../data/im/types';
+import { scoreContact } from '../utils/personSearch';
 
 /** 参与者类型：联系人 / 群 / 外部邮箱 */
 export type ParticipantKind = 'person' | 'group' | 'email';
@@ -48,26 +49,7 @@ interface SuggestRow {
   group?: Group;
 }
 
-/** 联系人匹配评分：姓名精确 > 姓名前缀 > 账号/邮箱 > 手机号/部门/岗位等辅助字段 */
-const scoreContact = (person: ContactPerson, queryLower: string): number => {
-  let score = 0;
-  if (person.name.toLowerCase() === queryLower) score = Math.max(score, 400);
-  else if (person.name.toLowerCase().startsWith(queryLower)) score = Math.max(score, 300);
-  else if (person.name.toLowerCase().includes(queryLower)) score = Math.max(score, 240);
-  const account = (person.account ?? '').toLowerCase();
-  if (account) {
-    if (account === queryLower) score = Math.max(score, 280);
-    else if (account.includes(queryLower)) score = Math.max(score, 220);
-  }
-  const email = person.email.toLowerCase();
-  if (email === queryLower) score = Math.max(score, 280);
-  else if (email.includes(queryLower)) score = Math.max(score, 220);
-  if (person.mobile.toLowerCase().includes(queryLower)) score = Math.max(score, 160);
-  if (person.department.toLowerCase().includes(queryLower)) score = Math.max(score, 150);
-  if (person.title.toLowerCase().includes(queryLower)) score = Math.max(score, 140);
-  return score;
-};
-
+/** 联系人匹配评分见 utils/personSearch（与搜索-日程人员筛选同一口径） */
 const scoreGroup = (group: Group, queryLower: string): number => {
   const name = group.name.toLowerCase();
   if (name === queryLower) return 400;
