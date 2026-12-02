@@ -16,9 +16,6 @@ import type { DocumentMode } from "../data/documentValidation";
 import { documentValidationIssues } from "../data/documentValidation";
 import {
   presentationTemplates,
-  presentationSlides,
-  presentationOutline,
-  presentationModes,
   type PresentationModeId,
 } from "../data/presentation";
 
@@ -42,8 +39,6 @@ import RuyiConversationView from "../components/ruyi/RuyiConversationView";
 import RuyiEmptyState from "../components/ruyi/RuyiEmptyState";
 import RuyiResultPreviewModal from "../components/ruyi/RuyiResultPreviewModal";
 import { downloadRuyiResult } from "../utils/ruyiResultDownload";
-
-const lengthOptions = ["300-500", "500-800", "600-1200", "1000-1500", "1500-2000"];
 
 const capabilitySamples: Record<RuyiCapability["id"], string> = {
   "work-query": "我还有哪些待办流程？",
@@ -88,7 +83,7 @@ export default function RuYiZone() {
     // 未知 demo：不动 store、不动 localStorage，仅提示（fixture 仅用于边界验收，不做场景留存）
     const ok = useRuyiStore.getState().applyDemoScenario(demoScenarioId);
     setDemoNotFound(!ok);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [demoScenarioId]);
 
   // demo 场景加载后自动打开入口会话（仅首次进入且当前不在具体路由时）
@@ -160,7 +155,6 @@ export default function RuYiZone() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeConversationId, resultCenterPath, demoScenarioId]);
 
-  const [showSidebar, setShowSidebar] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -176,33 +170,28 @@ export default function RuYiZone() {
   // 工作台状态（保留以维持 /document、/presentation、/advisor 可渲染）
   const [showEditor, setShowEditor] = useState(false);
   const [embedEditorInRuyiZone, setEmbedEditorInRuyiZone] = useState(false);
-  const [editorSessionId, setEditorSessionId] = useState(0);
-  const [docType, setDocType] = useState("通知");
-  const [docTitle, setDocTitle] = useState("");
-  const [docLength, setDocLength] = useState("600-1200");
-  const [docContent, setDocContent] = useState("");
-  const [docAttachments, setDocAttachments] = useState<string[]>([]);
-  const [documentMode, setDocumentMode] = useState<DocumentMode>("writing");
-  const [validationFileName, setValidationFileName] = useState("");
-  const [validationError, setValidationError] = useState("");
-  const [validationReady, setValidationReady] = useState(false);
-  const [legacyEditorStartsInRequirements, setLegacyEditorStartsInRequirements] = useState(false);
-  const [legacyEditorStartsInOutline, setLegacyEditorStartsInOutline] = useState(false);
+  const [editorSessionId] = useState(0);
+  const [docType] = useState("通知");
+  const [docTitle] = useState("");
+  const [docLength] = useState("600-1200");
+  const [docContent] = useState("");
+  const [docAttachments] = useState<string[]>([]);
+  const [documentMode] = useState<DocumentMode>("writing");
+  const [validationFileName] = useState("");
+  const [legacyEditorStartsInRequirements] = useState(false);
+  const [legacyEditorStartsInOutline] = useState(false);
 
   const [pptMode] = useState<PresentationModeId>("ai");
-  const [pptPageCount, setPptPageCount] = useState("6-10页");
-  const [pptAudience, setPptAudience] = useState("大众");
-  const [pptScene, setPptScene] = useState("通用");
-  const [pptTone, setPptTone] = useState("专业");
-  const [pptLanguage, setPptLanguage] = useState("中文");
-  const [pptTextStyle, setPptTextStyle] = useState("简洁");
-  const [pptAttachments, setPptAttachments] = useState<string[]>([]);
-  const [pptTemplate, setPptTemplate] = useState(presentationTemplates[0]);
-  const [presentationReady, setPresentationReady] = useState(false);
-  const [presentationPrompt, setPresentationPrompt] = useState("");
-  const [presentationTitle, setPresentationTitle] = useState("");
-  const [presentationConfirmMessage, setPresentationConfirmMessage] = useState("");
-  const [presentationAdjustments, setPresentationAdjustments] = useState<string[]>([]);
+  const [pptPageCount] = useState("6-10页");
+  const [pptAudience] = useState("大众");
+  const [pptScene] = useState("通用");
+  const [pptTone] = useState("专业");
+  const [pptLanguage] = useState("中文");
+  const [pptTextStyle] = useState("简洁");
+  const [pptAttachments] = useState<string[]>([]);
+  const [pptTemplate] = useState(presentationTemplates[0]);
+  const [presentationPrompt] = useState("");
+  const [presentationTitle] = useState("");
   const [showPresentationEditor, setShowPresentationEditor] = useState(false);
 
   useEffect(() => {
@@ -240,7 +229,7 @@ export default function RuYiZone() {
     return matched;
   };
 
-  const [sidebarSearch, setSidebarSearch] = useState("");
+  const [sidebarSearch] = useState("");
   const liveSearchMatches = useMemo(() => searchMatchesFor(sidebarSearch), [sidebarSearch, conversations, store.messages]);
 
   // 用户隔离演示：切换 owner 后，当前路由会话若不属于新 owner 则回如意空间主页

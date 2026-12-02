@@ -1,5 +1,5 @@
 import { MAIN_USER_AVATAR, MAIN_USER_NAME, getDemoPerson } from '../data/people';
-import { Search, Bell, Calendar, User, ChevronDown } from 'lucide-react';
+import { Search, Bell, User, ChevronDown } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { GlobalSearchNavigationState } from '../data/globalSearch';
@@ -45,10 +45,6 @@ const hotDocuments: HotDocument[] = [
   { id: 2, rank: 2, title: '上海吉祥航空股份有限公司IT项目...' },
   { id: 3, rank: 3, title: '上海吉祥航空股份有限公司IT项...' },
   { id: 4, rank: 4, title: '上海吉祥航空股份有限公司IT项...' },
-];
-
-const documentCategories = [
-  '全部', '战略文件', '行业资料库', '专家人才库', '企业信息', '知识成果库', '工具方法库'
 ];
 
 export default function EKB() {

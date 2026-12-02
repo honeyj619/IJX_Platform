@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  UserPlus,
   ArrowLeft,
   BarChart3,
   ChevronRight,
@@ -10,7 +9,6 @@ import {
   Download,
   Eye,
   FileText,
-  History,
   MessageSquareText,
   PenLine,
   Save,
@@ -28,14 +26,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { buildAdvisorUrl } from '../data/advisor';
 import { MAIN_USER_NAME, getDemoPerson } from '../data/people';
 import ProjectWeeklyReport from '../components/ProjectWeeklyReport';
-import ContactPicker from '../components/ContactPicker';
 import ReportSendFlow from '../components/ReportSendFlow';
 import { contactDirectory } from '../data/contactDirectory';
 import { workItems } from '../data/workItems';
 import { getHealthLightMeta } from '../data/projectWeeklyReport';
 import {
   appendReportSendRecords,
-  canViewReportSendRecord,
   createReportSendRecordId,
   deriveSendResult,
   formatReportRecordTime,
@@ -280,7 +276,6 @@ export default function WorkReport() {
     const pme = contactDirectory.filter(person => person.title === '项目管理工程师').map(person => person.name);
     return [...new Set([wd.manager, project?.owner || '', wd.itManager, '接总', '任总', '孔丰汇', ...pme].filter(Boolean))];
   })();
-  const detailShowWecom = detailSubmitConfirm?.weeklyData ? detailSubmitConfirm.weeklyData.healthLight !== 'green' : false;
   // 导入上次收件人（与参谋师一致）：本人 + 同汇报类型 + 同项目 的最近一次发送记录
   const detailPreviousRecord = detailSubmitConfirm
     ? [...sendRecords]

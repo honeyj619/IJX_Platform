@@ -1,5 +1,5 @@
 import { MAIN_USER_AVATAR } from '../data/people';
-import { MessageSquare, Send, RefreshCw, Copy } from "lucide-react";
+import { Send, RefreshCw, Copy } from "lucide-react";
 
 export default function Assistant() {
   return (

@@ -50,7 +50,6 @@ export default function RuyiConversationView({
   activeCapability,
   agent,
   onExitCapability,
-  capabilities,
   input,
   onInputChange,
   onSend,

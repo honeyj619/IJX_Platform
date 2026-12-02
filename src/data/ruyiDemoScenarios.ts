@@ -7,7 +7,6 @@ import type {
   RuyiTaskEvent,
   RuyiTaskMock,
 } from '../types/ruyi';
-import { ruyiCapabilities } from './ruyiCapabilities';
 import { approvalMessageCard } from './businessMessageCards';
 
 const DEMO_OWNER_ID = 'demo-user';

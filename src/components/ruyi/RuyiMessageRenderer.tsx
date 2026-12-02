@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { RUYI_ASSISTANT_AVATAR } from '../../data/people';
 import type { RuyiMessage, RuyiMessageActionType } from "../../types/ruyi";
 import { useRuyiStore } from "../../store/ruyiStore";
-import { Loader2, Copy, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink, Check, X, Play, Pencil, BookOpen, Users, ArrowRight } from "lucide-react";
+import { Loader2, BookOpen, Users } from "lucide-react";
 import { getRuyiAgentByCapabilityId, getRuyiCapability } from "../../data/ruyiCapabilities";
 import { Link } from "react-router-dom";
 import RuyiResultCard from "./RuyiResultCard";
@@ -24,20 +23,6 @@ interface RuyiMessageRendererProps {
   message: RuyiMessage;
   onAction: (type: RuyiMessageActionType, message: RuyiMessage, payload?: RuyiActionPayload) => void;
 }
-
-const actionIcons: Partial<Record<RuyiMessageActionType, React.ReactNode>> = {
-  copy: <Copy size={14} />,
-  regenerate: <RotateCcw size={14} />,
-  "feedback-useful": <ThumbsUp size={14} />,
-  "feedback-useless": <ThumbsDown size={14} />,
-  "open-result": <ExternalLink size={14} />,
-  "open-workbench": <ExternalLink size={14} />,
-  "continue-in-zone": <ArrowRight size={14} />,
-  "confirm-task": <Check size={14} />,
-  "modify-task": <Pencil size={14} />,
-  "cancel-task": <X size={14} />,
-  "resume-task": <Play size={14} />,
-};
 
 const uselessReasons = ['答非所问', '信息不准确', '操作失败', '其他原因'] as const;
 void uselessReasons;

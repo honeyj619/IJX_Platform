@@ -5,7 +5,6 @@ import {
   LayoutGrid,
   CalendarDays,
   Video,
-  Feather,
   Workflow,
   CloudCog,
   ContactRound,
@@ -584,7 +583,7 @@ export default function Layout({ children }: LayoutProps) {
   );
 }
 
-function NavItem({ icon: Icon, label, to, active = false, collapsed = false, badge, badgeTitle, badgeTone, external = false, onExternalOpen }: { icon: LucideIcon; label: string; to: string; active?: boolean; collapsed?: boolean; badge?: number; badgeTitle?: string; badgeTone?: string; external?: boolean; onExternalOpen?: () => void }) {
+function NavItem({ icon: Icon, label, to, active = false, collapsed = false, badge, badgeTitle, external = false, onExternalOpen }: { icon: LucideIcon; label: string; to: string; active?: boolean; collapsed?: boolean; badge?: number; badgeTitle?: string; badgeTone?: string; external?: boolean; onExternalOpen?: () => void }) {
   const className = `
         group relative text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--ui-brand-primary)]
         ${active ? 'bg-white shadow-[0_1px_2px_rgba(48,49,51,0.04)]' : 'hover:bg-white/65'}

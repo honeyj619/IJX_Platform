@@ -1,4 +1,3 @@
-import { MAIN_USER_NAME } from './people';
 import { getFeedbackRecord, type FeedbackRecord } from './feedback';
 
 /**
@@ -78,7 +77,6 @@ export const getFeedbackConversation = (feedbackId: string): FeedbackConversatio
  */
 export const ensureFeedbackConversation = (
   feedback: FeedbackRecord,
-  operator = MAIN_USER_NAME,
 ): FeedbackConversation => {
   const conversations = readAll();
   const existing = conversations.find(conversation => conversation.feedbackId === feedback.id);

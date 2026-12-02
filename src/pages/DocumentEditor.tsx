@@ -8,16 +8,9 @@ import {
   Undo, 
   Redo,
   Copy,
-  ChevronDown,
   Sparkles,
-  Wand2,
-  Lightbulb,
   CheckSquare,
-  GitCompare,
-  Bot,
-  Palette,
   RefreshCw,
-  Type,
   FileText,
   X,
   Loader2,
@@ -140,39 +133,6 @@ interface DocumentEditorProps {
   onBack: () => void;
 }
 
-const documentTypes = [
-  { id: 'meeting-minutes', name: '会议纪要', category: 'business' },
-  { id: 'plan', name: '方案', category: 'business' },
-  { id: 'work-summary', name: '工作总结', category: 'business' },
-  { id: 'work-report', name: '工作报告', category: 'business' },
-  { id: 'system', name: '制度', category: 'business' },
-  { id: 'rectification', name: '整改报告', category: 'business' },
-  { id: 'speech', name: '讲话稿', category: 'business' },
-  { id: 'research', name: '调研报告', category: 'business' },
-  { id: 'notice', name: '通报', category: 'official' },
-  { id: 'report', name: '述职报告', category: 'business' },
-  { id: 'thanks', name: '感谢信', category: 'business' },
-  { id: 'praise', name: '表扬信', category: 'business' },
-  { id: 'circular', name: '通报', category: 'official' },
-  { id: 'request', name: '情况报告', category: 'official' },
-  { id: 'news', name: '新闻稿', category: 'business' },
-  { id: 'inspection', name: '考察报告', category: 'business' },
-  { id: 'agenda', name: '日程议程', category: 'business' },
-  { id: 'learning', name: '学习体会', category: 'business' },
-  { id: 'leave', name: '请假条', category: 'business' },
-  { id: 'other', name: '其他', category: 'business' },
-];
-
-const aiTools = [
-  { id: 'rewrite', name: '改写', icon: <Wand2 size={18} />, color: 'bg-theme-100 text-theme-600' },
-  { id: 'polish', name: '润色', icon: <Sparkles size={18} />, color: 'bg-gray-100 text-gray-500' },
-  { id: 'decolor', name: '消色', icon: <Palette size={18} />, color: 'bg-gray-100 text-gray-500' },
-  { id: 'inspiration', name: '灵感', icon: <Lightbulb size={18} />, color: 'bg-gray-100 text-gray-500' },
-  { id: 'proofread', name: '校对', icon: <CheckSquare size={18} />, color: 'bg-gray-100 text-gray-500' },
-  { id: 'compare', name: '比对', icon: <GitCompare size={18} />, color: 'bg-gray-100 text-gray-500' },
-  { id: 'assistant', name: 'AI助理', icon: <Bot size={18} />, color: 'bg-gray-100 text-gray-500' },
-];
-
 const sampleContent = `为深入推进智能化办公体系建设，全面提升工作效率与用户体验，现决定依托如意助手平台，全面打造"如意空间"智能操作环境。如意空间以AI为核心驱动，融合自然语言处理、智能推荐与多模态交互技术，构建集信息整合、任务管理、协同办公于一体的智慧工作生态。正如《礼记·中庸》所言："致中和，天地位焉，万物育焉。"如意空间正是通过技术中和，实现人机协同、效率与体验的和谐统一。
 
 如意空间将实现三大核心功能：一是智能信息中枢，自动聚合邮件、日程、文档等多源数据，实现"一屏尽览"；二是任务自适应调度，基于用户行为习惯与优先级设定，动态优化任务执行顺序；三是跨平台无缝协同，支持多终端实时同步，打破信息孤岛。通过引入深度学习算法，如意助手将持续学习用户偏好，实现"越用越懂你"的个性化服务。
@@ -191,13 +151,6 @@ const editorTemplates = [
 ];
 
 const templateCategories = ['通知', '党群', '会议纪要', '工作简报'];
-
-const templateFilterOptions: Record<string, string[]> = {
-  通知: ['全部', '公司通知', '制度发布'],
-  党群: ['全部', '学习教育', '活动方案'],
-  会议纪要: ['全部', '项目会议', '专题会议'],
-  工作简报: ['全部', '周报简报', '经营简报'],
-};
 
 const lengthOptions = ['300-500', '500-800', '600-1200', '1000-1500', '1500-2000'];
 
@@ -288,8 +241,6 @@ const initialSavedDocuments = [
   },
 ];
 
-import RuyiWorkbenchShell from '../components/RuyiWorkbenchShell';
-
 import { useWorkbenchResultBridge } from '../hooks/useWorkbenchResultBridge';
 import { useRuyiStore } from '../store/ruyiStore';
 export default function DocumentEditor({ docType, docTitle, docLength, docContent, attachments = [], documentMode = "writing", validationFileName = "", validationIssues = defaultValidationIssues, startInRequirements = false, startInOutline = false, embedded = false, onRemoveAttachment, onBack }: DocumentEditorProps) {
@@ -307,7 +258,6 @@ export default function DocumentEditor({ docType, docTitle, docLength, docConten
   );
   const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(null);
   const [activeTemplateCategory, setActiveTemplateCategory] = useState(templateCategories[0]);
-  const [activeTemplateFilter, setActiveTemplateFilter] = useState('全部');
   const [requirementsEditable, setRequirementsEditable] = useState(documentMode === "validation" ? false : (startInRequirements || !!launchCtx));
   const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
   const [showApplyAllValidationConfirm, setShowApplyAllValidationConfirm] = useState(false);
@@ -338,12 +288,6 @@ export default function DocumentEditor({ docType, docTitle, docLength, docConten
   const [validationSuggestionDrafts, setValidationSuggestionDrafts] = useState<Record<string, string>>(() => {
     const issues = validationIssues.length > 0 ? validationIssues : defaultValidationIssues;
     return Object.fromEntries(issues.map((issue) => [issue.id, getValidationCorrectedExcerpt(issue)]));
-  });
-  const [activeCategory, setActiveCategory] = useState('business');
-  const [expandedSections, setExpandedSections] = useState({
-    outline: false,
-    structure: false,
-    contentRef: false,
   });
   const [isSaved, setIsSaved] = useState(true);
   const [appliedValidationIssueIds, setAppliedValidationIssueIds] = useState<string[]>([]);
@@ -395,10 +339,6 @@ export default function DocumentEditor({ docType, docTitle, docLength, docConten
     // 仅挂载时执行一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const toggleSection = (section: 'outline' | 'structure' | 'contentRef') => {
-    setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
-  };
 
   const showDocumentToast = (message: string) => {
     setDocumentToast(message);
@@ -483,14 +423,6 @@ export default function DocumentEditor({ docType, docTitle, docLength, docConten
     setOutlineItems(nextOutline);
     setOutlineText(formatOutlineText(nextOutline));
     setIsSaved(false);
-  };
-
-  const handleRequestRegenerateOutline = () => {
-    if (!requirementsEditable) {
-      setShowRegenerateConfirm(true);
-      return;
-    }
-    generateOutlineDraft();
   };
 
   const handleConfirmRegenerate = () => {
@@ -634,19 +566,6 @@ export default function DocumentEditor({ docType, docTitle, docLength, docConten
     setIsSaved(false);
   };
 
-  const updateOutlineItem = (index: number, field: 'title' | 'desc', value: string) => {
-    setOutlineItems(prev => prev.map((item, itemIndex) => (
-      itemIndex === index ? { ...item, [field]: value } : item
-    )));
-    setIsSaved(false);
-  };
-
-  const removeOutlineItem = (index: number) => {
-    setOutlineItems(prev => prev.filter((_, itemIndex) => itemIndex !== index));
-    setIsSaved(false);
-  };
-
-  const filteredTemplates = documentTypes.filter(t => t.category === activeCategory);
   const selectedTemplateMeta = editorTemplates.find(t => t.id === selectedTemplate) || editorTemplates[0];
   const previewTemplateMeta = editorTemplates.find(t => t.id === previewTemplateId) || selectedTemplateMeta;
   const templateShellClass = selectedTemplateMeta.category === '通知'

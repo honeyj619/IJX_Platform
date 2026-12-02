@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { PresentationModeId, PresentationSlide } from "../data/presentation";
-import { presentationModes, presentationOutline, presentationSlides } from "../data/presentation";
+import { presentationOutline, presentationSlides } from "../data/presentation";
 
 interface PresentationEditorProps {
   mode: PresentationModeId;
@@ -47,7 +47,6 @@ export default function PresentationEditor({
   const [stage, setStage] = useState<"outline" | "draft" | "final">("draft");
   const [finalReady, setFinalReady] = useState(false);
 
-  const modeName = presentationModes.find((item) => item.id === mode)?.name || "AI智能生成";
   const slideItems = mode === "single" ? presentationSlides.slice(0, 1) : presentationSlides;
   const selectedSlide = slideItems.find((slide) => slide.id === selectedSlideId) || slideItems[0];
   const resolvedTitle = title || prompt || "AI赋能：企业效率革新与未来";

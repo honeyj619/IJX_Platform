@@ -33,7 +33,7 @@ export function useWorkbenchResultBridge({ capabilityId, resultType, workbenchPa
   const navigate = useNavigate();
   const sourceConversationId = searchParams.get('sourceConversationId');
   // 任务2：挂载时读取一次启动上下文（不依赖 location.state，刷新工作台也不丢失）
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   const launchContext = useMemo(() => {
     if (!sourceConversationId) return null;
     return useRuyiStore.getState().getWorkbenchLaunchContext(sourceConversationId, capabilityId as 'document' | 'presentation' | 'advisor');

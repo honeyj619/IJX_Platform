@@ -1,7 +1,7 @@
 import type { RuyiMessage, RuyiMessageActionType } from "../../types/ruyi";
 import { useRuyiStore } from "../../store/ruyiStore";
 import { getRuyiResultDisplayTitle, canOpenRuyiResult } from "../../utils/ruyiResultPresentation";
-import { Loader2, ExternalLink, Check, X, Play, Pencil, Copy, ArrowRight, Eye } from "lucide-react";
+import { Loader2, Eye } from "lucide-react";
 import RuyiCapabilitySummary from "./capability/RuyiCapabilitySummary";
 import BusinessMessageCard from '../messages/BusinessMessageCard';
 import RuyiMessageToolbar from './RuyiMessageToolbar';
@@ -43,17 +43,6 @@ interface RuyiImMessageListProps {
   messages: RuyiMessage[];
   onAction: (type: RuyiMessageActionType, message: RuyiMessage, payload?: Record<string, unknown>) => void;
 }
-
-const actionIcons: Partial<Record<RuyiMessageActionType, React.ReactNode>> = {
-  copy: <Copy size={12} />,
-  "open-result": <ExternalLink size={12} />,
-  "open-workbench": <ExternalLink size={12} />,
-  "continue-in-zone": <ArrowRight size={12} />,
-  "confirm-task": <Check size={12} />,
-  "modify-task": <Pencil size={12} />,
-  "cancel-task": <X size={12} />,
-  "resume-task": <Play size={12} />,
-};
 
 export default function RuyiImMessageList({ messages, onAction }: RuyiImMessageListProps) {
   if (messages.length === 0) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { RuyiContextReference } from "../../types/ruyi";
 import { Link } from "react-router-dom";
-import { Calendar, Video, FileText, CheckSquare, ClipboardList, X, Unlink } from "lucide-react";
+import { Calendar, Video, FileText, CheckSquare, ClipboardList, Unlink } from "lucide-react";
 
 const typeIcon = {
   calendar: <Calendar size={15} />,

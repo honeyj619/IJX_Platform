@@ -224,7 +224,7 @@ export default function ProcessReferenceFilePicker({
                           <span className="truncate whitespace-nowrap text-sm font-medium">{flow.title}</span>
                         </span>
                         <span className="mt-1 block truncate whitespace-nowrap text-xs text-gray-500">
-                          【{flow.processName}】 编号{flow.code}　由{flow.applicant} 创建于{flow.submittedAt}　当前节点：{flow.currentNode}
+                          【{flow.processName}】 编号{flow.code}{'\u3000'}由{flow.applicant} 创建于{flow.submittedAt}{'\u3000'}当前节点：{flow.currentNode}
                         </span>
                       </span>
                     </button>

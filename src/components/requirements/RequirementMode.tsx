@@ -372,7 +372,7 @@ export function RequirementModeLayer() {
   useEffect(() => {
     scheduleEntryDim();
     return () => { if (dimTimerRef.current) window.clearTimeout(dimTimerRef.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
   useEffect(() => {
     const clamp = () => {
@@ -389,7 +389,7 @@ export function RequirementModeLayer() {
     };
     window.addEventListener('resize', clamp);
     return () => window.removeEventListener('resize', clamp);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   const requirementById = useMemo(

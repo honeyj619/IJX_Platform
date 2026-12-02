@@ -1,5 +1,5 @@
 ﻿import { MAIN_USER_NAME, getDemoPerson } from "../data/people";
-import { Hexagon, CheckCircle, Clock, XCircle } from "lucide-react";
+import { CheckCircle, Clock, XCircle } from "lucide-react";
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { GlobalSearchNavigationState } from '../data/globalSearch';

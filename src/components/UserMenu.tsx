@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { User, Settings, LogOut, Shield, Download, CircleHelp, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useThemeStore } from "../store/themeStore";
-import { Skin } from "../store/themeStore";
 import { MAIN_USER_AVATAR, MAIN_USER_NAME } from "../data/people";
 import { createFeedbackPageContext, saveFeedbackPageContext } from "../utils/feedbackPageContext";
 import { usePrototypeSessionStore } from "../store/prototypeSessionStore";
@@ -28,7 +26,6 @@ export function UserMenu({ collapsed = false, feedbackPageTitle = '' }: UserMenu
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { mode, skin, setMode, setSkin } = useThemeStore();
   const logoutChannel = usePrototypeSessionStore(state => state.logoutChannel);
 
   useEffect(() => {
@@ -106,14 +103,6 @@ export function UserMenu({ collapsed = false, feedbackPageTitle = '' }: UserMenu
       navigate(item.path);
     }
   };
-
-  const skins: { value: Skin; name: string; color: string }[] = [
-    { value: 'pink', name: '樱花粉', color: '#ec4899' },
-    { value: 'blue', name: '天空蓝', color: '#3b82f6' },
-    { value: 'purple', name: '紫罗兰', color: '#a855f7' },
-    { value: 'green', name: '薄荷绿', color: '#22c55e' },
-    { value: 'orange', name: '日落橙', color: '#f97316' },
-  ];
 
   return (
     <div className="relative" ref={menuRef}>

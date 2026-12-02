@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, ChevronDown, ChevronRight } from 'lucide-react';
 import { getHealthLightMeta, type ProjectWeeklyData } from '../data/projectWeeklyReport';
 
@@ -101,9 +101,6 @@ export default function ProjectWeeklyReport({ data, filled, litIndex = -1, descr
   const [saveConfirmSection, setSaveConfirmSection] = useState<SectionKey | null>(null);
   const light = data ? getHealthLightMeta(data.healthLight) : null;
 
-  const trimmedLength = useMemo(() => description.trim().length, [description]);
-  const overLimit = description.length > MAX_DESCRIPTION;
-  const emptyDescription = trimmedLength === 0;
   const sectionEditable = !readOnly && !sealed && Boolean(onDescriptionSave || onNextWeekWorksSave);
 
   useEffect(() => { onEditingChange?.(editingSection !== null); }, [editingSection, onEditingChange]);

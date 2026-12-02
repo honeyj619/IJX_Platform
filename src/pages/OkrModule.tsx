@@ -650,10 +650,6 @@ function OkrStatsView({ objectives }: { objectives: Objective[] }) {
     [getDemoPerson(6), getDemoPerson(9)],
     [getDemoPerson(10), getDemoPerson(8)],
   ];
-  const totalKr = objectives.reduce((sum, objective) => sum + objective.keyResults.length, 0);
-  const allKrs = objectives.flatMap(objective => objective.keyResults);
-  const avgProgress = allKrs.length ? Math.round(allKrs.reduce((sum, result) => sum + result.progress, 0) / allKrs.length) : 0;
-  const riskCount = allKrs.filter(result => result.progress < 50).length;
 
   return (
     <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1 scrollbar-hover">

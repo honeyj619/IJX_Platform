@@ -2,11 +2,10 @@ import { useWorkbenchResultBridge } from '../hooks/useWorkbenchResultBridge';
 import { useRuyiStore } from '../store/ruyiStore';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
-  Bot,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -241,7 +240,6 @@ export default function AdvisorWorkbench({ onBack }: { onBack?: () => void }) {
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [toast, setToast] = useState('');
-  const [historySearch, setHistorySearch] = useState('');
   const [sendRecords, setSendRecords] = useState(getReportSendRecords);
   const [savedReports, setSavedReports] = useState(getSavedReportRecords);
   const [savedContentHash, setSavedContentHash] = useState('');
@@ -321,12 +319,6 @@ export default function AdvisorWorkbench({ onBack }: { onBack?: () => void }) {
     : draft;
 
   const stages = mode === 'report' ? (reportKind === 'project' ? projectReportGenerationStages : reportGenerationStages) : insightGenerationStages;
-  const filteredHistory = sendRecords.filter(record => {
-    const keyword = historySearch.trim().toLowerCase();
-    return record.sender === MAIN_USER_NAME && (!keyword || [record.title, record.projectName || '', record.period]
-      .some(value => value.toLowerCase().includes(keyword)));
-  });
-
   const sourceLabel = sourceLabels[source] || sourceLabels['ruyi-zone'];
   useEffect(() => subscribeReportSendRecords(() => setSendRecords(getReportSendRecords())), []);
   useEffect(() => subscribeSavedReports(() => setSavedReports(getSavedReportRecords())), []);
@@ -1149,22 +1141,6 @@ export default function AdvisorWorkbench({ onBack }: { onBack?: () => void }) {
         wecom: [...new Set([...requiredWecomRecipients, ...previousWecomRecipients])],
       }));
       showToast('已导入上次收件人');
-    };
-
-    const executeSend = () => {
-      setShowProjectSendConfirm(false);
-      setStage('sending');
-      const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-      // 发送结果全员一致：仅演示开关触发失败
-      const anyFail = simulateFail;
-      const next: SendReceipt[] = dispatch.recipients.map(target => ({ channel: '邮件', target, time, success: !anyFail }));
-      dispatch.cc.forEach(target => next.push({ channel: '邮件', target, time, success: !anyFail }));
-      if (showWecom) wecomRecipients.forEach(target => next.push({ channel: '企业微信', target, time, success: !anyFail }));
-      window.setTimeout(() => {
-        persistProjectSendRecords(next, formatReportRecordTime());
-        setReceipts(next);
-        setStage('submitted');
-      }, 900);
     };
 
     return (

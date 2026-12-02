@@ -76,33 +76,6 @@ const buildSeedSavedReports = (): SavedReportRecord[] => {
   return [projectRecord];
 };
 
-const SEED_SAVED_REPORT: SavedReportRecord = {
-  id: 'seed-saved-report-1',
-  reportKey: JSON.stringify(['梁吉力', '工作汇报', '', '2026-10-12至2026-10-16']),
-  reportType: '工作汇报',
-  title: '第41周个人工作汇报',
-  sender: '梁吉力',
-  savedAt: '2026-10-14 09:30',
-  period: '2026-10-12 至 2026-10-16',
-  projectMembers: [],
-  reportTo: ['接总'],
-  copyTo: ['任总'],
-  sourceLabels: ['OKR', '日程 / 会议'],
-  contentHash: 'seed41',
-  htmlContent: `<div style="font-family: inherit;">
-    <h2 style="margin:0 0 12px;font-size:18px;">第41周个人工作汇报（2026-10-12 至 2026-10-16）</h2>
-    <p style="margin:0 0 10px;color:#374151;">本周聚焦如意工作台统一方案落地与工作门户体验优化，完成三个工作台骨架对齐与汇报详情保存/提交闭环。</p>
-    <h3 style="margin:14px 0 8px;font-size:15px;">本周进展</h3>
-    <ul style="margin:0;padding-left:20px;color:#374151;line-height:1.8;">
-      <li>完成如意工作台功能与设计统一方案执行（公文 / PPT / 参谋师三台骨架一致）</li>
-      <li>已保存汇报详情支持保存与两级确认提交（发送确认 → 再次确认）</li>
-      <li>常用系统 / 常用功能按 7 日点击频率排序上线</li>
-    </ul>
-    <h3 style="margin:14px 0 8px;font-size:15px;">风险与支持</h3>
-    <p style="margin:0;color:#374151;">暂无新增风险，需要设计侧确认右栏 320px 规范在 1024px 视口的最终表现。</p>
-  </div>`,
-};
-
 export const ensureSeedSavedReport = () => {
   if (!canUseStorage()) return;
   const raw = window.localStorage.getItem(STORAGE_KEY);

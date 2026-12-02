@@ -52,7 +52,6 @@ export default function RuyiAssistantHome({
   onInputChange,
   onSend,
   onSelectCapability,
-  onSelectAgent,
   onUploadAttachment,
   attachments,
   onRemoveAttachment,
