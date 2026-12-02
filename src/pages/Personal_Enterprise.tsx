@@ -1,4 +1,4 @@
-﻿import { Bell, TrendingUp, LayoutGrid, FileText, Calendar as CalendarIcon, Settings, Edit3, Plus, X, CheckCircle2, Eye, EyeOff, Layout, Layers, ChevronRight, MoreHorizontal, RefreshCw, ExternalLink, Trash2, ClipboardList, Sparkles, Target } from 'lucide-react';
+﻿import { Bell, TrendingUp, LayoutGrid, FileText, Calendar as CalendarIcon, Settings, Edit3, Plus, X, CheckCircle2, EyeOff, Layout, ChevronRight, MoreHorizontal, ClipboardList, Sparkles, Target } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Search, GripVertical, ChevronLeft } from 'lucide-react';
@@ -18,6 +18,7 @@ import { getUserGroups } from '../data/userGroups';
 import { workItems, WorkItem, WorkItemTask, WorkItemType } from '../data/workItems';
 import { buildAdvisorUrl } from '../data/advisor';
 import { openPortalLink, type LinkOpenMode } from '../utils/linkOpening';
+import { CARD_ICON_ACCEPT_ATTR, isValidCardAddress, readCardIconAsDataUrl } from '../utils/cardIcon';
 
 // 定义卡片类型
 type CardType = 'stats' | 'process' | 'documents' | 'projects' | 'calendar' | 'systems' | 'officeApps' | 'duty' | 'courses' | 'link';
@@ -169,10 +170,15 @@ type DutyItem = {
 };
 
 type RequestDraft = {
-  name: string;
-  type: string;
-  domain: string;
+  /** 卡片申请：字段与后台「工作台-应用管理-新增卡片」保持一致 */
+  title: string;
   description: string;
+  iconUrl: string;
+  entryUrl: string;
+  detailUrl: string;
+  /** 功能入口申请 */
+  featureType: string;
+  domain: string;
 };
 
 type WorkItemCreateSourceKind = 'manual' | 'okr' | 'project';
@@ -633,12 +639,6 @@ function getRiskTone(riskLevel: WorkItem['riskLevel']) {
   return 'bg-emerald-50 text-emerald-700 border-emerald-100';
 }
 
-function getMyWorkItemRole(item: WorkItem) {
-  if (item.owner === MAIN_USER_NAME) return '负责';
-  if (item.members.includes(MAIN_USER_NAME)) return '参与';
-  return '关注';
-}
-
 function getWorkItemActivities(item: WorkItem): WorkItemActivity[] {
   const taskActivities = item.tasks.flatMap((task, index) => {
     const baseOrder = 800 - index * 20;
@@ -693,10 +693,6 @@ function getWorkItemCollaborationStats(item: WorkItem) {
     sources: item.sourceRefs.length,
     executionReports: item.tasks.reduce((sum, task) => sum + task.executionReports.length, 0),
   };
-}
-
-function getLatestWorkItemActivity(item: WorkItem) {
-  return getWorkItemActivities(item)[0]?.title || item.latestReport;
 }
 
 export default function Personal_Enterprise() {
@@ -777,7 +773,7 @@ export default function Personal_Enterprise() {
   const [cards, setCards] = useState<CardConfig[]>(() => buildCardsFromCatalog(getPcCards()));
   
   // 系统选择状态
-  const [systems, setSystems] = useState<System[]>(() => {
+  const [systems] = useState<System[]>(() => {
     return businessSystems;
   });
   
@@ -804,13 +800,14 @@ export default function Personal_Enterprise() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [dutyDayOffset, setDutyDayOffset] = useState<keyof typeof dutySchedule>(0);
   const [dutyKeyword, setDutyKeyword] = useState('');
-  const [draggingCardId, setDraggingCardId] = useState<CardType | null>(null);
-  const [dragOverCardId, setDragOverCardId] = useState<CardType | null>(null);
   const [requestDraft, setRequestDraft] = useState<RequestDraft>({
-    name: '',
-    type: '数据卡片',
-    domain: '管理',
+    title: '',
     description: '',
+    iconUrl: '',
+    entryUrl: '',
+    detailUrl: '',
+    featureType: '功能入口',
+    domain: '管理',
   });
   const [dataCardDisplayCounts, setDataCardDisplayCounts] = useState<Record<StatKey, number>>(() => {
     const saved = localStorage.getItem('dataCardDisplayCounts');
@@ -929,7 +926,7 @@ export default function Personal_Enterprise() {
       return defaultTodoSources;
     }
   });
-  const [trackedItems, setTrackedItems] = useState<TrackedItem[]>(() => {
+  const [trackedItems] = useState<TrackedItem[]>(() => {
     const saved = localStorage.getItem('dashboardTrackedItems');
     if (!saved) return defaultTrackedItems;
     try {
@@ -985,61 +982,6 @@ export default function Personal_Enterprise() {
     setToastMessage(message);
     window.setTimeout(() => setToastMessage(null), 1800);
   }, []);
-
-  const reorderCards = useCallback((sourceId: CardType, targetId: CardType) => {
-    if (sourceId === targetId) return;
-    setCards(prev => {
-      const sorted = [...prev].sort((a, b) => a.order - b.order);
-      const fromIndex = sorted.findIndex(card => card.id === sourceId);
-      const toIndex = sorted.findIndex(card => card.id === targetId);
-      if (fromIndex < 0 || toIndex < 0) return prev;
-      const [moved] = sorted.splice(fromIndex, 1);
-      sorted.splice(toIndex, 0, moved);
-      return sorted.map((card, index) => ({ ...card, order: index }));
-    });
-  }, []);
-
-  const findNearestPortalCardId = useCallback((event: React.DragEvent<HTMLElement>) => {
-    if (!draggingCardId) return null;
-    const cardNodes = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-portal-card-id]'));
-    let nearestId: CardType | null = null;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-
-    cardNodes.forEach(node => {
-      const id = node.dataset.portalCardId as CardType | undefined;
-      if (!id || id === draggingCardId) return;
-      const rect = node.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      const normalizedX = (event.clientX - centerX) / Math.max(rect.width, 1);
-      const normalizedY = (event.clientY - centerY) / Math.max(rect.height, 1);
-      const distance = Math.hypot(normalizedX, normalizedY);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestId = id;
-      }
-    });
-
-    return nearestId;
-  }, [draggingCardId]);
-
-  const handlePortalGridDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (!draggingCardId) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    const nearestId = findNearestPortalCardId(event);
-    setDragOverCardId(nearestId);
-  }, [draggingCardId, findNearestPortalCardId]);
-
-  const handlePortalGridDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const nearestId = findNearestPortalCardId(event) || dragOverCardId;
-    if (draggingCardId && nearestId) {
-      reorderCards(draggingCardId, nearestId);
-    }
-    setDraggingCardId(null);
-    setDragOverCardId(null);
-  }, [dragOverCardId, draggingCardId, findNearestPortalCardId, reorderCards]);
 
   // 保存卡片配置
   useEffect(() => {
@@ -1357,49 +1299,6 @@ export default function Personal_Enterprise() {
 
   const toggleFeature = useCallback((id: string) => {
     setPinnedFeatureIds(prev => prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]);
-  }, []);
-
-  const addOkrTrackedItem = useCallback(() => {
-    setTrackedItems(prev => {
-      if (prev.some(item => item.id === 'okr-import-1')) return prev;
-      return [
-        ...prev,
-        {
-          id: 'okr-import-1',
-          title: 'O2 核心系统稳定性提升',
-          source: 'okr',
-          owner: MAIN_USER_NAME,
-          progress: 69,
-          status: '关联OKR',
-          tasks: [
-            { name: 'KR1 完成BIP实施验证', owner: getDemoPerson(21), progress: 100 },
-            { name: 'KR2 完成基础及相关配置', owner: getDemoPerson(18), progress: 50 },
-          ],
-        },
-      ];
-    });
-  }, []);
-
-  const addProjectTrackedItem = useCallback(() => {
-    setTrackedItems(prev => {
-      if (prev.some(item => item.id === 'project-import-1')) return prev;
-      return [
-        ...prev,
-        {
-          id: 'project-import-1',
-          title: '项目：业务系统统一入口优化',
-          source: 'project',
-          owner: MAIN_USER_NAME,
-          progress: 58,
-          status: '项目进展',
-          tasks: [
-            { name: '入口清单确认', owner: MAIN_USER_NAME, progress: 100 },
-            { name: '权限范围校验', owner: getDemoPerson(17), progress: 60 },
-            { name: '灰度发布验证', owner: getDemoPerson(16), progress: 20 },
-          ],
-        },
-      ];
-    });
   }, []);
 
   const addManualTodo = useCallback(() => {
@@ -1725,18 +1624,31 @@ export default function Personal_Enterprise() {
 
   const openRequestDialog = useCallback((type: 'cardRequest' | 'featureRequest') => {
     setRequestDraft({
-      name: '',
-      type: type === 'cardRequest' ? '数据卡片' : '功能入口',
-      domain: '管理',
+      title: '',
       description: '',
+      iconUrl: '',
+      entryUrl: '',
+      detailUrl: '',
+      featureType: '功能入口',
+      domain: '管理',
     });
     setActiveDialog(type);
   }, []);
 
   const submitRequest = useCallback(() => {
+    if (activeDialog === 'cardRequest') {
+      const draft = requestDraft;
+      if (!draft.title.trim()) { showToast('请填写卡片标题'); return; }
+      if (!draft.description.trim()) { showToast('请填写卡片描述'); return; }
+      if (!draft.iconUrl.trim()) { showToast('请上传卡片图标'); return; }
+      if (!draft.entryUrl.trim()) { showToast('请填写卡片主地址'); return; }
+      if (!draft.detailUrl.trim()) { showToast('请填写卡片详情地址'); return; }
+      if (!isValidCardAddress(draft.entryUrl)) { showToast('主地址仅支持站内 /... 路径或合法 http/https 地址'); return; }
+      if (!isValidCardAddress(draft.detailUrl)) { showToast('详情地址仅支持站内 /... 路径或合法 http/https 地址'); return; }
+    }
     setActiveDialog(null);
     showToast('已提交申请流程');
-  }, [showToast]);
+  }, [activeDialog, requestDraft, showToast]);
 
   // 标题栏右侧功能操作组（统一规范）：更多=跳转详情页（三点icon）；编辑=配置卡片（设置icon，按卡片能力）
   const portalCardActions = (cardId: CardType): React.ReactNode => {
@@ -1843,10 +1755,10 @@ export default function Personal_Enterprise() {
         {link.iconUrl ? (
           <img src={link.iconUrl} alt={card.name} className="h-12 w-12 rounded-xl object-cover" />
         ) : (
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#2f75b5] text-white"><ChevronRight size={22} /></span>
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-pink-700 text-white"><ChevronRight size={22} /></span>
         )}
         <span className="min-w-0">
-          <span className="block truncate text-lg font-bold text-gray-800 group-hover/link:text-[#2f75b5]">{card.name}</span>
+          <span className="block truncate text-lg font-bold text-gray-800 group-hover/link:text-pink-700">{card.name}</span>
           <span className="mt-1 block truncate text-sm text-gray-500">{link.description || '应用入口'}</span>
         </span>
         {link.detailUrl && (
@@ -2837,49 +2749,123 @@ export default function Personal_Enterprise() {
               </button>
             </div>
             <div className="grid gap-4 p-6 sm:grid-cols-2">
-              <label className="sm:col-span-2">
-                <span className="text-sm font-medium text-gray-700">卡片名称</span>
-                <input
-                  value={requestDraft.name}
-                  onChange={(event) => setRequestDraft(prev => ({ ...prev, name: event.target.value }))}
-                  placeholder={activeDialog === 'cardRequest' ? '请输入需要的卡片名称' : '请输入需要的功能入口名称'}
-                  className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
-                />
-              </label>
-              <label>
-                <span className="text-sm font-medium text-gray-700">卡片类型</span>
-                <select
-                  value={requestDraft.type}
-                  onChange={(event) => setRequestDraft(prev => ({ ...prev, type: event.target.value }))}
-                  className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-pink-400"
-                >
-                  <option>数据卡片</option>
-                  <option>应用卡片</option>
-                  <option>功能入口</option>
-                </select>
-              </label>
-              <label>
-                <span className="text-sm font-medium text-gray-700">所属领域</span>
-                <select
-                  value={requestDraft.domain}
-                  onChange={(event) => setRequestDraft(prev => ({ ...prev, domain: event.target.value }))}
-                  className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-pink-400"
-                >
-                  <option>运行</option>
-                  <option>营销</option>
-                  <option>管理</option>
-                  <option>数据</option>
-                </select>
-              </label>
-              <label className="sm:col-span-2">
-                <span className="text-sm font-medium text-gray-700">卡片信息描述</span>
-                <textarea
-                  value={requestDraft.description}
-                  onChange={(event) => setRequestDraft(prev => ({ ...prev, description: event.target.value }))}
-                  placeholder="请描述希望展示的信息、来源系统或使用场景"
-                  className="mt-2 min-h-28 w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
-                />
-              </label>
+              {activeDialog === 'cardRequest' ? (
+                <>
+                  <label className="sm:col-span-2">
+                    <span className="text-sm font-medium text-gray-700">卡片标题<span className="text-red-500"> *</span></span>
+                    <input
+                      value={requestDraft.title}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, title: event.target.value }))}
+                      placeholder="请输入卡片标题"
+                      className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
+                  </label>
+                  <label className="sm:col-span-2">
+                    <span className="text-sm font-medium text-gray-700">卡片描述<span className="text-red-500"> *</span></span>
+                    <input
+                      value={requestDraft.description}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, description: event.target.value }))}
+                      placeholder="用于后台列表与卡片辅助说明"
+                      className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
+                  </label>
+                  <div className="sm:col-span-2">
+                    <div className="text-sm font-medium text-gray-700">卡片图标<span className="text-red-500"> *</span><span className="ml-1 text-xs font-normal text-gray-400">（PNG / JPEG / WebP，≤512KB）</span></div>
+                    {requestDraft.iconUrl ? (
+                      <div className="relative mt-2 inline-block">
+                        <img src={requestDraft.iconUrl} alt="卡片图标" className="h-16 w-16 rounded-xl border border-gray-200 object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setRequestDraft(prev => ({ ...prev, iconUrl: '' }))}
+                          className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 hover:border-red-400 hover:text-red-500"
+                        ><X size={12} /></button>
+                      </div>
+                    ) : (
+                      <label className="mt-2 flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 hover:border-pink-300 hover:bg-pink-50/40">
+                        <Plus size={16} className="text-gray-400" />
+                        <span className="mt-0.5 text-[10px] text-gray-500">上传图片</span>
+                        <input
+                          type="file"
+                          accept={CARD_ICON_ACCEPT_ATTR}
+                          className="hidden"
+                          onChange={async event => {
+                            const file = event.target.files?.[0];
+                            if (!file) return;
+                            const result = await readCardIconAsDataUrl(file);
+                            if (result.error) showToast(result.error);
+                            else setRequestDraft(prev => ({ ...prev, iconUrl: result.dataUrl ?? '' }));
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <label>
+                    <span className="text-sm font-medium text-gray-700">主地址<span className="text-red-500"> *</span></span>
+                    <input
+                      value={requestDraft.entryUrl}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, entryUrl: event.target.value }))}
+                      placeholder="站内 /... 或 http(s)://..."
+                      className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-gray-700">详情地址（"更多"）<span className="text-red-500"> *</span></span>
+                    <input
+                      value={requestDraft.detailUrl}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, detailUrl: event.target.value }))}
+                      placeholder="站内 /... 或 http(s)://..."
+                      className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label className="sm:col-span-2">
+                    <span className="text-sm font-medium text-gray-700">功能入口名称</span>
+                    <input
+                      value={requestDraft.title}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, title: event.target.value }))}
+                      placeholder="请输入需要的功能入口名称"
+                      className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-gray-700">入口类型</span>
+                    <select
+                      value={requestDraft.featureType}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, featureType: event.target.value }))}
+                      className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    >
+                      <option>功能入口</option>
+                      <option>业务系统</option>
+                      <option>外部链接</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span className="text-sm font-medium text-gray-700">所属领域</span>
+                    <select
+                      value={requestDraft.domain}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, domain: event.target.value }))}
+                      className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    >
+                      <option>运行</option>
+                      <option>营销</option>
+                      <option>管理</option>
+                      <option>数据</option>
+                    </select>
+                  </label>
+                  <label className="sm:col-span-2">
+                    <span className="text-sm font-medium text-gray-700">功能描述</span>
+                    <textarea
+                      value={requestDraft.description}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, description: event.target.value }))}
+                      placeholder="请描述希望展示的信息、来源系统或使用场景"
+                      className="mt-2 min-h-28 w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
+                  </label>
+                </>
+              )}
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
               <button onClick={() => setActiveDialog(null)} className="rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
@@ -3581,7 +3567,7 @@ function TaskHoverActions({ itemId, taskId, canCreateSubtask, onSubmitReport, on
   );
 }
 
-function WorkItemBoardView({ items, onBack, onCreateItem, onOpenItem, onOpenTaskDetail, onSubmitReport, onAssignTask, onCreateSubtask, onComment, onCompleteTask, onWeeklyReport }: {
+function WorkItemBoardView({ items, onBack, onCreateItem, onOpenTaskDetail, onSubmitReport, onAssignTask, onCreateSubtask, onComment, onWeeklyReport }: {
   items: WorkItem[];
   onBack: () => void;
   onCreateItem: () => void;
@@ -3629,7 +3615,6 @@ function WorkItemBoardView({ items, onBack, onCreateItem, onOpenItem, onOpenTask
       return riskScore[a.riskLevel] - riskScore[b.riskLevel] || a.progress - b.progress;
     });
   const selected = filteredItems.find(item => item.id === selectedId) || filteredItems[0] || items[0];
-  const selectedStats = selected ? getWorkItemCollaborationStats(selected) : null;
   const selectedActivities = selected ? getWorkItemActivities(selected) : [];
   const hasSelectedChildTasks = (taskId: string) => selected ? selected.tasks.some(task => task.parentId === taskId) : false;
   const getSelectedParentTask = (task: WorkItemTask) => selected ? selected.tasks.find(candidate => candidate.id === task.parentId) : undefined;
@@ -4991,55 +4976,6 @@ function StatsCard({ stat, active, menuId, onSelect, onEdit, onHide, onToggleMen
   );
 }
 
-function CardHeaderActions({ menuId, menuKey, onEdit, onToggleMenu }: {
-  menuId: string | null;
-  menuKey: string;
-  onEdit: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  onToggleMenu: (id: string) => void;
-}) {
-
-  return (
-    <div className="relative flex shrink-0 items-center gap-1">
-      <button
-        onClick={onEdit}
-        className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-pink-50 hover:text-pink-700"
-        title="编辑"
-      >
-        <Edit3 size={15} />
-      </button>
-      <button
-        onClick={(event) => {
-          event.stopPropagation();
-          onToggleMenu(menuKey);
-        }}
-        className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-        title="更多"
-      >
-        <MoreHorizontal size={16} />
-      </button>
-      {menuId === menuKey && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => onToggleMenu('')} />
-          <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-gray-100 bg-white py-2 shadow-xl">
-            <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50">
-              <ExternalLink size={16} className="text-gray-400" />
-              <span>查看全部</span>
-            </button>
-            <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50">
-              <RefreshCw size={16} className="text-gray-400" />
-              <span>刷新数据</span>
-            </button>
-            <button className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50">
-              <EyeOff size={16} className="text-gray-400" />
-              <span>隐藏卡片</span>
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 function StatsDetailPanel({ activeStat, tone, approvals, approvalTotal, todos, todoTotal, trackedItems, progressTotal, revenueDetails, revenueTotal, onEdit, onMore }: {
   activeStat: StatConfig;
   tone: typeof statToneMap[keyof typeof statToneMap];
@@ -5234,39 +5170,6 @@ function DocumentItem({ title, time }: { title: string; time: string }) {
         <p className="text-xs text-gray-500 mt-1">{time}</p>
       </div>
       <ChevronRight size={16} className="text-gray-400 group-hover:text-pink-600 transition-colors" />
-    </div>
-  );
-}
-
-function GanttChart({ projectName, progress, tasks }: { projectName: string; progress: number; tasks: { name: string; start: number; end: number; completed: boolean | number }[] }) {
-  return (
-    <div className="border border-gray-100 rounded-xl p-4 hover:border-cyan-100 hover:bg-cyan-50/30 transition-all duration-300">
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="font-semibold text-gray-800">{projectName}</h3>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400">进度</span>
-          <span className="text-sm font-bold text-cyan-700">{progress}%</span>
-        </div>
-      </div>
-      <div className="space-y-3">
-        {tasks.map((task, index) => (
-          <div key={index} className="flex items-center gap-3">
-            <div className="w-24 text-xs text-gray-600 truncate">{task.name}</div>
-            <div className="flex-1 h-5 bg-gray-100 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  task.completed === true
-                    ? 'bg-emerald-50 border border-emerald-600'
-                    : typeof task.completed === 'number' && task.completed > 0
-                      ? 'bg-gradient-to-r from-blue-500 to-cyan-700'
-                      : 'bg-gray-300'
-                }`}
-                style={{ width: typeof task.completed === 'number' ? `${task.completed}%` : '100%' }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
