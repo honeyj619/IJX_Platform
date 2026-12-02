@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint (eslint, 0 error gate)
+        run: npm run lint
+
       - name: Hermetic checks (types / build / routes / pages / task-window)
         run: npm run check
 

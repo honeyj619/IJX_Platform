@@ -12,3 +12,7 @@ Trae_design_memory.md
 .preview-state.json
 .workbuddy/
 .dev-server.log
+
+# 本地验收脚本与截图（scratch）
+.shot.mjs
+.shot-*.png

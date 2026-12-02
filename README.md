@@ -34,10 +34,13 @@
 
 ## 技术栈
 
-- React 19 + TypeScript
+- React 18 + TypeScript（主工程：PC 客户端 `/pc_client/*`、管理后台 `/admin`）
+- Vue 3 + Vuetify（App 原型子应用，`src/prototype/`，由 `VuePrototypeHost` 在 `/app/*` 挂载）
 - Vite
 - Tailwind CSS
 - React Router
+- Zustand（状态管理）
+- ESLint（`npm run lint`，CI 以 0 error 为门禁）
 
 ## 开发
 

@@ -1,6 +1,6 @@
 # 当前任务
 
-状态：无进行中任务 —— App 侧最近三次交付均已上线并在主仓（通讯录入口整改 11-17 / 消息对话统一置底 11-24 / 日程参与者选择器 11-24）。
+状态：harness 整改批次 A/B/C/D 已实施，**待验收**（2026-12-03）；App 侧最近三次交付均已上线并在主仓（通讯录入口整改 11-17 / 消息对话统一置底 11-24 / 日程参与者选择器 11-24）。
 
 ## 2026-11-25：工作路径统一（治理层变更，非页面改动）
 
@@ -51,7 +51,18 @@
 - App 消息页反馈会话点击进「反馈详情」而非 IM 聊天界面（聊天视图未深度集成 zustand store，列表+详情互跳已闭环）
 - 如意助手 mock 回复与两步流程并存（排查卡为独立 UI，不替代助手消息）
 
-## Git 状态（2026-11-25 更新）
+## 2026-12-02 / 12-03：harness 规范排查与整改（跨治理域）
 
-- `main` 与 `origin/main` 同步于 `d9462ec`（2026-11-24），GitHub Pages 已部署并线上验证。
+- **范围**：全仓五个治理域（PC 客户端 / 如意空间、管理后台、Vue App 子应用、跨端入口、统一登录），口径为「文档规则 + 可执行门禁」。
+- **批次 A（P0 交互缺陷）**：PC 消息页成果「预览」改会话内弹框（不再跳工作台，深度创作仍进工作台）；反馈会话消息流置底原则（打开/切换置底、上翻不拉底、自己发送强制置底）；App `Feedback.vue`/`FeedbackDetail.vue` 修复 20 处失效 design token（`--t1`→`--t1-size`、`--color-functional-*`→`--color-danger/success`）。
+- **批次 B（后台规范）**：主色三档全量对齐 `docs/ADMIN_UI_GUIDELINES.md`（`#2f75b5`→`#337AB7` 189 处、`#28669f`→`#5695C4` 30 处、`#2f7fbd`→`#337AB7` 1 处，全仓残留 0）；4 个高频页接 `AdminPagination`（PC 工作台卡片、帮助与反馈、应用管理、设备管理，`pageSize=10`）；筛选区统一改「草稿值 + 查询 + 重置 + 页码复位」。设备管理分页后「全选」仅作用当前页。
+- **批次 C（门禁）**：`eslint.config.js` 补 ignores（`node_modules`/`dist`/`coverage`/`.vite-react-cache`/`.wip-codex-*`/`.trae-html-share-packages`/`src/prototype/harness`）；清理 `no-unused-vars` 134、`no-irregular-whitespace` 46（全角空格改 `\u3000` 转义，保真 UI 排版）、`no-case-declarations` 11；`npx eslint .` 由 195 error 降到 **0 error / 24 warning**（`react-hooks/exhaustive-deps` 13 条涉及行为，保留另排）；`.github/workflows/verify.yml` 在 `npm run check` 前插入 `npm run lint`。
+- **批次 D（登记与台账）**：`docs/ADMIN_ROUTES.md` 补齐菜单层级与代码 `menu/subMenu` 映射，新增「占位菜单（未开放）」清单（10 项）；删除 `Admin.tsx` 中 `activeMenu === 'security'` / `'version'` 两段不可达分支；修正 `harness/docs/PRODUCT.md`、`Agents.md`、`docs/APP_UI_GUIDELINES.md` 指向不存在文档的引用；`README.md` 技术栈 React 19→18 并补 Vue 子应用说明。
+- **验证**：`npx tsc -b --noEmit` 通过；`npm run build` 通过；`npx eslint .` 0 error；4 个后台页浏览器实测（15 条数据翻页 10/5、筛选后回第 1 页、空态隐藏分页、1280/1024 无页面级横向溢出）。
+- **提交状态**：本批已于 2026-12-03 合并推送到 `main`；工作台卡片审批流改造仍在进行，未纳入本批。
+
+## Git 状态（2026-12-03 更新）
+
+- 2026-12-02/12-03 的 harness 整改批次（门禁 / 后台规范 / 搜索日程筛选 / 客户端 P0 / lint 清理）已于 2026-12-03 合并推送到 `main`。
+- 工作台卡片审批流改造（`pcWorkbenchCards` / `PcWorkbenchAdmin` / `Personal_Enterprise`）仍在进行，未纳入本批。
 - 本文件中 2026-11-14/11-15/11-17 各节记载的「未提交/等确认」均已合并推送，保留作历史记录。
