@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, FileText, MessageCircle, Search, X } from 'lucide-react';
+import { CheckCircle2, FileText, MessageCircle, Search, X } from 'lucide-react';
+import AdminPagination from './AdminPagination';
 import {
   bindFeedbackConversation,
   clientKindLabel,
@@ -15,7 +16,6 @@ import {
   appendFeedbackConversationMessage,
   ensureFeedbackConversation,
   getFeedbackConversation,
-  sendFeedbackConversationMessage,
   subscribeFeedbackConversations,
   type FeedbackConversation,
 } from '../../data/feedbackConversations';
@@ -39,10 +39,17 @@ const isNavigablePath = (path: string) => Boolean(path) && (path.startsWith('/pc
 export default function FeedbackManagement() {
   const [records, setRecords] = useState(() => getFeedbackRecords());
   const [conversations, setConversations] = useState<FeedbackConversation[]>([]);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const [statusDraft, setStatusDraft] = useState<(typeof statuses)[number]>('全部');
+  const [categoryDraft, setCategoryDraft] = useState<(typeof categories)[number]>('全部');
+  const [sourceDraft, setSourceDraft] = useState<(typeof sources)[number]>('全部');
+  // 已应用条件：草稿值点「查询」后才生效（后台规范 3.3）
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<(typeof statuses)[number]>('全部');
   const [category, setCategory] = useState<(typeof categories)[number]>('全部');
   const [source, setSource] = useState<(typeof sources)[number]>('全部');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [resolution, setResolution] = useState('');
   const [showResolve, setShowResolve] = useState(false);
@@ -63,6 +70,28 @@ export default function FeedbackManagement() {
     const matchKeyword = !query || [record.feedbackNo, record.userName, record.departmentName, record.content, record.featureEntry || ''].some(value => value.toLowerCase().includes(query));
     return matchKeyword && (status === '全部' || record.status === status) && (category === '全部' || record.category === category) && (source === '全部' || record.source === source);
   }), [category, keyword, records, source, status]);
+
+  const pagedRecords = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const applyFilters = () => {
+    setKeyword(keywordDraft);
+    setStatus(statusDraft);
+    setCategory(categoryDraft);
+    setSource(sourceDraft);
+    setPage(1);
+  };
+
+  const resetFilters = () => {
+    setKeywordDraft('');
+    setStatusDraft('全部');
+    setCategoryDraft('全部');
+    setSourceDraft('全部');
+    setKeyword('');
+    setStatus('全部');
+    setCategory('全部');
+    setSource('全部');
+    setPage(1);
+  };
 
   const refresh = () => setRecords(getFeedbackRecords());
   const accept = (record: FeedbackRecord) => {
@@ -118,20 +147,28 @@ export default function FeedbackManagement() {
         <h1 className="text-xl font-bold text-gray-900">帮助与反馈</h1>
         <p className="mt-1 text-sm text-gray-500">查看用户反馈并跟踪处理状态</p>
       </div>
-      <div className="grid grid-cols-4 gap-4 border-b border-gray-100 px-6 py-5">
-        <label className="relative col-span-1">
+      <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-6 py-5">
+        <label className="relative w-64">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="反馈编号、内容或用户" className="h-9 w-full rounded border border-gray-200 pl-9 pr-3 text-sm outline-none focus:border-[#2f75b5]" />
+          <input
+            value={keywordDraft}
+            onChange={event => setKeywordDraft(event.target.value)}
+            onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }}
+            placeholder="请输入反馈编号、内容或用户"
+            className="h-9 w-full rounded border border-gray-200 pl-9 pr-3 text-sm outline-none focus:border-[#337AB7]"
+          />
         </label>
-        <FilterSelect value={status} onChange={value => setStatus(value as (typeof statuses)[number])} options={statuses} />
-        <FilterSelect value={category} onChange={value => setCategory(value as (typeof categories)[number])} options={categories} />
-        <FilterSelect value={source} onChange={value => setSource(value as (typeof sources)[number])} options={sources} />
+        <FilterSelect value={statusDraft} onChange={value => setStatusDraft(value as (typeof statuses)[number])} options={statuses} />
+        <FilterSelect value={categoryDraft} onChange={value => setCategoryDraft(value as (typeof categories)[number])} options={categories} />
+        <FilterSelect value={sourceDraft} onChange={value => setSourceDraft(value as (typeof sources)[number])} options={sources} />
+        <button type="button" onClick={applyFilters} className="h-9 rounded bg-[#337AB7] px-5 text-sm font-medium text-white hover:bg-[#5695C4]">查询</button>
+        <button type="button" onClick={resetFilters} className="h-9 rounded border border-gray-300 bg-white px-5 text-sm text-gray-700 hover:bg-gray-50">重置</button>
       </div>
       <div className="overflow-x-auto px-6 py-5">
         <table className="w-full min-w-[1160px] border-collapse text-sm">
           <thead><tr className="bg-gray-50 text-left text-gray-600"><Th>反馈编号</Th><Th>用户 / 部门</Th><Th>类型</Th><Th>反馈内容</Th><Th>来源</Th><Th>终端</Th><Th>页面路由</Th><Th>提交时间</Th><Th>状态</Th><Th>处理人</Th><Th>操作</Th></tr></thead>
           <tbody className="divide-y divide-gray-100">
-            {filtered.map(record => (
+            {pagedRecords.map(record => (
               <tr key={record.id} className="hover:bg-gray-50/70">
                 <Td><span className="font-medium text-gray-700">{record.feedbackNo}</span></Td>
                 <Td><div className="font-medium text-gray-800">{record.userName}</div><div className="mt-0.5 max-w-[180px] truncate text-xs text-gray-400">{record.departmentName}</div></Td>
@@ -143,12 +180,15 @@ export default function FeedbackManagement() {
                 <Td>{record.createdAt}</Td>
                 <Td><span className={`rounded-full px-2 py-1 text-xs font-medium ${statusStyle[record.status]}`}>{record.status}</span></Td>
                 <Td>{record.handlerName || '-'}</Td>
-                <Td><button onClick={() => setSelectedId(record.id)} className="text-[#2f75b5] hover:underline">查看</button></Td>
+                <Td><button onClick={() => setSelectedId(record.id)} className="text-[#337AB7] hover:underline">查看</button></Td>
               </tr>
             ))}
+            {pagedRecords.length === 0 && (
+              <tr><td colSpan={11} className="px-4 py-16 text-center text-gray-400">暂无符合条件的反馈</td></tr>
+            )}
           </tbody>
         </table>
-        <div className="mt-5 flex items-center justify-end gap-2 text-sm text-gray-500"><span>共 {filtered.length} 条</span><button className="rounded border border-gray-200 p-1.5 text-gray-300"><ChevronLeft size={16} /></button><button className="rounded border border-[#2f75b5] px-3 py-1.5 text-[#2f75b5]">1</button><button className="rounded border border-gray-200 p-1.5 text-gray-300"><ChevronRight size={16} /></button></div>
+        <AdminPagination total={filtered.length} page={page} pageSize={PAGE_SIZE} onChange={setPage} />
       </div>
 
       {selected && (
@@ -170,7 +210,7 @@ export default function FeedbackManagement() {
                       <span className="inline-flex items-center rounded bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">{resolveClientKind(selected)}</span>
                       <span className="text-gray-400">→</span>
                       {isNavigablePath(selected.sourcePagePath) ? (
-                        <a href={buildClientPageHref(selected.sourcePagePath)} target="_blank" rel="noreferrer" className="inline-flex flex-col text-[#2f75b5] hover:underline">
+                        <a href={buildClientPageHref(selected.sourcePagePath)} target="_blank" rel="noreferrer" className="inline-flex flex-col text-[#337AB7] hover:underline">
                           <span>{selected.sourcePageTitle || '相关页面'}</span>
                           <span className="max-w-[250px] truncate font-mono text-xs text-gray-400">{selected.sourcePagePath}</span>
                         </a>
@@ -186,25 +226,25 @@ export default function FeedbackManagement() {
                 <Info label="功能入口" value={selected.featureEntry ? <span className="block max-w-[250px] break-words">{selected.featureEntry}</span> : '未填写'} />
                 <Info label="运行环境" value={<span className="block max-w-[250px] break-words">{[selected.browserInfo, selected.clientVersion, selected.runtimeInfo].filter(Boolean).join(' · ') || '未记录'}</span>} />
                 {selected.assistantConversationId && (
-                  <Info label="如意助手对话" value={<a href={buildClientPageHref('/pc_client')} target="_blank" rel="noreferrer" className="text-[#2f75b5] hover:underline">{selected.assistantConversationId}</a>} />
+                  <Info label="如意助手对话" value={<a href={buildClientPageHref('/pc_client')} target="_blank" rel="noreferrer" className="text-[#337AB7] hover:underline">{selected.assistantConversationId}</a>} />
                 )}
                 <Info
                   label="关联 IM 会话"
                   value={selectedConversation ? (
                     <div className="max-w-[250px]">
-                      <div className="text-[#2f75b5]">{selectedConversation.title}</div>
+                      <div className="text-[#337AB7]">{selectedConversation.title}</div>
                       <div className="mt-1 text-xs text-gray-400">共 {selectedConversation.messages.length} 条消息</div>
                     </div>
                   ) : '未创建（点击「联系用户」创建）'}
                 />
               </div>
               <section className="py-5"><h3 className="text-sm font-semibold text-gray-900">反馈内容</h3><p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-gray-700">{selected.content}</p>{selected.attachments.length > 0 && <div className="mt-4 space-y-2">{selected.attachments.map(item => <div key={item.id} className="flex items-center gap-2 rounded border border-gray-200 px-3 py-2 text-sm text-gray-600"><FileText size={15} />{item.name}<span className="ml-auto text-xs text-gray-400">{item.size}</span></div>)}</div>}</section>
-              <section className="border-t border-gray-100 py-5"><h3 className="text-sm font-semibold text-gray-900">处理记录</h3><div className="mt-4 space-y-4">{selected.timeline.map(item => <div key={item.id} className="flex gap-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#2f75b5]" /><div><div className="text-sm text-gray-700">{item.title}</div>{item.description && <p className="mt-1 text-sm text-gray-500">{item.description}</p>}<div className="mt-1 text-xs text-gray-400">{item.operator} · {item.createdAt}</div></div></div>)}</div></section>
+              <section className="border-t border-gray-100 py-5"><h3 className="text-sm font-semibold text-gray-900">处理记录</h3><div className="mt-4 space-y-4">{selected.timeline.map(item => <div key={item.id} className="flex gap-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#337AB7]" /><div><div className="text-sm text-gray-700">{item.title}</div>{item.description && <p className="mt-1 text-sm text-gray-500">{item.description}</p>}<div className="mt-1 text-xs text-gray-400">{item.operator} · {item.createdAt}</div></div></div>)}</div></section>
               {selected.resolution && <div className="border-l-2 border-emerald-500 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{selected.resolution}</div>}
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-4">
               <button onClick={() => contact(selected)} className="inline-flex items-center gap-1.5 rounded border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"><MessageCircle size={15} /> 联系用户</button>
-              {selected.status === '待处理' && <button onClick={() => accept(selected)} className="rounded bg-[#2f75b5] px-4 py-2 text-sm font-medium text-white hover:bg-[#286ca0]">受理</button>}
+              {selected.status === '待处理' && <button onClick={() => accept(selected)} className="rounded bg-[#337AB7] px-4 py-2 text-sm font-medium text-white hover:bg-[#286ca0]">受理</button>}
               {selected.status !== '已解决' && <button onClick={() => setShowResolve(true)} className="inline-flex items-center gap-1.5 rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"><CheckCircle2 size={15} /> 标记已解决</button>}
             </div>
           </aside>
@@ -213,7 +253,7 @@ export default function FeedbackManagement() {
 
       {selected && showResolve && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 p-4">
-          <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-2xl"><h3 className="font-semibold text-gray-900">标记已解决</h3><p className="mt-1 text-sm text-gray-500">处理说明可选，填写后会同步给用户。</p><textarea value={resolution} onChange={event => setResolution(event.target.value)} rows={4} placeholder="填写处理结果" className="mt-4 w-full resize-none rounded border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#2f75b5]" /><div className="mt-4 flex justify-end gap-2"><button onClick={() => setShowResolve(false)} className="rounded border border-gray-200 px-4 py-2 text-sm text-gray-600">取消</button><button onClick={resolve} className="rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white">确认解决</button></div></div>
+          <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-2xl"><h3 className="font-semibold text-gray-900">标记已解决</h3><p className="mt-1 text-sm text-gray-500">处理说明可选，填写后会同步给用户。</p><textarea value={resolution} onChange={event => setResolution(event.target.value)} rows={4} placeholder="填写处理结果" className="mt-4 w-full resize-none rounded border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#337AB7]" /><div className="mt-4 flex justify-end gap-2"><button onClick={() => setShowResolve(false)} className="rounded border border-gray-200 px-4 py-2 text-sm text-gray-600">取消</button><button onClick={resolve} className="rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white">确认解决</button></div></div>
         </div>
       )}
     </div>
@@ -221,7 +261,7 @@ export default function FeedbackManagement() {
 }
 
 function FilterSelect<T extends string>({ value, onChange, options }: { value: T; onChange: (value: T) => void; options: readonly T[] }) {
-  return <select value={value} onChange={event => onChange(event.target.value as T)} className="h-9 rounded border border-gray-200 bg-white px-3 text-sm text-gray-600 outline-none focus:border-[#2f75b5]">{options.map(option => <option key={option}>{option}</option>)}</select>;
+  return <select value={value} onChange={event => onChange(event.target.value as T)} className="h-9 rounded border border-gray-200 bg-white px-3 text-sm text-gray-600 outline-none focus:border-[#337AB7]">{options.map(option => <option key={option}>{option}</option>)}</select>;
 }
 function Th({ children }: { children: React.ReactNode }) { return <th className="whitespace-nowrap px-3 py-3 font-medium">{children}</th>; }
 function Td({ children }: { children: React.ReactNode }) { return <td className="whitespace-nowrap px-3 py-3 text-gray-600">{children}</td>; }

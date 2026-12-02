@@ -214,7 +214,9 @@ export const usePrototypeSessionStore = create<PrototypeSessionState>()(
     }),
     {
       name: PROTOTYPE_SESSION_STORAGE_KEY,
-      version: 1,
+      // v2：设备风险字段改为 decision / hitRules（旧版为 securityStatus / securityMessage）。
+      // 版本号必须随持久化结构变更递增，否则旧存档会以缺字段的数据直接水合，渲染时报错白屏。
+      version: 2,
       partialize: (state) => ({ channels: state.channels, users: state.users }),
       migrate: () => ({ channels: signedOutChannels(), users: cloneInitialUsers() }),
     }

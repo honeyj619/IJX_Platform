@@ -225,7 +225,7 @@ export default function ContactPicker({
       if (current.length === next.length && current.every((item, index) => item.id === next[index]?.id && item.name === next[index]?.name)) return current;
       return next;
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   }, [selections, open, openProp]);
 
   const openPicker = () => {
@@ -302,7 +302,7 @@ export default function ContactPicker({
   return (
     <>
       {!hideTrigger && (triggerVariant === 'button' ? (
-        <button type="button" onClick={openPicker} className="inline-flex h-9 shrink-0 items-center gap-2 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f]">
+        <button type="button" onClick={openPicker} className="inline-flex h-9 shrink-0 items-center gap-2 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4]">
           <UserPlus size={15} />
           {triggerLabel}
         </button>

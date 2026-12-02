@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  MessageCircle, HelpCircle, Calendar, FileText, Table,
-  Video, LayoutGrid, Users, Bot, Diamond,
-  ThumbsUp, Sparkles, Plane, Pencil, Minus,
+  MessageCircle, HelpCircle, Calendar, Table,
+  LayoutGrid,
+  Sparkles, Pencil, Minus,
   Plus, ChevronDown, Info, Check, X
 } from 'lucide-react';
 
@@ -24,12 +24,12 @@ interface UserGroup {
 }
 
 const ALL_APPS: AppItem[] = [
-  { id: 'msg', label: '消息', icon: <MessageCircle size={18} />, color: 'text-[#2f75b5]' },
-  { id: 'portal', label: '工作门户', icon: <LayoutGrid size={18} />, color: 'text-[#2f75b5]' },
-  { id: 'cal', label: '日历', icon: <Calendar size={18} />, color: 'text-[#2f75b5]' },
-  { id: 'knowledge', label: '知识库', icon: <HelpCircle size={18} />, color: 'text-[#2f75b5]' },
-  { id: 'business', label: '业务系统', icon: <Table size={18} />, color: 'text-[#2f75b5]' },
-  { id: 'ruyi', label: '如意空间', icon: <Sparkles size={18} />, color: 'text-[#2f75b5]' },
+  { id: 'msg', label: '消息', icon: <MessageCircle size={18} />, color: 'text-[#337AB7]' },
+  { id: 'portal', label: '工作门户', icon: <LayoutGrid size={18} />, color: 'text-[#337AB7]' },
+  { id: 'cal', label: '日历', icon: <Calendar size={18} />, color: 'text-[#337AB7]' },
+  { id: 'knowledge', label: '知识库', icon: <HelpCircle size={18} />, color: 'text-[#337AB7]' },
+  { id: 'business', label: '业务系统', icon: <Table size={18} />, color: 'text-[#337AB7]' },
+  { id: 'ruyi', label: '如意空间', icon: <Sparkles size={18} />, color: 'text-[#337AB7]' },
 ];
 
 const DEFAULT_APP_IDS = ['msg', 'portal', 'cal', 'knowledge', 'business', 'ruyi'];
@@ -64,11 +64,6 @@ export default function NavigationConfig() {
   const handleRemoveApp = (appId: string) => {
     if (selectedAppIds.length <= 2) return; // 最小限制
     setSelectedAppIds(prev => prev.filter(id => id !== appId));
-  };
-
-  const handleAddApp = (appId: string) => {
-    if (selectedAppIds.length >= 25) return; // 最大限制
-    setSelectedAppIds(prev => [...prev, appId]);
   };
 
   const getAppLink = (appId: string) => {
@@ -118,7 +113,7 @@ export default function NavigationConfig() {
             onClick={() => setActiveTab('default')}
             className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
               activeTab === 'default'
-                ? 'border-[#2f75b5] text-[#2f75b5]'
+                ? 'border-[#337AB7] text-[#337AB7]'
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
@@ -128,7 +123,7 @@ export default function NavigationConfig() {
             onClick={() => setActiveTab('custom')}
             className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
               activeTab === 'custom'
-                ? 'border-[#2f75b5] text-[#2f75b5]'
+                ? 'border-[#337AB7] text-[#337AB7]'
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
@@ -165,17 +160,17 @@ export default function NavigationConfig() {
                         onClick={() => { setSelectedGroup(group.id); setDropdownOpen(false); }}
                         className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors"
                       >
-                        <span className={selectedGroup === group.id ? 'text-[#2f75b5] font-medium' : 'text-gray-700'}>
+                        <span className={selectedGroup === group.id ? 'text-[#337AB7] font-medium' : 'text-gray-700'}>
                           {group.name}
                         </span>
-                        {selectedGroup === group.id && <Check size={16} className="text-[#2f75b5]" />}
+                        {selectedGroup === group.id && <Check size={16} className="text-[#337AB7]" />}
                       </button>
                     ))}
                     <div className="border-t border-gray-100 mt-1 pt-1 flex items-center gap-4 px-3 py-2">
-                      <button className="text-sm text-[#2f75b5] hover:text-[#28669f] flex items-center gap-1">
+                      <button className="text-sm text-[#337AB7] hover:text-[#5695C4] flex items-center gap-1">
                         <Plus size={14} /> 新建用户组
                       </button>
-                      <button className="text-sm text-[#2f75b5] hover:text-[#28669f] flex items-center gap-1">
+                      <button className="text-sm text-[#337AB7] hover:text-[#5695C4] flex items-center gap-1">
                         <Pencil size={14} /> 编辑用户组
                       </button>
                     </div>
@@ -202,7 +197,7 @@ export default function NavigationConfig() {
               </button>
               <button
                 onClick={handleSave}
-                className="px-4 py-2 bg-[#2f75b5] text-white rounded text-sm hover:bg-[#28669f] transition-colors"
+                className="px-4 py-2 bg-[#337AB7] text-white rounded text-sm hover:bg-[#5695C4] transition-colors"
               >
                 保存
               </button>
@@ -266,7 +261,7 @@ export default function NavigationConfig() {
               {isEditing && (
                 <button
                   onClick={openAddTileModal}
-                  className="flex h-[74px] w-[88px] flex-none flex-col items-center justify-center gap-1 rounded border border-dashed border-gray-300 bg-white p-1 transition-colors hover:border-[#2f75b5] hover:bg-[#eef6fc]/30"
+                  className="flex h-[74px] w-[88px] flex-none flex-col items-center justify-center gap-1 rounded border border-dashed border-gray-300 bg-white p-1 transition-colors hover:border-[#337AB7] hover:bg-[#eef6fc]/30"
                 >
                   <div className="w-6 h-6 flex items-center justify-center text-gray-400">
                     <Plus size={18} />
@@ -287,7 +282,7 @@ export default function NavigationConfig() {
               onClick={() => setPreviewMode('light')}
               className={`text-sm font-medium pb-1 border-b-2 transition-colors ${
                 previewMode === 'light'
-                  ? 'border-[#2f75b5] text-[#2f75b5]'
+                  ? 'border-[#337AB7] text-[#337AB7]'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -297,7 +292,7 @@ export default function NavigationConfig() {
               onClick={() => setPreviewMode('dark')}
               className={`text-sm font-medium pb-1 border-b-2 transition-colors ${
                 previewMode === 'dark'
-                  ? 'border-[#2f75b5] text-[#2f75b5]'
+                  ? 'border-[#337AB7] text-[#337AB7]'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -343,7 +338,7 @@ export default function NavigationConfig() {
                     key={app.id}
                     className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md text-xs ${
                       idx === 0
-                        ? (previewMode === 'dark' ? 'bg-[#2f75b5]/20 text-[#7ab3dd]' : 'bg-[#eef6fc] text-[#2f75b5]')
+                        ? (previewMode === 'dark' ? 'bg-[#337AB7]/20 text-[#7ab3dd]' : 'bg-[#eef6fc] text-[#337AB7]')
                         : (previewMode === 'dark' ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-700 hover:bg-gray-100')
                     }`}
                   >
@@ -405,7 +400,7 @@ export default function NavigationConfig() {
                 <input
                   value={tileForm.link}
                   onChange={(event) => setTileForm(prev => ({ ...prev, link: event.target.value }))}
-                  className="mt-2 h-8 w-full rounded border border-gray-300 px-3 text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#2f75b5]"
+                  className="mt-2 h-8 w-full rounded border border-gray-300 px-3 text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#337AB7]"
                   placeholder="请填写 HTTP 或 HTTPS 地址"
                 />
               </label>
@@ -415,7 +410,7 @@ export default function NavigationConfig() {
                 <input
                   value={tileForm.name}
                   onChange={(event) => setTileForm(prev => ({ ...prev, name: event.target.value }))}
-                  className="mt-2 h-8 w-full rounded border border-gray-300 px-3 text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#2f75b5]"
+                  className="mt-2 h-8 w-full rounded border border-gray-300 px-3 text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#337AB7]"
                   placeholder="请填写链接展示名称"
                 />
               </label>
@@ -423,7 +418,7 @@ export default function NavigationConfig() {
               <div>
                 <div className="text-sm text-gray-900">展示图标<span className="text-red-500">*</span></div>
                 <div className="mt-2 flex items-center gap-5">
-                  <button className="flex h-[72px] w-[72px] items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 text-gray-800 transition-colors hover:border-[#2f75b5] hover:bg-[#eef6fc]">
+                  <button className="flex h-[72px] w-[72px] items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 text-gray-800 transition-colors hover:border-[#337AB7] hover:bg-[#eef6fc]">
                     {tileModal.app ? (
                       <span className={tileModal.app.color}>{tileModal.app.icon}</span>
                     ) : (

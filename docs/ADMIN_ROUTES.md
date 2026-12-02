@@ -6,21 +6,41 @@
 
 ## 1. 路径清单
 
-| 菜单归属 | 页面名称 | 规范 URL | 兼容的旧 `section` |
-| --- | --- | --- | --- |
-| 安全管理 | 设备管理 | `/admin/security/devices` | `device-management` |
-| 系统管理 | 用户组管理 | `/admin/system/user-groups` | `user-groups`、`system-user-groups` |
-| 系统管理 | 字典管理 | `/admin/system/dictionaries` | `system-dictionary` |
-| 版本管理 | 版本管理 | `/admin/versions` | `version-list` |
-| 版本管理 | 发布记录 | `/admin/versions/releases` | `version-release` |
-| 工作台 | 应用管理 | `/admin/workspace/apps` | `app-management` |
-| 工作台 | 导航栏管理 | `/admin/workspace/navigation` | `system-nav` |
-| 门户基础管理 | 帮助与反馈 | `/admin/portal/help-feedback` | `help-feedback`、`portal-feedback` |
-| i吉祥初始功能 / 汇报管理 | 模板管理 | `/admin/reports/templates` | `report-template` |
-| AI辅助功能 | 公文模板管理 | `/admin/ai/document-templates` | `ai-template` |
-| AI辅助功能 | PPT模板管理 | `/admin/ai/ppt-templates` | `ppt-template` |
+菜单归属按左侧导航的「一级菜单 › 二级菜单」书写；代码标识对应 `Admin.tsx` 路径表中的 `menu` / `subMenu` 字段。
+
+| 菜单归属 | 页面名称 | 规范 URL | 兼容的旧 `section` | 代码标识（`menu` / `subMenu`） |
+| --- | --- | --- | --- | --- |
+| 系统 › 安全管理 | 设备管理 | `/admin/security/devices` | `device-management` | `system` / `device-management` |
+| 系统 › 系统管理 | 用户组管理 | `/admin/system/user-groups` | `user-groups`、`system-user-groups` | `system` / `system-user-groups` |
+| 系统 › 系统管理 | 字典管理 | `/admin/system/dictionaries` | `system-dictionary` | `system` / `system-dictionary` |
+| 系统 › 版本管理 | 版本管理 | `/admin/versions` | `version-list` | `system` / `version-list` |
+| 系统 › 版本管理 | 发布记录 | `/admin/versions/releases` | `version-release` | `system` / `version-release` |
+| 系统 › 工作台 | 应用管理 | `/admin/workspace/apps` | `app-management` | `system` / `app-management` |
+| 系统 › 工作台 | 导航栏管理 | `/admin/workspace/navigation` | `system-nav` | `system` / `system-nav` |
+| 系统 › 门户基础管理 | 帮助与反馈 | `/admin/portal/help-feedback` | `help-feedback`、`portal-feedback` | `system` / `portal-feedback` |
+| i吉祥初始功能 › 汇报管理 | 模板管理 | `/admin/reports/templates` | `report-template` | `initial` / `report-template` |
+| AI辅助功能 | 公文模板管理 | `/admin/ai/document-templates` | `ai-template` | `ai` / `ai-template` |
+| AI辅助功能 | PPT模板管理 | `/admin/ai/ppt-templates` | `ppt-template` | `ai` / `ppt-template` |
 
 管理后台首页使用 `/admin`。原“版本列表”统一更名为“版本管理”，代码内部 `version-list` 仅作为兼容标识保留。
+
+### 1.1 占位菜单（未开放）
+
+以下菜单存在于左侧导航，但尚未开放独立页面，点击后不改变地址栏、不登记规范 URL。开放时按第 4 节流程补登记。
+
+| 菜单归属 | 菜单名称 | 菜单 id | 状态 |
+| --- | --- | --- | --- |
+| 系统 › 安全管理 | 操作日志 | `security-log` | 占位 |
+| 系统 › 安全管理 | 安全审计 | `security-audit` | 占位 |
+| 系统 › 系统管理 | 用户管理 | `system-user` | 占位 |
+| 系统 › 系统管理 | 角色管理 | `system-role` | 占位 |
+| 系统 › 系统管理 | 菜单管理 | `system-menu` | 占位 |
+| 系统 › 系统管理 | 外部人员管理 | `system-external-user` | 占位 |
+| 系统 › 工作台 | 移动应用下载管理 | `mobile-download` | 占位 |
+| 系统 | 业务系统管理 | `business-admin` | 占位（无子菜单） |
+| 系统 | 主题装扮管理 | `theme-admin` | 占位（无子菜单） |
+| 业务功能 | 业务功能 | `business-feature` | 占位（一级菜单，无子菜单） |
+
 
 ## 2. 路径设计规则
 

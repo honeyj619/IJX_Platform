@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   FileArchive,
@@ -7,8 +7,8 @@ import {
   Trash2,
   PencilLine,
   Menu, X, Shield, Lock, GitBranch, LayoutDashboard,
-  Globe, Network, Palette, ChevronRight, User, Users, FolderTree,
-  Route, Wand2, FileText, Edit3, Image as ImageIcon, Type, AlignJustify, Plus, Search, Upload,
+  Globe, Palette, ChevronRight, User, Users, FolderTree,
+  Route, Wand2, FileText, Image as ImageIcon, Plus, Search, Upload,
   Database, Briefcase, RefreshCw, CheckCircle2, Layers, Smartphone, ClipboardList, ChevronLeft, MessageCircle
 } from 'lucide-react';
 import NavigationConfig from '../components/NavigationConfig';
@@ -16,19 +16,11 @@ import { MAIN_USER_NAME, getDemoPerson } from '../data/people';
 import {
   USER_GROUP_FEATURE_POOL,
   compareUserGroupByName,
-  createUserGroup,
-  deleteUserGroup,
   getUserGroups,
-  removeGroupMember,
   subscribeUserGroups,
-  syncUserGroups,
-  updateUserGroup,
-  appendGroupMembers,
   type UserGroupMember,
   type UserGroupRecord,
-  type UserGroupSource,
 } from '../data/userGroups';
-import type { UserGroupScope } from '../data/userGroups';
 import { contactDirectory, contactGroups, findContactByName } from '../data/contactDirectory';
 import ContactPicker, { type ContactSelection } from '../components/ContactPicker';
 import DeviceManagement from '../components/admin/DeviceManagement';
@@ -192,7 +184,7 @@ const adminTheme = {
   nestedBg: '#061523',
   nestedBgSoft: '#08243b',
   nestedBgActive: '#07263f',
-  activeBlue: '#2f7fbd',
+  activeBlue: '#337AB7',
   collapsedFooter: '#041421',
 };
 
@@ -413,6 +405,7 @@ const defaultVersionDraft: VersionRecord = {
 };
 
 function VersionManagement({ view }: { view: 'list' | 'release' }) {
+  const navigate = useNavigate();
   const [activePlatform, setActivePlatform] = useState<VersionPlatform>('android');
   const [rows, setRows] = useState<VersionRecord[]>(initialVersionRows);
   const [keywordDraft, setKeywordDraft] = useState('');
@@ -429,6 +422,8 @@ function VersionManagement({ view }: { view: 'list' | 'release' }) {
   const [draft, setDraft] = useState<VersionRecord>(defaultVersionDraft);
   const [toast, setToast] = useState('');
   const pageSize = 12;
+  /** PC 客户端页签（macOS/Windows）多一列 client配置，列宽需整体收窄以避免操作列溢出 */
+  const isDesktopClientPlatform = activePlatform === 'windows' || activePlatform === 'macos';
 
   const filteredRows = rows
     .filter(item => item.platform === activePlatform)
@@ -595,7 +590,7 @@ function VersionManagement({ view }: { view: 'list' | 'release' }) {
                 <col className="w-20" />
                 <col className="w-40" />
                 <col className="w-[140px]" />
-                {(activePlatform === 'windows' || activePlatform === 'macos') && <col className="w-36" />}
+                {isDesktopClientPlatform && <col className="w-36" />}
                 <col className="w-20" />
                 <col className="w-[120px]" />
                 <col className="w-[180px]" />
@@ -608,28 +603,32 @@ function VersionManagement({ view }: { view: 'list' | 'release' }) {
                   <th className="border-r border-gray-200 px-2 py-2 font-medium">状态</th>
                   <th className="border-r border-gray-200 px-2 py-2 font-medium">修复内容</th>
                   <th className="border-r border-gray-200 px-2 py-2 font-medium">描述</th>
-                  {(activePlatform === 'windows' || activePlatform === 'macos') && <th className="border-r border-gray-200 px-2 py-2 font-medium">client配置</th>}
+                  {isDesktopClientPlatform && <th className="border-r border-gray-200 px-2 py-2 font-medium">client配置</th>}
                   <th className="border-r border-gray-200 px-2 py-2 font-medium">更新人</th>
                   <th className="border-r border-gray-200 px-2 py-2 font-medium">更新时间</th>
-                  <th className="px-2 py-2 font-medium">操作</th>
+                  <th className="sticky right-0 z-10 border-l border-gray-200 bg-[#fafafa] px-2 py-2 font-medium">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {pagedRows.map(item => (
-                  <tr key={item.id} className="hover:bg-gray-50">
+                  <tr key={item.id} className="group hover:bg-gray-50">
                     <td className="whitespace-nowrap px-2 py-3 text-gray-800">{item.versionNo}</td>
                     <td className="whitespace-nowrap px-2 py-3 text-gray-600">{item.buildNo}</td>
                     <td className="whitespace-nowrap px-2 py-3 text-gray-600">{item.forceUpdate ? '是' : '否'}</td>
                     <td className="whitespace-nowrap px-2 py-3 text-gray-600">{item.status}</td>
                     <td className="truncate px-2 py-3 text-gray-700" title={item.content}>{item.content || '—'}</td>
                     <td className="truncate px-2 py-3 text-gray-500" title={item.description}>{item.description || '—'}</td>
-                    {(activePlatform === 'windows' || activePlatform === 'macos') && (
+                    {isDesktopClientPlatform && (
                       <td className="truncate px-2 py-3 text-gray-600" title={`${item.packageType} · ${item.supportedOS}`}>{item.packageType} · {item.supportedOS}</td>
                     )}
                     <td className="whitespace-nowrap px-2 py-3 text-gray-700">{item.updater}</td>
                     <td className="whitespace-nowrap px-2 py-3 text-gray-700">{item.updatedAt}</td>
-                    <td className="whitespace-nowrap px-2 py-3">
-                      <button type="button" onClick={() => showToast('二维码已生成（原型模拟）')} className="text-[#337ab7] hover:text-[#215991] hover:underline">下载二维码</button>
+                    <td className="sticky right-0 z-10 whitespace-nowrap border-l border-gray-200 bg-white px-2 py-3 group-hover:bg-gray-50">
+                      {isDesktopClientPlatform ? (
+                        <button type="button" onClick={() => navigate('/download')} title="前往下载页获取客户端安装包" className="text-[#337ab7] hover:text-[#215991] hover:underline">下载</button>
+                      ) : (
+                        <button type="button" onClick={() => showToast('二维码已生成（原型模拟）')} className="text-[#337ab7] hover:text-[#215991] hover:underline">下载二维码</button>
+                      )}
                       <span className="mx-3 text-gray-200">|</span>
                       <button type="button" disabled={item.status === '已发布'} title={item.status === '已发布' ? '已发布版本不可编辑' : '编辑版本'} onClick={() => openEdit(item)} className="text-[#337ab7] hover:text-[#215991] hover:underline disabled:cursor-not-allowed disabled:text-gray-300 disabled:no-underline">编辑</button>
                       <span className="mx-3 text-gray-200">|</span>
@@ -639,7 +638,7 @@ function VersionManagement({ view }: { view: 'list' | 'release' }) {
                 ))}
                 {filteredRows.length === 0 && (
                   <tr>
-                    <td colSpan={activePlatform === 'windows' || activePlatform === 'macos' ? 10 : 9} className="px-3 py-12 text-center text-gray-400">暂无版本数据</td>
+                    <td colSpan={isDesktopClientPlatform ? 10 : 9} className="px-3 py-12 text-center text-gray-400">暂无版本数据</td>
                   </tr>
                 )}
               </tbody>
@@ -728,7 +727,7 @@ function VersionManagement({ view }: { view: 'list' | 'release' }) {
       )}
 
       <div className="pb-7 pt-2 text-center text-xs text-gray-500">
-        吉祥航空　如意到家
+        吉祥航空{'\u3000'}如意到家
         <div className="mt-1">Copyright © 2026 吉祥航空版权所有</div>
       </div>
     </div>
@@ -753,16 +752,16 @@ function ReportTemplateManagement() {
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm">
             <span className="text-gray-700">模板名称</span>
-            <input placeholder="请输入模板名称" className="h-9 w-64 rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" />
+            <input placeholder="请输入模板名称" className="h-9 w-64 rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" />
           </label>
-          <button className="rounded bg-[#2f75b5] px-5 py-2 font-medium text-white hover:bg-[#28669f]">查询</button>
+          <button className="rounded bg-[#337AB7] px-5 py-2 font-medium text-white hover:bg-[#5695C4]">查询</button>
           <button className="rounded border border-gray-300 bg-white px-5 py-2 text-gray-700 hover:bg-gray-50">重置</button>
         </div>
       </div>
 
       <div className="p-5">
         <div className="bg-white p-5">
-          <button className="mb-4 inline-flex items-center gap-1.5 rounded bg-[#2f75b5] px-4 py-2 font-medium text-white hover:bg-[#28669f]">
+          <button className="mb-4 inline-flex items-center gap-1.5 rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">
             <Plus size={15} />
             新增模板
           </button>
@@ -787,8 +786,8 @@ function ReportTemplateManagement() {
                     <td className="px-3 py-3">{item.updater}</td>
                     <td className="px-3 py-3">{item.updatedAt}</td>
                     <td className="px-3 py-3">
-                      <button className="mr-4 text-[#2f75b5] hover:underline">编辑</button>
-                      <button className="text-[#2f75b5] hover:underline">删除</button>
+                      <button className="mr-4 text-[#337AB7] hover:underline">编辑</button>
+                      <button className="text-[#337AB7] hover:underline">删除</button>
                     </td>
                   </tr>
                 ))}
@@ -901,9 +900,7 @@ function UserGroupManagement() {
   const [createName, setCreateName] = useState('');
   const [createDescription, setCreateDescription] = useState('');
   const [createError, setCreateError] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [draftName, setDraftName] = useState('');
-  const [draftDescription, setDraftDescription] = useState('');
+  const [, setEditing] = useState(false);
   const [toast, setToast] = useState('');
   const [lastSyncTime, setLastSyncTime] = useState('2026-07-01 09:30');
   // 侧滑详情打开的用户组 id（null 关闭）
@@ -985,21 +982,6 @@ function UserGroupManagement() {
     showToast('已新增手动用户组');
   };
 
-  const handleStartEdit = () => {
-    setDraftName(selectedGroup.name);
-    setDraftDescription(selectedGroup.description);
-    setEditing(true);
-  };
-
-  const handleSaveGroup = () => {
-    setGroups(current => current.map(group => group.id === selectedGroup.id
-      ? { ...group, name: draftName || group.name, description: draftDescription || group.description, updatedAt: '2026-07-01 10:40' }
-      : group
-    ));
-    setEditing(false);
-    showToast('用户组信息已保存');
-  };
-
   // 通讯录确认选择后，批量写入当前用户组（人员与部门均按名称去重）。
   const handleAddDirectoryItems = (names: string[]) => {
     const existing = new Set(selectedGroup.members.map(member => member.name));
@@ -1045,15 +1027,6 @@ function UserGroupManagement() {
     showToast(`已添加 ${peopleCount} 名用户${departmentCount > 0 ? `、${departmentCount} 个部门` : ''}`);
   };
 
-  const handleRemoveMember = (userId: string) => {
-    if (!detailGroup) return;
-    setGroups(current => current.map(group => group.id === detailGroup.id
-      ? { ...group, members: group.members.filter(member => member.userId !== userId), updatedAt: '2026-07-01 10:45' }
-      : group
-    ));
-    showToast('已移除成员');
-  };
-
   const renderGroupButton = (group: UserGroupRecord) => (
     <div
       key={group.id}
@@ -1061,7 +1034,7 @@ function UserGroupManagement() {
         setSelectedGroupId(group.id);
         setEditing(false);
       }}
-      className={`group/row flex w-full cursor-pointer items-center justify-between rounded px-4 py-3 text-left transition ${selectedGroupId === group.id ? 'bg-blue-50 text-[#2f75b5]' : 'text-gray-700 hover:bg-gray-50'}`}
+      className={`group/row flex w-full cursor-pointer items-center justify-between rounded px-4 py-3 text-left transition ${selectedGroupId === group.id ? 'bg-blue-50 text-[#337AB7]' : 'text-gray-700 hover:bg-gray-50'}`}
     >
       <span className="flex min-w-0 items-center gap-2 font-medium">
         <Users size={17} />
@@ -1101,7 +1074,7 @@ function UserGroupManagement() {
             <p className="mt-2 text-sm text-gray-500">手动用户组支持新增和编辑；系统同步用户组由主数据维护，仅支持同步刷新。</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={handleAddGroup} className="inline-flex h-9 items-center gap-2 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f]">
+            <button onClick={handleAddGroup} className="inline-flex h-9 items-center gap-2 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4]">
               <Plus size={15} />
               新增用户组
             </button>
@@ -1117,14 +1090,14 @@ function UserGroupManagement() {
         <aside className="border-r border-gray-200 bg-white p-5 max-lg:border-b max-lg:border-r-0" data-requirement-id="custom-20261030-001">
           <div className="relative mb-5">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索用户组" className="h-10 w-full rounded border border-gray-300 pl-10 pr-3 text-sm outline-none focus:border-[#2f75b5]" />
+            <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索用户组" className="h-10 w-full rounded border border-gray-300 pl-10 pr-3 text-sm outline-none focus:border-[#337AB7]" />
           </div>
 
           <div className="space-y-5">
             <div>
               <div className="mb-2 flex items-center justify-between text-gray-700">
                 <span className="flex items-center gap-2 font-medium"><ChevronRight size={14} className="rotate-90" />手动管理（{manualGroups.length}）</span>
-                <span className="rounded bg-blue-50 px-2 py-0.5 text-xs text-[#2f75b5]">可编辑</span>
+                <span className="rounded bg-blue-50 px-2 py-0.5 text-xs text-[#337AB7]">可编辑</span>
               </div>
               <div className="space-y-2">{manualGroups.map(renderGroupButton)}</div>
             </div>
@@ -1155,7 +1128,7 @@ function UserGroupManagement() {
 
           {/* 搜索：类型切换（成员/部门）+ 关键词（即时过滤） */}
           <div className="mb-4 flex items-center gap-2">
-            <select value={memberSearchType} onChange={(event) => setMemberSearchType(event.target.value as 'member' | 'department')} className="h-9 shrink-0 rounded border border-gray-300 bg-white px-2 text-sm text-gray-700 outline-none focus:border-[#2f75b5]">
+            <select value={memberSearchType} onChange={(event) => setMemberSearchType(event.target.value as 'member' | 'department')} className="h-9 shrink-0 rounded border border-gray-300 bg-white px-2 text-sm text-gray-700 outline-none focus:border-[#337AB7]">
               <option value="member">成员</option>
               <option value="department">部门</option>
             </select>
@@ -1165,7 +1138,7 @@ function UserGroupManagement() {
                 value={memberKeyword}
                 onChange={(event) => setMemberKeyword(event.target.value)}
                 placeholder={memberSearchType === 'member' ? '搜索成员姓名 / 域账号 / 员工编号' : '搜索部门名称'}
-                className="h-9 w-full rounded border border-gray-300 pl-9 pr-3 text-sm outline-none focus:border-[#2f75b5]"
+                className="h-9 w-full rounded border border-gray-300 pl-9 pr-3 text-sm outline-none focus:border-[#337AB7]"
               />
             </div>
             {isManual && (
@@ -1199,7 +1172,7 @@ function UserGroupManagement() {
                     <tr key={member.userId} className="border-b border-gray-100 last:border-b-0 hover:bg-gray-50">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <div className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs ${isDept ? 'bg-gray-100 text-gray-500' : 'rounded-full bg-[#eef4ff] font-semibold text-[#2f75b5]'}`}>
+                          <div className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs ${isDept ? 'bg-gray-100 text-gray-500' : 'rounded-full bg-[#eef4ff] font-semibold text-[#337AB7]'}`}>
                             {isDept ? <FolderTree size={15} /> : member.name.slice(0, 1)}
                           </div>
                           <span className="font-medium text-gray-900">{member.name}</span>
@@ -1210,7 +1183,7 @@ function UserGroupManagement() {
                       <td className="px-4 py-3 text-gray-700">{isDept ? '-' : (member.employeeNo || '-')}</td>
                       <td className="px-4 py-3 text-gray-700">{isDept ? '-' : member.department}</td>
                       <td className="px-4 py-3">
-                        {isManual ? <button onClick={() => setRemoveConfirm({ name: member.name, userId: member.userId })} className="text-[#2f75b5] hover:underline">移除</button> : <span className="text-xs text-gray-400">—</span>}
+                        {isManual ? <button onClick={() => setRemoveConfirm({ name: member.name, userId: member.userId })} className="text-[#337AB7] hover:underline">移除</button> : <span className="text-xs text-gray-400">—</span>}
                       </td>
                     </tr>
                   );
@@ -1237,7 +1210,7 @@ function UserGroupManagement() {
                   <>
                     <button
                       onClick={() => { setEditName(detailGroup.name); setEditDescription(detailGroup.description); setEditingGroup(true); }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded border border-[#2f75b5] bg-white px-4 text-sm font-medium text-[#2f75b5] hover:bg-blue-50"
+                      className="inline-flex h-9 items-center gap-1.5 rounded border border-[#337AB7] bg-white px-4 text-sm font-medium text-[#337AB7] hover:bg-blue-50"
                     >
                       <PencilLine size={15} />编辑用户组
                     </button>
@@ -1259,11 +1232,11 @@ function UserGroupManagement() {
                 <div className="space-y-4">
                   <label className="block text-sm text-gray-700">
                     <span>用户组名称 <span className="text-red-500">*</span></span>
-                    <input value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={50} className="mt-1.5 h-9 w-full rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]" />
+                    <input value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={50} className="mt-1.5 h-9 w-full rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#337AB7]" />
                   </label>
                   <label className="block text-sm text-gray-700">
                     <span>用户组描述</span>
-                    <textarea value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={500} rows={2} className="mt-1.5 w-full resize-y rounded border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#2f75b5]" />
+                    <textarea value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={500} rows={2} className="mt-1.5 w-full resize-y rounded border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#337AB7]" />
                   </label>
                   <p className="rounded border border-gray-100 bg-gray-50 px-3 py-2 text-xs text-gray-400">适用功能与适用成员范围由成员配置决定，不支持在此编辑</p>
                   <div className="flex justify-end gap-2 pt-1">
@@ -1277,7 +1250,7 @@ function UserGroupManagement() {
                         setEditingGroup(false);
                         showToast('用户组信息已保存');
                       }}
-                      className="h-9 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f]"
+                      className="h-9 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4]"
                     >保存</button>
                   </div>
                 </div>
@@ -1329,11 +1302,11 @@ function UserGroupManagement() {
             <div className="max-h-[min(65vh,540px)] space-y-5 overflow-y-auto px-6 py-5">
               <label className="block text-sm text-gray-700">
                 <span>用户组名称 <span className="text-red-500">*</span></span>
-                <input autoFocus value={createName} onChange={(event) => { setCreateName(event.target.value); setCreateError(''); }} maxLength={50} placeholder="请输入用户组名称" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" />
+                <input autoFocus value={createName} onChange={(event) => { setCreateName(event.target.value); setCreateError(''); }} maxLength={50} placeholder="请输入用户组名称" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" />
               </label>
               <label className="block text-sm text-gray-700">
                 <span>用户组描述</span>
-                <textarea value={createDescription} onChange={(event) => setCreateDescription(event.target.value)} maxLength={500} rows={3} placeholder="请输入用户组描述" className="mt-2 w-full resize-y rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#2f75b5]" />
+                <textarea value={createDescription} onChange={(event) => setCreateDescription(event.target.value)} maxLength={500} rows={3} placeholder="请输入用户组描述" className="mt-2 w-full resize-y rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#337AB7]" />
               </label>
               <label className="block text-sm text-gray-700">
                 <span>用户组所属分组</span>
@@ -1343,7 +1316,7 @@ function UserGroupManagement() {
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
               <button type="button" onClick={() => setCreateOpen(false)} className="h-9 rounded border border-gray-300 px-4 text-gray-700 hover:bg-gray-50">取消</button>
-              <button type="button" onClick={handleConfirmAddGroup} className="h-9 rounded bg-[#2f75b5] px-4 font-medium text-white hover:bg-[#28669f]">确认</button>
+              <button type="button" onClick={handleConfirmAddGroup} className="h-9 rounded bg-[#337AB7] px-4 font-medium text-white hover:bg-[#5695C4]">确认</button>
             </div>
           </div>
         </div>
@@ -1368,7 +1341,7 @@ function UserGroupManagement() {
                     : group));
                   showToast(`已将“${target.name}”移出用户组`);
                 }}
-                className="h-9 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f]"
+                className="h-9 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4]"
               >确认移除</button>
             </div>
           </div>
@@ -1385,7 +1358,7 @@ function UserGroupManagement() {
             <div className="px-6 py-5">
               <p className="text-sm leading-6 text-gray-600">请注意：删除后，系统会逐步清除组内成员并删除用户组。此操作不可逆，删除后的用户组无法恢复。</p>
               <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                <input type="checkbox" checked={deleteAck} onChange={(event) => setDeleteAck(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#2f75b5]" />
+                <input type="checkbox" checked={deleteAck} onChange={(event) => setDeleteAck(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#337AB7]" />
                 <span>我已知晓此操作的风险，并确认要删除</span>
               </label>
             </div>
@@ -1417,7 +1390,7 @@ function UserGroupManagement() {
             <p className="text-sm leading-6 text-gray-600">上次更新时间{lastSyncTime}，是否需要再次更新？</p>
             <div className="mt-6 flex justify-end gap-3">
               <button onClick={() => setSyncOpen(false)} className="rounded border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">取消</button>
-              <button onClick={handleConfirmSync} className="rounded bg-[#2f75b5] px-4 py-2 text-sm font-medium text-white hover:bg-[#28669f]">确定</button>
+              <button onClick={handleConfirmSync} className="rounded bg-[#337AB7] px-4 py-2 text-sm font-medium text-white hover:bg-[#5695C4]">确定</button>
             </div>
           </div>
         </div>
@@ -1655,11 +1628,11 @@ function TrustedRouteDictionaryManagement() {
           <section className="border border-gray-200 bg-white px-6 py-5">
             <div className="grid grid-cols-[120px_minmax(220px,370px)_120px_minmax(220px,370px)_auto] items-center gap-4 max-xl:grid-cols-[110px_1fr]">
               <label className="text-right text-sm text-gray-700 max-xl:text-left">字典名称</label>
-              <input value={dictionaryNameDraft} onChange={event => setDictionaryNameDraft(event.target.value)} placeholder="请输入字典名称" className="h-10 rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]" />
+              <input value={dictionaryNameDraft} onChange={event => setDictionaryNameDraft(event.target.value)} placeholder="请输入字典名称" className="h-10 rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#337AB7]" />
               <label className="text-right text-sm text-gray-700 max-xl:text-left">字典类型</label>
-              <input value={dictionaryTypeDraft} onChange={event => setDictionaryTypeDraft(event.target.value)} placeholder="请输入字典类型" className="h-10 rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]" />
+              <input value={dictionaryTypeDraft} onChange={event => setDictionaryTypeDraft(event.target.value)} placeholder="请输入字典类型" className="h-10 rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#337AB7]" />
               <div className="flex items-center justify-end gap-3 max-xl:col-span-2 max-xl:justify-start">
-                <button type="button" onClick={() => setDictionaryFilters({ name: dictionaryNameDraft.trim(), type: dictionaryTypeDraft.trim() })} className="h-10 rounded bg-[#2f75b5] px-5 text-sm font-medium text-white hover:bg-[#28669f]">查询</button>
+                <button type="button" onClick={() => setDictionaryFilters({ name: dictionaryNameDraft.trim(), type: dictionaryTypeDraft.trim() })} className="h-10 rounded bg-[#337AB7] px-5 text-sm font-medium text-white hover:bg-[#5695C4]">查询</button>
                 <button type="button" onClick={() => { setDictionaryNameDraft(''); setDictionaryTypeDraft(''); setDictionaryFilters({ name: '', type: '' }); }} className="h-10 rounded border border-gray-300 bg-white px-5 text-sm text-gray-600 hover:bg-gray-50">重置</button>
               </div>
             </div>
@@ -1684,11 +1657,11 @@ function TrustedRouteDictionaryManagement() {
                     <tr className="hover:bg-[#f5f9fd]">
                       <td className="px-5 py-4 text-gray-600">{dictionaryMeta.id}</td>
                       <td className="px-5 py-4 font-medium text-gray-800">{dictionaryMeta.name}</td>
-                      <td className="px-5 py-4"><button type="button" onClick={() => setView('detail')} className="font-mono text-xs text-[#2f75b5] hover:underline">{dictionaryMeta.type}</button></td>
+                      <td className="px-5 py-4"><button type="button" onClick={() => setView('detail')} className="font-mono text-xs text-[#337AB7] hover:underline">{dictionaryMeta.type}</button></td>
                       <td className="px-5 py-4"><span className="inline-flex items-center gap-2 text-gray-700"><span className={`h-2 w-2 rounded-full ${dictionaryMeta.status === 'disabled' ? 'bg-gray-400' : 'bg-teal-500'}`} />{dictionaryMeta.status === 'disabled' ? '停用' : '正常'}</span></td>
                       <td className="px-5 py-4 text-gray-600">{dictionaryMeta.remark || '-'}</td>
                       <td className="px-5 py-4 text-gray-600">{dictionaryMeta.createdAt}</td>
-                      <td className="px-5 py-4"><div className="flex items-center gap-3 whitespace-nowrap"><button type="button" onClick={openMetaEditor} className="text-[#2f75b5] hover:underline">修改</button><button type="button" onClick={deleteDictionary} className="text-[#2f75b5] hover:underline">删除</button></div></td>
+                      <td className="px-5 py-4"><div className="flex items-center gap-3 whitespace-nowrap"><button type="button" onClick={openMetaEditor} className="text-[#337AB7] hover:underline">修改</button><button type="button" onClick={deleteDictionary} className="text-[#337AB7] hover:underline">删除</button></div></td>
                     </tr>
                   ) : <tr><td colSpan={7} className="px-5 py-14 text-center text-gray-400">暂无字典数据</td></tr>}
                 </tbody>
@@ -1700,7 +1673,7 @@ function TrustedRouteDictionaryManagement() {
       ) : (
         <div className="space-y-5">
           <div className="flex items-center justify-between">
-            <button type="button" onClick={() => { setView('list'); setSelectedIds(new Set()); }} className="inline-flex items-center gap-1 text-sm text-[#2f75b5] hover:underline"><ChevronLeft size={16} />返回字典列表</button>
+            <button type="button" onClick={() => { setView('list'); setSelectedIds(new Set()); }} className="inline-flex items-center gap-1 text-sm text-[#337AB7] hover:underline"><ChevronLeft size={16} />返回字典列表</button>
             <div className="text-sm text-gray-500">共 {items.length} 条，生效规则 {rules.length} 条</div>
           </div>
 
@@ -1711,9 +1684,9 @@ function TrustedRouteDictionaryManagement() {
                 <option value={dictionaryMeta.type}>{dictionaryMeta.name}</option>
               </select>
               <label className="text-right text-sm text-gray-700 max-xl:text-left">字典标签</label>
-              <input value={labelKeywordDraft} onChange={event => setLabelKeywordDraft(event.target.value)} placeholder="请输入字典标签" className="h-10 rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#2f75b5]" />
+              <input value={labelKeywordDraft} onChange={event => setLabelKeywordDraft(event.target.value)} placeholder="请输入字典标签" className="h-10 rounded border border-gray-300 px-3 text-sm outline-none focus:border-[#337AB7]" />
               <div className="flex items-center justify-end gap-3 max-xl:col-span-2 max-xl:justify-start">
-                <button type="button" onClick={() => { setLabelKeyword(labelKeywordDraft.trim()); setCurrentPage(1); }} className="h-10 rounded bg-[#2f75b5] px-5 text-sm font-medium text-white hover:bg-[#28669f]">查询</button>
+                <button type="button" onClick={() => { setLabelKeyword(labelKeywordDraft.trim()); setCurrentPage(1); }} className="h-10 rounded bg-[#337AB7] px-5 text-sm font-medium text-white hover:bg-[#5695C4]">查询</button>
                 <button type="button" onClick={() => { setLabelKeywordDraft(''); setLabelKeyword(''); setCurrentPage(1); }} className="h-10 rounded border border-gray-300 bg-white px-5 text-sm text-gray-600 hover:bg-gray-50">重置</button>
               </div>
             </div>
@@ -1721,7 +1694,7 @@ function TrustedRouteDictionaryManagement() {
 
           <section className="border border-gray-200 bg-white p-6">
             <div className="mb-4 flex items-center gap-3">
-              <button type="button" onClick={openCreate} className="inline-flex h-9 items-center gap-1.5 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f]"><Plus size={16} />新增</button>
+              <button type="button" onClick={openCreate} className="inline-flex h-9 items-center gap-1.5 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4]"><Plus size={16} />新增</button>
               <button type="button" onClick={deleteSelectedItems} className="h-9 rounded border border-gray-300 bg-white px-4 text-sm text-gray-600 hover:bg-gray-50">删除</button>
             </div>
             <div className="overflow-x-auto">
@@ -1752,7 +1725,7 @@ function TrustedRouteDictionaryManagement() {
                         <td className="px-4 py-4"><span className="inline-flex items-center gap-2 text-gray-700"><span className={`h-2 w-2 rounded-full ${item.status === 'disabled' ? 'bg-gray-400' : 'bg-teal-500'}`} />{item.status === 'disabled' ? '停用' : '正常'}</span></td>
                         <td className="px-4 py-4 text-gray-600"><span title={validation.valid ? validation.normalizedPaths.map(path => `${validation.normalizedOrigin}${path}`).join('\n') : validation.errors.join('；')}>{item.paths}</span>{!validation.valid && <span className="ml-2 text-xs text-red-600">配置异常</span>}</td>
                         <td className="px-4 py-4 text-gray-600">{item.createdAt || '-'}</td>
-                        <td className="px-4 py-4"><div className="flex items-center gap-3 whitespace-nowrap"><button type="button" onClick={() => openEdit(item)} className="text-[#2f75b5] hover:underline">编辑</button><button type="button" onClick={() => deleteItem(item)} className="text-[#2f75b5] hover:underline">删除</button></div></td>
+                        <td className="px-4 py-4"><div className="flex items-center gap-3 whitespace-nowrap"><button type="button" onClick={() => openEdit(item)} className="text-[#337AB7] hover:underline">编辑</button><button type="button" onClick={() => deleteItem(item)} className="text-[#337AB7] hover:underline">删除</button></div></td>
                       </tr>
                     );
                   })}
@@ -1763,7 +1736,7 @@ function TrustedRouteDictionaryManagement() {
             <div className="mt-5 flex items-center justify-end gap-3 text-sm text-gray-500">
               <span>共 {filteredItems.length} 条</span>
               <button type="button" disabled={currentPage === 1} onClick={() => setCurrentPage(page => Math.max(1, page - 1))} className="h-9 w-9 rounded border border-gray-200 text-gray-500 disabled:text-gray-300">‹</button>
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map(page => <button key={page} type="button" onClick={() => setCurrentPage(page)} className={`h-9 w-9 rounded border ${currentPage === page ? 'border-[#2f75b5] text-[#2f75b5]' : 'border-gray-200 text-gray-500'}`}>{page}</button>)}
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map(page => <button key={page} type="button" onClick={() => setCurrentPage(page)} className={`h-9 w-9 rounded border ${currentPage === page ? 'border-[#337AB7] text-[#337AB7]' : 'border-gray-200 text-gray-500'}`}>{page}</button>)}
               <button type="button" disabled={currentPage === totalPages} onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))} className="h-9 w-9 rounded border border-gray-200 text-gray-500 disabled:text-gray-300">›</button>
               <span className="rounded border border-gray-200 px-3 py-2">12 条/页</span>
             </div>
@@ -1780,22 +1753,22 @@ function TrustedRouteDictionaryManagement() {
             </div>
             <div className="space-y-5 px-6 py-5">
               <label className="block text-sm text-gray-700">字典名称 <span className="text-red-500">*</span>
-                <input autoFocus value={metaDraft.name} onChange={event => { setMetaDraft(current => ({ ...current, name: event.target.value })); setMetaErrors([]); }} placeholder="请输入字典名称" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" />
+                <input autoFocus value={metaDraft.name} onChange={event => { setMetaDraft(current => ({ ...current, name: event.target.value })); setMetaErrors([]); }} placeholder="请输入字典名称" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" />
               </label>
               <label className="block text-sm text-gray-700">字典类型 <span className="text-red-500">*</span>
-                <input value={metaDraft.type} onChange={event => { setMetaDraft(current => ({ ...current, type: event.target.value })); setMetaErrors([]); }} placeholder="请输入字典类型" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 font-mono outline-none focus:border-[#2f75b5]" />
+                <input value={metaDraft.type} onChange={event => { setMetaDraft(current => ({ ...current, type: event.target.value })); setMetaErrors([]); }} placeholder="请输入字典类型" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 font-mono outline-none focus:border-[#337AB7]" />
               </label>
               <label className="block text-sm text-gray-700">状态
-                <select value={metaDraft.status} onChange={event => setMetaDraft(current => ({ ...current, status: event.target.value as 'normal' | 'disabled' }))} className="mt-2 h-10 w-full rounded border border-gray-300 bg-white px-3 outline-none focus:border-[#2f75b5]"><option value="normal">正常</option><option value="disabled">停用</option></select>
+                <select value={metaDraft.status} onChange={event => setMetaDraft(current => ({ ...current, status: event.target.value as 'normal' | 'disabled' }))} className="mt-2 h-10 w-full rounded border border-gray-300 bg-white px-3 outline-none focus:border-[#337AB7]"><option value="normal">正常</option><option value="disabled">停用</option></select>
               </label>
               <label className="block text-sm text-gray-700">备注
-                <textarea value={metaDraft.remark} onChange={event => setMetaDraft(current => ({ ...current, remark: event.target.value }))} rows={3} placeholder="请输入备注" className="mt-2 w-full resize-y rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#2f75b5]" />
+                <textarea value={metaDraft.remark} onChange={event => setMetaDraft(current => ({ ...current, remark: event.target.value }))} rows={3} placeholder="请输入备注" className="mt-2 w-full resize-y rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#337AB7]" />
               </label>
               {metaErrors.length > 0 && <div role="alert" className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{metaErrors.map(error => <div key={error}>{error}</div>)}</div>}
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
               <button type="button" onClick={() => setMetaEditorOpen(false)} className="h-9 rounded border border-gray-300 px-4 text-sm text-gray-600 hover:bg-gray-50">取消</button>
-              <button type="button" onClick={saveMetaDraft} className="h-9 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f]">确认</button>
+              <button type="button" onClick={saveMetaDraft} className="h-9 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4]">确认</button>
             </div>
           </div>
         </div>
@@ -1813,26 +1786,26 @@ function TrustedRouteDictionaryManagement() {
             </div>
             <div className="space-y-5 px-6 py-5">
               <label className="block text-sm text-gray-700">数据标签 <span className="text-red-500">*</span>
-                <input autoFocus value={draft.label} onChange={event => { setDraft(current => ({ ...current, label: event.target.value })); setErrors([]); }} placeholder="例如：OA系统" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" />
+                <input autoFocus value={draft.label} onChange={event => { setDraft(current => ({ ...current, label: event.target.value })); setErrors([]); }} placeholder="例如：OA系统" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" />
               </label>
               <label className="block text-sm text-gray-700">数据键值 <span className="text-red-500">*</span>
-                <input value={draft.origin} onChange={event => { setDraft(current => ({ ...current, origin: event.target.value })); setErrors([]); }} placeholder="例如：https://oa.example.com" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 font-mono outline-none focus:border-[#2f75b5]" />
+                <input value={draft.origin} onChange={event => { setDraft(current => ({ ...current, origin: event.target.value })); setErrors([]); }} placeholder="例如：https://oa.example.com" className="mt-2 h-10 w-full rounded border border-gray-300 px-3 font-mono outline-none focus:border-[#337AB7]" />
                 <span className="mt-1 block text-xs text-gray-400">填写具体业务系统的协议、子域名和可选端口；不填写公司母域名、路径或通配符。</span>
               </label>
               <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
                 <label className="block text-sm text-gray-700">字典排序
-                  <input type="number" min={1} value={draft.sort ?? 1} onChange={event => setDraft(current => ({ ...current, sort: Number(event.target.value) || 1 }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" />
+                  <input type="number" min={1} value={draft.sort ?? 1} onChange={event => setDraft(current => ({ ...current, sort: Number(event.target.value) || 1 }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" />
                 </label>
                 <label className="block text-sm text-gray-700">字典状态
-                  <select value={draft.status || 'normal'} onChange={event => setDraft(current => ({ ...current, status: event.target.value as 'normal' | 'disabled' }))} className="mt-2 h-10 w-full rounded border border-gray-300 bg-white px-3 outline-none focus:border-[#2f75b5]"><option value="normal">正常</option><option value="disabled">停用</option></select>
+                  <select value={draft.status || 'normal'} onChange={event => setDraft(current => ({ ...current, status: event.target.value as 'normal' | 'disabled' }))} className="mt-2 h-10 w-full rounded border border-gray-300 bg-white px-3 outline-none focus:border-[#337AB7]"><option value="normal">正常</option><option value="disabled">停用</option></select>
                 </label>
               </div>
               <label className="block text-sm text-gray-700">备注 <span className="text-red-500">*</span>
-                <textarea value={draft.paths} onChange={event => { setDraft(current => ({ ...current, paths: event.target.value })); setErrors([]); }} rows={3} placeholder="例如：/test1;/workflow;/approval" className="mt-2 w-full resize-y rounded border border-gray-300 px-3 py-2 font-mono outline-none focus:border-[#2f75b5]" />
+                <textarea value={draft.paths} onChange={event => { setDraft(current => ({ ...current, paths: event.target.value })); setErrors([]); }} rows={3} placeholder="例如：/test1;/workflow;/approval" className="mt-2 w-full resize-y rounded border border-gray-300 px-3 py-2 font-mono outline-none focus:border-[#337AB7]" />
                 <span className="mt-1 block text-xs text-gray-400">填写稳定的应用根路径；多个路径用分号分隔，不填写查询参数和锚点。</span>
               </label>
               {draft.origin.trim() && draft.paths.trim() && (
-                <div className="border-l-4 border-[#2f75b5] bg-blue-50 px-4 py-3 text-sm text-gray-700">
+                <div className="border-l-4 border-[#337AB7] bg-blue-50 px-4 py-3 text-sm text-gray-700">
                   <div className="mb-2 font-medium">组合预览</div>
                   <div className="space-y-1 font-mono text-xs">
                     {draft.paths.split(/[;；]/).map(path => path.trim()).filter(Boolean).map((path, index) => <div key={`${path}-${index}`}>{draft.origin.trim()}{path}</div>)}
@@ -1850,7 +1823,7 @@ function TrustedRouteDictionaryManagement() {
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
               <button type="button" onClick={() => setEditorOpen(false)} className="h-9 rounded border border-gray-300 px-4 text-sm text-gray-600 hover:bg-gray-50">取消</button>
-              <button type="button" onClick={saveDraft} className="h-9 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f]">确认</button>
+              <button type="button" onClick={saveDraft} className="h-9 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4]">确认</button>
             </div>
           </div>
         </div>
@@ -2533,7 +2506,7 @@ const defaultManagedAppDraft: ManagedAppRecord = {
   groupId: 'app-service',
   entryUrl: '',
   openMode: 'auto',
-  iconTone: 'bg-[#2f75b5]',
+  iconTone: 'bg-[#337AB7]',
   sort: 1,
 };
 
@@ -2552,6 +2525,12 @@ function ApplicationManagement() {
   const [appKeyword, setAppKeyword] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('全部');
   const [rangeFilter, setRangeFilter] = useState<'全部' | ManagedAppRange>('全部');
+  // 草稿值：点「查询」后才落到上面的已应用条件（后台规范 3.3）
+  const [appKeywordDraft, setAppKeywordDraft] = useState('');
+  const [categoryFilterDraft, setCategoryFilterDraft] = useState('全部');
+  const [rangeFilterDraft, setRangeFilterDraft] = useState<'全部' | ManagedAppRange>('全部');
+  const [appPage, setAppPage] = useState(1);
+  const APP_PAGE_SIZE = 10;
   // 可用范围目标草稿（部分成员）
   const [rangeTargetsDraft, setRangeTargetsDraft] = useState<ContactSelection[]>([]);
   // 用户组实时数据（引用失效检测）
@@ -2581,6 +2560,25 @@ function ApplicationManagement() {
       return !keyword || app.name.toLowerCase().includes(keyword) || app.appId.toLowerCase().includes(keyword);
     })
     .sort((a, b) => a.sort - b.sort);
+
+  const pagedApps = filteredApps.slice((appPage - 1) * APP_PAGE_SIZE, appPage * APP_PAGE_SIZE);
+
+  const applyAppFilters = () => {
+    setAppKeyword(appKeywordDraft);
+    setCategoryFilter(categoryFilterDraft);
+    setRangeFilter(rangeFilterDraft);
+    setAppPage(1);
+  };
+
+  const resetAppFilters = () => {
+    setAppKeywordDraft('');
+    setCategoryFilterDraft('全部');
+    setRangeFilterDraft('全部');
+    setAppKeyword('');
+    setCategoryFilter('全部');
+    setRangeFilter('全部');
+    setAppPage(1);
+  };
 
   useEffect(() => {
     const firstGroup = groups
@@ -2722,8 +2720,8 @@ function ApplicationManagement() {
               onClick={() => setActivePortal(tab)}
               className={`mr-10 border-b-2 px-1 pb-3 text-base transition-colors ${
                 activePortal === tab
-                  ? 'border-[#2f75b5] font-medium text-[#2f75b5]'
-                  : 'border-transparent text-gray-600 hover:text-[#2f75b5]'
+                  ? 'border-[#337AB7] font-medium text-[#337AB7]'
+                  : 'border-transparent text-gray-600 hover:text-[#337AB7]'
               }`}
             >
               {tab}
@@ -2740,7 +2738,7 @@ function ApplicationManagement() {
           <div className="mb-5 flex items-center justify-between gap-3">
             <h3 className="text-lg font-semibold text-gray-900">应用组列表</h3>
             <div className="flex items-center gap-3">
-              <button onClick={openAddGroup} className="inline-flex items-center gap-1 text-[#2f75b5] hover:underline">
+              <button onClick={openAddGroup} className="inline-flex items-center gap-1 text-[#337AB7] hover:underline">
                 <Plus size={16} />
                 添加
               </button>
@@ -2754,7 +2752,7 @@ function ApplicationManagement() {
               value={groupKeyword}
               onChange={(event) => setGroupKeyword(event.target.value)}
               placeholder="请输入应用组名称"
-              className="h-10 w-full rounded border border-gray-300 pl-3 pr-10 outline-none focus:border-[#2f75b5]"
+              className="h-10 w-full rounded border border-gray-300 pl-3 pr-10 outline-none focus:border-[#337AB7]"
             />
             <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
           </div>
@@ -2768,13 +2766,13 @@ function ApplicationManagement() {
                 <div
                   key={group.id}
                   className={`grid w-full grid-cols-[minmax(0,1fr)_92px] items-center px-4 py-3 text-left transition-colors ${
-                    selectedGroup?.id === group.id ? 'bg-[#eaf4fc] text-[#2f75b5]' : 'bg-white text-gray-700 hover:bg-gray-50'
+                    selectedGroup?.id === group.id ? 'bg-[#eaf4fc] text-[#337AB7]' : 'bg-white text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   <button onClick={() => setSelectedGroupId(group.id)} className="min-w-0 text-left">
                     <span className="block truncate font-medium">{group.name}</span>
                   </button>
-                  <button onClick={() => openEditGroup(group)} className="text-left text-[#2f75b5] hover:underline">
+                  <button onClick={() => openEditGroup(group)} className="text-left text-[#337AB7] hover:underline">
                     编辑
                   </button>
                 </div>
@@ -2798,34 +2796,36 @@ function ApplicationManagement() {
               <p className="mt-1 text-gray-500">当前应用组共 {selectedGroupAppCount} 个应用，列表筛选仅影响右侧展示。</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button onClick={openCreateApp} className="rounded bg-[#2f75b5] px-4 py-2 font-medium text-white hover:bg-[#28669f]">新增应用</button>
-              <button onClick={() => setRulesOpen(true)} className="rounded border border-[#2f75b5] bg-white px-4 py-2 font-medium text-[#2f75b5] hover:bg-[#eef7ff]">设置管理规则</button>
+              <button onClick={openCreateApp} className="rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">新增应用</button>
+              <button onClick={() => setRulesOpen(true)} className="rounded border border-[#337AB7] bg-white px-4 py-2 font-medium text-[#337AB7] hover:bg-[#eef7ff]">设置管理规则</button>
             </div>
           </div>
 
           <div className="mb-5 flex flex-wrap items-center gap-3 border-y border-gray-100 py-4">
             <label className="flex h-9 items-center rounded border border-gray-300 bg-white px-3">
               <span className="mr-2 text-gray-500">应用类别:</span>
-              <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="border-none bg-transparent outline-none">
+              <select value={categoryFilterDraft} onChange={(event) => setCategoryFilterDraft(event.target.value)} className="border-none bg-transparent outline-none">
                 {appCategories.map(category => <option key={category} value={category}>{category}</option>)}
               </select>
             </label>
             <label className="flex h-9 items-center rounded border border-gray-300 bg-white px-3">
               <span className="mr-2 text-gray-500">可用范围:</span>
-              <select value={rangeFilter} onChange={(event) => setRangeFilter(event.target.value as '全部' | ManagedAppRange)} className="border-none bg-transparent outline-none">
+              <select value={rangeFilterDraft} onChange={(event) => setRangeFilterDraft(event.target.value as '全部' | ManagedAppRange)} className="border-none bg-transparent outline-none">
                 {appRanges.map(range => <option key={range} value={range}>{range}</option>)}
               </select>
             </label>
             <div className="relative h-9 w-80">
               <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
-                value={appKeyword}
-                onChange={(event) => setAppKeyword(event.target.value)}
-                placeholder="搜索应用名或 App ID"
-                className="h-full w-full rounded border border-gray-300 pl-9 pr-3 outline-none focus:border-[#2f75b5]"
+                value={appKeywordDraft}
+                onChange={(event) => setAppKeywordDraft(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') applyAppFilters(); }}
+                placeholder="请输入应用名或 App ID"
+                className="h-full w-full rounded border border-gray-300 pl-9 pr-3 outline-none focus:border-[#337AB7]"
               />
             </div>
-            <button onClick={() => { setAppKeyword(''); setCategoryFilter('全部'); setRangeFilter('全部'); }} className="rounded border border-gray-300 bg-white px-4 py-2 text-gray-700 hover:bg-gray-50">重置</button>
+            <button onClick={applyAppFilters} className="rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">查询</button>
+            <button onClick={resetAppFilters} className="rounded border border-gray-300 bg-white px-4 py-2 text-gray-700 hover:bg-gray-50">重置</button>
           </div>
 
           <div className="overflow-x-auto">
@@ -2842,7 +2842,7 @@ function ApplicationManagement() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredApps.map(app => (
+                {pagedApps.map(app => (
                   <tr key={app.id} className="hover:bg-[#f5f9fd]">
                     <td className="px-4 py-4">
                       <div className="flex min-w-0 items-center gap-3">
@@ -2863,7 +2863,7 @@ function ApplicationManagement() {
                     </td>
                     <td className="px-4 py-4">
                       <span className={`rounded px-2.5 py-1 text-xs font-medium ${
-                        app.range === '全员可用' ? 'bg-blue-50 text-[#2f75b5]' : 'bg-amber-50 text-amber-700'
+                        app.range === '全员可用' ? 'bg-blue-50 text-[#337AB7]' : 'bg-amber-50 text-amber-700'
                       }`}>
                         {normalizeAppRange(app.range)}
                       </span>
@@ -2881,7 +2881,7 @@ function ApplicationManagement() {
                       </span>
                     </td>
                     <td className="px-4 py-4">
-                      <button onClick={() => openConfigApp(app)} className="text-[#2f75b5] hover:underline">配置</button>
+                      <button onClick={() => openConfigApp(app)} className="text-[#337AB7] hover:underline">配置</button>
                     </td>
                   </tr>
                 ))}
@@ -2893,6 +2893,7 @@ function ApplicationManagement() {
               </tbody>
             </table>
           </div>
+          <AdminPagination total={filteredApps.length} page={appPage} pageSize={APP_PAGE_SIZE} onChange={setAppPage} />
         </section>
       </div>
       )}
@@ -2903,11 +2904,11 @@ function ApplicationManagement() {
             <div className="mb-5 text-lg font-semibold text-gray-900">{editingGroupId ? '编辑应用组' : '新增应用组'}</div>
             <label className="block text-sm text-gray-700">
               应用组名称
-              <input value={groupDraft} onChange={(event) => setGroupDraft(event.target.value)} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" placeholder="请输入应用组名称" />
+              <input value={groupDraft} onChange={(event) => setGroupDraft(event.target.value)} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" placeholder="请输入应用组名称" />
             </label>
             <div className="mt-6 flex justify-end gap-3">
               <button onClick={() => setGroupDialogOpen(false)} className="rounded border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50">取消</button>
-              <button onClick={saveGroupDraft} className="rounded bg-[#2f75b5] px-4 py-2 font-medium text-white hover:bg-[#28669f]">确定</button>
+              <button onClick={saveGroupDraft} className="rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">确定</button>
             </div>
           </div>
         </div>
@@ -2923,30 +2924,30 @@ function ApplicationManagement() {
             <div className="min-h-0 flex-1 overflow-y-auto p-6">
               <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
                 <label className="block text-sm text-gray-700">应用名称
-                  <input value={appDraft.name} onChange={(event) => setAppDraft(prev => ({ ...prev, name: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" />
+                  <input value={appDraft.name} onChange={(event) => setAppDraft(prev => ({ ...prev, name: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" />
                 </label>
                 <label className="block text-sm text-gray-700">应用分组
-                  <select value={appDraft.groupId} onChange={(event) => setAppDraft(prev => ({ ...prev, groupId: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]">
+                  <select value={appDraft.groupId} onChange={(event) => setAppDraft(prev => ({ ...prev, groupId: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]">
                     {portalGroups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
                   </select>
                 </label>
                 <label className="block text-sm text-gray-700">入口地址
-                  <input value={appDraft.entryUrl} onChange={(event) => setAppDraft(prev => ({ ...prev, entryUrl: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" placeholder="/pc_client/..." />
+                  <input value={appDraft.entryUrl} onChange={(event) => setAppDraft(prev => ({ ...prev, entryUrl: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" placeholder="/pc_client/..." />
                 </label>
                 <label className="block text-sm text-gray-700">打开方式
-                  <select value={appDraft.openMode || 'auto'} onChange={(event) => setAppDraft(prev => ({ ...prev, openMode: event.target.value as ManagedAppOpenMode }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]">
+                  <select value={appDraft.openMode || 'auto'} onChange={(event) => setAppDraft(prev => ({ ...prev, openMode: event.target.value as ManagedAppOpenMode }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]">
                     {appOpenModes.map(mode => <option key={mode} value={mode}>{appOpenModeLabels[mode]}</option>)}
                   </select>
                   <span className="mt-1 block text-xs text-gray-400">自动判断：站内地址使用前端路由；外链在客户端命中授信路由时内嵌，否则使用默认浏览器。</span>
                 </label>
                 <label className="block text-sm text-gray-700">应用类别
-                  <select value={appDraft.category} onChange={(event) => setAppDraft(prev => ({ ...prev, category: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]">
+                  <select value={appDraft.category} onChange={(event) => setAppDraft(prev => ({ ...prev, category: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]">
                     {appCategories.filter(category => category !== '全部').map(category => <option key={category} value={category}>{category}</option>)}
                   </select>
                 </label>
                 <label className="block text-sm text-gray-700">图标颜色
-                  <select value={appDraft.iconTone} onChange={(event) => setAppDraft(prev => ({ ...prev, iconTone: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]">
-                    <option value="bg-[#2f75b5]">后台蓝</option>
+                  <select value={appDraft.iconTone} onChange={(event) => setAppDraft(prev => ({ ...prev, iconTone: event.target.value }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]">
+                    <option value="bg-[#337AB7]">后台蓝</option>
                     <option value="bg-[#d51f5c]">品牌玫红</option>
                     <option value="bg-orange-500">橙色</option>
                     <option value="bg-emerald-500">绿色</option>
@@ -2954,10 +2955,10 @@ function ApplicationManagement() {
                   </select>
                 </label>
                 <label className="block text-sm text-gray-700">排序值
-                  <input type="number" value={appDraft.sort} onChange={(event) => setAppDraft(prev => ({ ...prev, sort: Number(event.target.value) || 1 }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]" />
+                  <input type="number" value={appDraft.sort} onChange={(event) => setAppDraft(prev => ({ ...prev, sort: Number(event.target.value) || 1 }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]" />
                 </label>
                 <label className="block text-sm text-gray-700">启用状态
-                  <select value={appDraft.status} onChange={(event) => setAppDraft(prev => ({ ...prev, status: event.target.value as ManagedAppStatus }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]">
+                  <select value={appDraft.status} onChange={(event) => setAppDraft(prev => ({ ...prev, status: event.target.value as ManagedAppStatus }))} className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]">
                     <option value="启用">启用</option>
                     <option value="停用">停用</option>
                   </select>
@@ -2971,7 +2972,7 @@ function ApplicationManagement() {
                       setAppDraft(prev => ({ ...prev, range: value }));
                       if (value === '全员可用') setRangeTargetsDraft([]);
                     }}
-                    className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]"
+                    className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]"
                   >
                     <option value="全员可用">全员可用</option>
                     <option value="部分成员">部分成员</option>
@@ -2997,12 +2998,12 @@ function ApplicationManagement() {
                 </div>
               </div>
               <label className="mt-4 block text-sm text-gray-700">描述
-                <textarea value={appDraft.description} onChange={(event) => setAppDraft(prev => ({ ...prev, description: event.target.value }))} rows={3} className="mt-2 w-full resize-none rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#2f75b5]" />
+                <textarea value={appDraft.description} onChange={(event) => setAppDraft(prev => ({ ...prev, description: event.target.value }))} rows={3} className="mt-2 w-full resize-none rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#337AB7]" />
               </label>
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
               <button onClick={() => setEditorMode(null)} className="rounded border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50">取消</button>
-              <button onClick={saveAppDraft} className="rounded bg-[#2f75b5] px-4 py-2 font-medium text-white hover:bg-[#28669f]">保存</button>
+              <button onClick={saveAppDraft} className="rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">保存</button>
             </div>
           </div>
         </div>
@@ -3017,19 +3018,19 @@ function ApplicationManagement() {
             </div>
             <div className="space-y-4 text-sm text-gray-700">
               <label className="block">默认可见范围
-                <select className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]">
+                <select className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]">
                   <option>全员可用</option>
                   <option>继承应用组范围</option>
                   <option>默认不可见</option>
                 </select>
               </label>
-              <label className="flex items-center gap-3"><input type="checkbox" defaultChecked className="h-4 w-4 accent-[#2f75b5]" />允许个人收藏应用</label>
-              <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[#2f75b5]" />展示未授权应用入口</label>
-              <label className="flex items-center gap-3"><input type="checkbox" defaultChecked className="h-4 w-4 accent-[#2f75b5]" />应用停用后保留历史访问记录</label>
+              <label className="flex items-center gap-3"><input type="checkbox" defaultChecked className="h-4 w-4 accent-[#337AB7]" />允许个人收藏应用</label>
+              <label className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[#337AB7]" />展示未授权应用入口</label>
+              <label className="flex items-center gap-3"><input type="checkbox" defaultChecked className="h-4 w-4 accent-[#337AB7]" />应用停用后保留历史访问记录</label>
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button onClick={() => setRulesOpen(false)} className="rounded border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50">取消</button>
-              <button onClick={() => { setRulesOpen(false); showToast('管理规则已保存'); }} className="rounded bg-[#2f75b5] px-4 py-2 font-medium text-white hover:bg-[#28669f]">保存</button>
+              <button onClick={() => { setRulesOpen(false); showToast('管理规则已保存'); }} className="rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">保存</button>
             </div>
           </div>
         </div>
@@ -3044,20 +3045,6 @@ const documentTemplateRows = [
   { id: 'meeting-minutes', name: '会议纪要模板', category: '会议纪要', updater: getDemoPerson(15), updatedAt: '2026-06-14 11:05', description: '适用于项目会议、专题会议、经营分析会等纪要场景。', titleLevel: '小二主标题', lineHeight: '固定值 28 磅', letterSpacing: '标准' },
   { id: 'brief-blue', name: '工作简报模板', category: '工作简报', updater: getDemoPerson(16), updatedAt: '2026-06-12 09:30', description: '适用于周报简报、经营简报和阶段性工作汇报。', titleLevel: '二号主标题', lineHeight: '1.5 倍行距', letterSpacing: '标准' },
 ];
-
-function TemplatePreviewCard({ accent = 'bg-red-500' }: { accent?: string }) {
-  return (
-    <div className="rounded border border-gray-200 bg-gray-50 p-2">
-      <div className="relative mx-auto aspect-[4/3] w-full overflow-hidden rounded bg-white">
-        <div className={`absolute inset-x-0 top-0 h-1 ${accent}`} />
-        <div className="flex h-full flex-col items-center justify-center gap-2 text-gray-400">
-          <ImageIcon size={28} />
-          <span className="text-xs">预览图</span>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ===== PPT 模板管理 =====
 type PptTemplateRecord = {
@@ -3177,7 +3164,7 @@ function PptTemplateManagement() {
                     value={formName}
                     onChange={(event) => { setFormName(event.target.value); setFormError(''); }}
                     placeholder="请输入模板名称"
-                    className="h-9 w-full max-w-[360px] rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]"
+                    className="h-9 w-full max-w-[360px] rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]"
                   />
                 </div>
 
@@ -3186,7 +3173,7 @@ function PptTemplateManagement() {
                   <div className="flex-1 max-w-[360px]">
                     {formPackage ? (
                       <div className="flex items-center gap-3 rounded border border-gray-300 bg-gray-50 px-3 py-2">
-                        <FileArchive size={16} className="flex-shrink-0 text-[#2f75b5]" />
+                        <FileArchive size={16} className="flex-shrink-0 text-[#337AB7]" />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-medium text-gray-800">{formPackage}</div>
                           <div className="text-xs text-gray-400">.zip 压缩包</div>
@@ -3194,7 +3181,7 @@ function PptTemplateManagement() {
                         <button onClick={() => setFormPackage('')} className="flex-shrink-0 text-gray-400 hover:text-red-500"><X size={16} /></button>
                       </div>
                     ) : (
-                      <label className="flex h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded border border-dashed border-gray-300 bg-gray-50 hover:border-[#2f75b5] hover:bg-blue-50/30">
+                      <label className="flex h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded border border-dashed border-gray-300 bg-gray-50 hover:border-[#337AB7] hover:bg-blue-50/30">
                         <Upload size={18} className="text-gray-400" />
                         <span className="text-sm text-gray-500">上传模板压缩包（.zip）</span>
                         <input
@@ -3217,7 +3204,7 @@ function PptTemplateManagement() {
 
             <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
               <button onClick={() => setEditingTemplateId(null)} className="rounded border border-gray-300 bg-white px-5 py-2 text-gray-700 hover:bg-gray-50">取消</button>
-              <button onClick={handleSave} className="rounded bg-[#2f75b5] px-5 py-2 font-medium text-white hover:bg-[#28669f]">保存</button>
+              <button onClick={handleSave} className="rounded bg-[#337AB7] px-5 py-2 font-medium text-white hover:bg-[#5695C4]">保存</button>
             </div>
           </div>
         </div>
@@ -3247,11 +3234,11 @@ function PptTemplateManagement() {
               value={templateName}
               onChange={(event) => setTemplateName(event.target.value)}
               placeholder="请输入模板名称"
-              className="h-9 w-[min(18rem,calc(100vw-20rem))] min-w-0 rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]"
+              className="h-9 w-[min(18rem,calc(100vw-20rem))] min-w-0 rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]"
             />
           </label>
           <div className="ml-auto flex gap-2">
-            <button className="rounded bg-[#2f75b5] px-5 py-2 font-medium text-white hover:bg-[#28669f]">查询</button>
+            <button className="rounded bg-[#337AB7] px-5 py-2 font-medium text-white hover:bg-[#5695C4]">查询</button>
             <button onClick={() => setTemplateName('')} className="rounded border border-gray-300 bg-white px-5 py-2 text-gray-700 hover:bg-gray-50">重置</button>
           </div>
         </div>
@@ -3259,7 +3246,7 @@ function PptTemplateManagement() {
 
       <div className="p-5">
         <div className="bg-white p-5">
-          <button onClick={() => handleOpenEditor('__new__')} className="mb-4 inline-flex items-center gap-1.5 rounded bg-[#2f75b5] px-4 py-2 font-medium text-white hover:bg-[#28669f]">
+          <button onClick={() => handleOpenEditor('__new__')} className="mb-4 inline-flex items-center gap-1.5 rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">
             <Plus size={15} />
             新增模板
           </button>
@@ -3287,8 +3274,8 @@ function PptTemplateManagement() {
                     <td className="px-3 py-3 text-gray-600">{item.updater}</td>
                     <td className="px-3 py-3 text-gray-600">{item.updatedAt}</td>
                     <td className="px-3 py-3">
-                      <button onClick={() => handleOpenEditor(item.id)} className="mr-4 text-[#2f75b5] hover:underline">编辑</button>
-                      <button onClick={() => { setDeleteTarget(item); setDeleteAck(false); }} className="text-[#2f75b5] hover:underline">删除</button>
+                      <button onClick={() => handleOpenEditor(item.id)} className="mr-4 text-[#337AB7] hover:underline">编辑</button>
+                      <button onClick={() => { setDeleteTarget(item); setDeleteAck(false); }} className="text-[#337AB7] hover:underline">删除</button>
                     </td>
                   </tr>
                 ))}
@@ -3317,354 +3304,17 @@ function PptTemplateManagement() {
             <div className="px-6 py-5">
               <p className="text-sm leading-6 text-gray-600">请注意：删除后，使用该模板生成的 PPT 不受影响，但新建 PPT 将无法再选择「{deleteTarget.name}」模板。此操作不可逆。</p>
               <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                <input type="checkbox" checked={deleteAck} onChange={(event) => setDeleteAck(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#2f75b5]" />
+                <input type="checkbox" checked={deleteAck} onChange={(event) => setDeleteAck(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#337AB7]" />
                 <span>我已知晓此操作的风险，并确认要删除</span>
               </label>
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
               <button type="button" onClick={() => { setDeleteTarget(null); setDeleteAck(false); }} className="h-9 rounded border border-gray-300 bg-white px-4 text-sm text-gray-700 hover:bg-gray-50">取消</button>
-              <button type="button" disabled={!deleteAck} onClick={handleConfirmDelete} className="h-9 rounded bg-[#2f75b5] px-4 text-sm font-medium text-white hover:bg-[#28669f] disabled:cursor-not-allowed disabled:opacity-40">删除模板</button>
+              <button type="button" disabled={!deleteAck} onClick={handleConfirmDelete} className="h-9 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4] disabled:cursor-not-allowed disabled:opacity-40">删除模板</button>
             </div>
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function DocumentTemplateManagement() {
-  const [selectedId, setSelectedId] = useState(documentTemplateRows[0].id);
-  const selectedTemplate = documentTemplateRows.find(item => item.id === selectedId) || documentTemplateRows[0];
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">公文模板管理</h2>
-          <p className="mt-1 text-sm text-gray-500">维护 AI 公文生成时可选的模板样式、排版规则和预览信息。</p>
-        </div>
-        <button className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700">
-          <FileText size={16} />
-          新增模板
-        </button>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-          <div className="border-b border-gray-100 px-5 py-4">
-            <div className="text-base font-semibold text-gray-900">模板列表</div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-100 text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-medium text-gray-500">
-                <tr>
-                  <th className="px-5 py-3">模板名称</th>
-                  <th className="px-5 py-3">类别</th>
-                  <th className="px-5 py-3">更新人</th>
-                  <th className="px-5 py-3">更新时间</th>
-                  <th className="px-5 py-3 text-right">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 bg-white">
-                {documentTemplateRows.map((item) => (
-                  <tr
-                    key={item.id}
-                    className={`cursor-pointer transition-colors hover:bg-red-50/40 ${selectedId === item.id ? 'bg-red-50/60' : ''}`}
-                    onClick={() => setSelectedId(item.id)}
-                  >
-                    <td className="px-5 py-4 font-medium text-gray-900">{item.name}</td>
-                    <td className="px-5 py-4">
-                      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">{item.category}</span>
-                    </td>
-                    <td className="px-5 py-4 text-gray-600">{item.updater}</td>
-                    <td className="px-5 py-4 text-gray-500">{item.updatedAt}</td>
-                    <td className="px-5 py-4 text-right">
-                      <button
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setSelectedId(item.id);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                      >
-                        <Edit3 size={13} />
-                        编辑模板
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div key={selectedTemplate.id} className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <div className="text-base font-semibold text-gray-900">编辑模板</div>
-              <div className="mt-1 text-xs text-gray-400">{selectedTemplate.name}</div>
-            </div>
-            <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">{selectedTemplate.category}</span>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <div className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-700">
-                <ImageIcon size={15} className="text-gray-400" />
-                预览图
-              </div>
-              <TemplatePreviewCard accent={selectedTemplate.category === '通知' ? 'bg-red-500' : selectedTemplate.category === '工作简报' ? 'bg-blue-500' : 'bg-theme-500'} />
-            </div>
-
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-gray-700">模板描述</span>
-              <textarea
-                defaultValue={selectedTemplate.description}
-                rows={3}
-                className="w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm leading-5 text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-              />
-            </label>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-                  <Type size={14} className="text-gray-400" />
-                  title
-                </span>
-                <select
-                  defaultValue={selectedTemplate.titleLevel}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                >
-                  <option>二号主标题</option>
-                  <option>小二主标题</option>
-                  <option>三号一级标题</option>
-                  <option>三号二级标题</option>
-                  <option>四号正文标题</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-                  <AlignJustify size={14} className="text-gray-400" />
-                  行间距
-                </span>
-                <select
-                  defaultValue={selectedTemplate.lineHeight}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                >
-                  <option>固定值 26 磅</option>
-                  <option>固定值 28 磅</option>
-                  <option>28 磅</option>
-                  <option>1.5 倍行距</option>
-                </select>
-              </label>
-            </div>
-
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-gray-700">字间距</span>
-              <select
-                defaultValue={selectedTemplate.letterSpacing}
-                className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-              >
-                <option>标准</option>
-                <option>加宽 0.3 磅</option>
-                <option>加宽 0.5 磅</option>
-                <option>紧缩 0.2 磅</option>
-              </select>
-            </label>
-
-            <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
-              <button className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">取消</button>
-              <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">保存模板</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function DocumentTemplateManagementPages() {
-  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
-  const editingTemplate = documentTemplateRows.find(item => item.id === editingTemplateId) || documentTemplateRows[0];
-
-  if (editingTemplateId) {
-    return (
-      <div className="space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <button
-              onClick={() => setEditingTemplateId(null)}
-              className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-red-700"
-            >
-              <ChevronRight size={14} className="rotate-180" />
-              返回模板列表
-            </button>
-            <h2 className="text-2xl font-bold text-gray-900">编辑模板</h2>
-            <p className="mt-1 text-sm text-gray-500">{editingTemplate.name}</p>
-          </div>
-          <span className="w-fit rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700">{editingTemplate.category}</span>
-        </div>
-
-        <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-800">
-              <ImageIcon size={16} className="text-gray-400" />
-              预览图
-            </div>
-            <TemplatePreviewCard accent={editingTemplate.category === '通知' ? 'bg-red-500' : editingTemplate.category === '工作简报' ? 'bg-blue-500' : 'bg-theme-500'} />
-          </div>
-
-          <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 border-b border-gray-100 pb-4">
-              <div className="text-base font-semibold text-gray-900">模板信息</div>
-              <div className="mt-1 text-xs text-gray-400">调整后将影响 AI 公文生成时的模板选择与预览。</div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <label className="block lg:col-span-2">
-                <span className="mb-1 block text-sm font-medium text-gray-700">模板名称</span>
-                <input
-                  defaultValue={editingTemplate.name}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-gray-700">类别</span>
-                <select
-                  defaultValue={editingTemplate.category}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                >
-                  <option>通知</option>
-                  <option>党群</option>
-                  <option>会议纪要</option>
-                  <option>工作简报</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-                  <Type size={14} className="text-gray-400" />
-                  title
-                </span>
-                <select
-                  defaultValue={editingTemplate.titleLevel}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                >
-                  <option>二号主标题</option>
-                  <option>小二主标题</option>
-                  <option>三号一级标题</option>
-                  <option>三号二级标题</option>
-                  <option>四号正文标题</option>
-                </select>
-              </label>
-
-              <label className="block lg:col-span-2">
-                <span className="mb-1 block text-sm font-medium text-gray-700">模板描述</span>
-                <textarea
-                  defaultValue={editingTemplate.description}
-                  rows={4}
-                  className="w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm leading-5 text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-                  <AlignJustify size={14} className="text-gray-400" />
-                  行间距
-                </span>
-                <select
-                  defaultValue={editingTemplate.lineHeight}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                >
-                  <option>固定值 26 磅</option>
-                  <option>固定值 28 磅</option>
-                  <option>28 磅</option>
-                  <option>1.5 倍行距</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-gray-700">字间距</span>
-                <select
-                  defaultValue={editingTemplate.letterSpacing}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm text-gray-800 outline-none focus:border-red-200 focus:ring-2 focus:ring-red-100"
-                >
-                  <option>标准</option>
-                  <option>加宽 0.3 磅</option>
-                  <option>加宽 0.5 磅</option>
-                  <option>紧缩 0.2 磅</option>
-                </select>
-              </label>
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2 border-t border-gray-100 pt-4">
-              <button
-                onClick={() => setEditingTemplateId(null)}
-                className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
-              >
-                取消
-              </button>
-              <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">保存模板</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">公文模板管理</h2>
-          <p className="mt-1 text-sm text-gray-500">维护 AI 公文生成时可选的模板样式、排版规则和预览信息。</p>
-        </div>
-        <button className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700">
-          <FileText size={16} />
-          新增模板
-        </button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-        <div className="border-b border-gray-100 px-5 py-4">
-          <div className="text-base font-semibold text-gray-900">模板列表</div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-100 text-sm">
-            <thead className="bg-gray-50 text-left text-xs font-medium text-gray-500">
-              <tr>
-                <th className="px-5 py-3">模板名称</th>
-                <th className="px-5 py-3">类别</th>
-                <th className="px-5 py-3">更新人</th>
-                <th className="px-5 py-3">更新时间</th>
-                <th className="px-5 py-3 text-right">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 bg-white">
-              {documentTemplateRows.map((item) => (
-                <tr key={item.id} className="transition-colors hover:bg-red-50/40">
-                  <td className="px-5 py-4 font-medium text-gray-900">{item.name}</td>
-                  <td className="px-5 py-4">
-                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">{item.category}</span>
-                  </td>
-                  <td className="px-5 py-4 text-gray-600">{item.updater}</td>
-                  <td className="px-5 py-4 text-gray-500">{item.updatedAt}</td>
-                  <td className="px-5 py-4 text-right">
-                    <button
-                      onClick={() => setEditingTemplateId(item.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                    >
-                      <Edit3 size={13} />
-                      编辑模板
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 }
@@ -3678,7 +3328,7 @@ function AdminTabs({ active }: { active: string }) {
           key={`${tab}-${index}`}
           className={`flex h-10 items-center gap-2 border border-b-0 px-5 text-sm ${
             index === tabs.length - 1
-              ? 'bg-white text-[#2f75b5]'
+              ? 'bg-white text-[#337AB7]'
               : 'bg-white/80 text-gray-600'
           }`}
         >
@@ -3756,7 +3406,7 @@ function DocumentTemplateManagementConsole() {
                     </button>
                   </div>
                 ) : (
-                  <label className="flex w-full max-w-[200px] cursor-pointer flex-col items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 py-4 hover:border-[#2f75b5] hover:bg-blue-50/30">
+                  <label className="flex w-full max-w-[200px] cursor-pointer flex-col items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 py-4 hover:border-[#337AB7] hover:bg-blue-50/30">
                     <ImageIcon size={16} className="text-gray-400" />
                     <span className="mt-1 text-xs text-gray-500">上传预览图</span>
                     <input
@@ -3777,14 +3427,14 @@ function DocumentTemplateManagementConsole() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="w-24 text-right text-gray-700"><span className="text-red-500">*</span> 模板名称:</span>
                     <div className="relative w-full max-w-[520px]">
-                      <input defaultValue={editingTemplate.name} className="h-9 w-full rounded border border-gray-300 px-3 pr-8 outline-none focus:border-[#2f75b5]" />
+                      <input defaultValue={editingTemplate.name} className="h-9 w-full rounded border border-gray-300 px-3 pr-8 outline-none focus:border-[#337AB7]" />
                       <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">×</button>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="w-24 text-right text-gray-700"><span className="text-red-500">*</span> 类别:</span>
-                    <select defaultValue={editingTemplate.category} className="h-9 w-full max-w-56 rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]">
+                    <select defaultValue={editingTemplate.category} className="h-9 w-full max-w-56 rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]">
                       <option>通知</option>
                       <option>党群</option>
                       <option>会议纪要</option>
@@ -3804,7 +3454,7 @@ function DocumentTemplateManagementConsole() {
                               next[index] = { ...next[index], level: event.target.value };
                               setTitleRules(next);
                             }}
-                            className="h-9 w-28 rounded border border-gray-300 px-2 outline-none focus:border-[#2f75b5]"
+                            className="h-9 w-28 rounded border border-gray-300 px-2 outline-none focus:border-[#337AB7]"
                           >
                             <option>一级标题</option>
                             <option>二级标题</option>
@@ -3821,19 +3471,19 @@ function DocumentTemplateManagementConsole() {
                             }}
                             rows={1}
                             placeholder="要求描述"
-                            className="min-h-9 w-full max-w-[420px] resize-y rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#2f75b5]"
+                            className="min-h-9 w-full max-w-[420px] resize-y rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#337AB7]"
                           />
                           <button
                             onClick={handleAddTitleRule}
                             disabled={titleRules.length >= 5}
-                            className="flex h-6 w-6 items-center justify-center rounded-full border border-gray-500 text-lg leading-none text-gray-700 hover:border-[#2f75b5] hover:text-[#2f75b5] disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-300"
+                            className="flex h-6 w-6 items-center justify-center rounded-full border border-gray-500 text-lg leading-none text-gray-700 hover:border-[#337AB7] hover:text-[#337AB7] disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-300"
                           >
                             +
                           </button>
                           {index > 0 && (
                             <button
                               onClick={() => setTitleRules((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-                              className="flex h-6 w-6 items-center justify-center rounded-full border border-gray-500 text-lg leading-none text-gray-700 hover:border-[#2f75b5] hover:text-[#2f75b5]"
+                              className="flex h-6 w-6 items-center justify-center rounded-full border border-gray-500 text-lg leading-none text-gray-700 hover:border-[#337AB7] hover:text-[#337AB7]"
                             >
                               -
                             </button>
@@ -3848,7 +3498,7 @@ function DocumentTemplateManagementConsole() {
                     <div className="flex-1 max-w-[360px]">
                       {uploadedFile ? (
                         <div className="flex items-center gap-3 rounded border border-gray-300 bg-gray-50 px-3 py-2">
-                          <FileText size={16} className="text-[#2f75b5] flex-shrink-0" />
+                          <FileText size={16} className="text-[#337AB7] flex-shrink-0" />
                           <div className="flex-1 min-w-0">
                             <div className="truncate text-sm font-medium text-gray-800">{uploadedFile.name}</div>
                             <div className="text-xs text-gray-400">{(uploadedFile.size / 1024).toFixed(1)} KB</div>
@@ -3861,7 +3511,7 @@ function DocumentTemplateManagementConsole() {
                           </button>
                         </div>
                       ) : (
-                        <label className="flex h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded border border-dashed border-gray-300 bg-gray-50 hover:border-[#2f75b5] hover:bg-blue-50/30">
+                        <label className="flex h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded border border-dashed border-gray-300 bg-gray-50 hover:border-[#337AB7] hover:bg-blue-50/30">
                           <Upload size={18} className="text-gray-400" />
                           <span className="text-sm text-gray-500">上传 Word 模板</span>
                           <input
@@ -3880,13 +3530,13 @@ function DocumentTemplateManagementConsole() {
 
                   <div className="flex flex-wrap items-start gap-2">
                     <span className="mt-2 w-24 text-right text-gray-700">模板描述:</span>
-                    <textarea defaultValue={editingTemplate.description} rows={4} className="w-full max-w-[620px] resize-none rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#2f75b5]" />
+                    <textarea defaultValue={editingTemplate.description} rows={4} className="w-full max-w-[620px] resize-none rounded border border-gray-300 px-3 py-2 outline-none focus:border-[#337AB7]" />
                   </div>
                 </div>
 
                 <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
                   <button onClick={() => setEditingTemplateId(null)} className="rounded border border-gray-300 bg-white px-5 py-2 text-gray-700 hover:bg-gray-50">取消</button>
-                  <button className="rounded bg-[#2f75b5] px-5 py-2 font-medium text-white hover:bg-[#28669f]">保存</button>
+                  <button className="rounded bg-[#337AB7] px-5 py-2 font-medium text-white hover:bg-[#5695C4]">保存</button>
                 </div>
               </div>
             </div>
@@ -3894,7 +3544,7 @@ function DocumentTemplateManagementConsole() {
         </div>
 
         <div className="pb-7 pt-2 text-center text-xs text-gray-500">
-          吉祥航空　如意到家
+          吉祥航空{'\u3000'}如意到家
           <div className="mt-1">Copyright © 2026 吉祥航空版权所有</div>
         </div>
       </div>
@@ -3916,11 +3566,11 @@ function DocumentTemplateManagementConsole() {
               value={templateName}
               onChange={(event) => setTemplateName(event.target.value)}
               placeholder="请输入模板名称"
-              className="h-9 w-[min(18rem,calc(100vw-20rem))] min-w-0 rounded border border-gray-300 px-3 outline-none focus:border-[#2f75b5]"
+              className="h-9 w-[min(18rem,calc(100vw-20rem))] min-w-0 rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]"
             />
           </label>
           <div className="ml-auto flex gap-2">
-            <button className="rounded bg-[#2f75b5] px-5 py-2 font-medium text-white hover:bg-[#28669f]">查询</button>
+            <button className="rounded bg-[#337AB7] px-5 py-2 font-medium text-white hover:bg-[#5695C4]">查询</button>
             <button onClick={() => setTemplateName('')} className="rounded border border-gray-300 bg-white px-5 py-2 text-gray-700 hover:bg-gray-50">重置</button>
           </div>
         </div>
@@ -3928,7 +3578,7 @@ function DocumentTemplateManagementConsole() {
 
       <div className="p-5">
         <div className="bg-white p-5">
-          <button onClick={() => handleOpenTemplateEditor('__new__')} className="mb-4 inline-flex items-center gap-1.5 rounded bg-[#2f75b5] px-4 py-2 font-medium text-white hover:bg-[#28669f]">
+          <button onClick={() => handleOpenTemplateEditor('__new__')} className="mb-4 inline-flex items-center gap-1.5 rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">
             <Plus size={15} />
             新增模板
           </button>
@@ -3951,8 +3601,8 @@ function DocumentTemplateManagementConsole() {
                   <td className="px-3 py-3 text-gray-600">{item.updater}</td>
                   <td className="px-3 py-3 text-gray-600">{item.updatedAt}</td>
                   <td className="px-3 py-3">
-                    <button onClick={() => handleOpenTemplateEditor(item.id)} className="mr-4 text-[#2f75b5] hover:underline">编辑</button>
-                    <button className="text-[#2f75b5] hover:underline">删除</button>
+                    <button onClick={() => handleOpenTemplateEditor(item.id)} className="mr-4 text-[#337AB7] hover:underline">编辑</button>
+                    <button className="text-[#337AB7] hover:underline">删除</button>
                   </td>
                 </tr>
               ))}
@@ -3968,7 +3618,7 @@ function DocumentTemplateManagementConsole() {
       </div>
 
       <div className="pb-7 pt-2 text-center text-xs text-gray-500">
-        吉祥航空　如意到家
+        吉祥航空{'\u3000'}如意到家
         <div className="mt-1">Copyright © 2026 吉祥航空版权所有</div>
       </div>
     </div>
@@ -4047,7 +3697,7 @@ export default function Admin() {
       {items.map(sub => (
         <button key={sub.id} onClick={() => handleNestedMenuClick(sub)}
           className="p-6 rounded-xl border border-gray-100 bg-white text-left hover:border-blue-200 hover:shadow-md cursor-pointer transition-all">
-          <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center mb-3 text-[#2f75b5]">{sub.icon}</div>
+          <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center mb-3 text-[#337AB7]">{sub.icon}</div>
           <div className="font-medium text-gray-900">{sub.label}</div>
           {sub.children?.length && <div className="mt-2 text-xs text-gray-400">{sub.children.map(child => child.label).join(' / ')}</div>}
         </button>
@@ -4137,7 +3787,7 @@ export default function Admin() {
           <div className="flex items-center gap-4">
             <button
               onClick={() => navigate('/pc_client/enterprise')}
-              className="inline-flex items-center gap-1.5 rounded border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:border-[#2f75b5] hover:text-[#2f75b5]"
+              className="inline-flex items-center gap-1.5 rounded border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:border-[#337AB7] hover:text-[#337AB7]"
             >
               <LayoutDashboard size={15} />
               回到门户
@@ -4289,50 +3939,6 @@ export default function Admin() {
                   {activeSubMenu === 'portal-feedback' && <FeedbackManagement />}
                   {activeSubMenu === 'business-admin' && <ContentPlaceholder title="业务系统管理" icon="📁" />}
                   {activeSubMenu === 'theme-admin' && <ContentPlaceholder title="主题装扮管理" icon="🎨" />}
-                </div>
-              )}
-
-              {/* 安全管理子页面 */}
-              {activeMenu === 'security' && (
-                <div>
-                  {!activeSubMenu && (
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-                      <h2 className="text-xl font-bold text-gray-900 mb-6">安全管理</h2>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {menuItems.find(m => m.id === 'security')?.children?.map(sub => (
-                          <div key={sub.id} onClick={() => setActiveSubMenu(sub.id)}
-                            className="p-6 rounded-xl border border-gray-100 hover:border-green-200 hover:shadow-md cursor-pointer transition-all">
-                            <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center mb-3">{sub.icon}</div>
-                            <div className="font-medium text-gray-900">{sub.label}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {activeSubMenu === 'security-log' && <ContentPlaceholder title="操作日志" icon="📋" />}
-                  {activeSubMenu === 'security-audit' && <ContentPlaceholder title="安全审计" icon="🔍" />}
-                </div>
-              )}
-
-              {/* 版本管理子页面 */}
-              {activeMenu === 'version' && (
-                <div>
-                  {!activeSubMenu && (
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-                      <h2 className="text-xl font-bold text-gray-900 mb-6">版本管理</h2>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {menuItems.find(m => m.id === 'version')?.children?.map(sub => (
-                          <div key={sub.id} onClick={() => setActiveSubMenu(sub.id)}
-                            className="p-6 rounded-xl border border-gray-100 hover:border-purple-200 hover:shadow-md cursor-pointer transition-all">
-                            <div className="w-10 h-10 bg-purple-50 rounded-lg flex items-center justify-center mb-3">{sub.icon}</div>
-                            <div className="font-medium text-gray-900">{sub.label}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {activeSubMenu === 'version-list' && <VersionManagement view="list" />}
-                  {activeSubMenu === 'version-release' && <VersionManagement view="release" />}
                 </div>
               )}
 
