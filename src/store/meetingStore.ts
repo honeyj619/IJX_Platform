@@ -76,7 +76,7 @@ export interface CalendarEventRecord {
   participants?: EventParticipant[];
   /** 会议室纯房号（如 '6404'） */
   room?: string;
-  /** 会议类型（部门级 / 处室级） */
+  /** 会议类型级别（处室级 / 部门级 / 公司级） */
   meetingLevel?: string;
   reminder?: string;
   repeatRule?: string;
@@ -110,6 +110,8 @@ export interface ScheduleMeetingDraft {
   repeatRule?: string;
   reminder?: string;
   description?: string;
+  /** 会议类型级别（处室级 / 部门级 / 公司级） */
+  meetingType?: string;
   createMeeting: boolean;
   source?: 'center' | 'calendar';
 }
@@ -185,6 +187,8 @@ export interface MeetingRecord {
   reminder?: string;
   repeatRule?: string;
   repeatEndDate?: string;
+  /** 会议类型级别（处室级 / 部门级 / 公司级） */
+  meetingLevel?: string;
   description?: string;
   /** 线下或混合会议的扫码签到规则 */
   checkInRule?: string;
@@ -222,10 +226,10 @@ const demoSummary: MeetingSummary = {
 
 const defaultMeetings: MeetingRecord[] = [
   {
-    id: 'meeting-q4-planning', meetingNo: '418 919 635', title: 'Q4 产品规划讨论会', organizer: getDemoPerson(1),
+    id: 'meeting-q4-planning', meetingNo: '418 919 635', title: 'Q4 产品规划讨论会', organizer: getDemoPerson(1), meetingLevel: '部门级',
     participants: [MAIN_USER_NAME, getDemoPerson(1), getDemoPerson(7), getDemoPerson(11)], scheduledStart: '2026-10-30 14:00',
     scheduledEnd: '2026-10-30 15:30', actualStart: '2026-10-30 14:02', status: 'ongoing', source: 'calendar', recordingIds: [], onlineMeetingType: 'ruyi',
-    onlineStarted: true, roomOpened: false,
+    reminder: '提前15分钟', repeatRule: '不重复', onlineStarted: true, roomOpened: false,
     participantStatus: {
       [getDemoPerson(1)]: { response: 'accepted', checkedInAt: '2026-10-30 14:02', checkInMethod: 'online' },
       [MAIN_USER_NAME]: { response: 'accepted', checkedInAt: '2026-10-30 14:02', checkInMethod: 'online' },
@@ -235,19 +239,20 @@ const defaultMeetings: MeetingRecord[] = [
   },
   // ===== 本轮演示数据：本人发起进行中（线上会议尚未发起 → 展示"发起会议"）=====
   {
-    id: 'meeting-demo-ongoing-mine', meetingNo: '617 208 534', title: '月度经营分析会', organizer: MAIN_USER_NAME,
+    id: 'meeting-demo-ongoing-mine', meetingNo: '617 208 534', title: '月度经营分析会', organizer: MAIN_USER_NAME, meetingLevel: '部门级',
     participants: [MAIN_USER_NAME, getDemoPerson(2), getDemoPerson(7), getDemoPerson(11)],
     scheduledStart: '2026-11-04 09:30', scheduledEnd: '2026-11-04 10:30', actualStart: '2026-11-04 09:31',
     status: 'ongoing', source: 'center', recordingIds: [], onlineMeetingType: 'ruyi', creator: MAIN_USER_NAME,
     onlineStarted: false, roomOpened: false,
   },
   {
-    id: 'meeting-weekly-sync', meetingNo: '204 365 818', title: '工作门户体验优化周会', organizer: MAIN_USER_NAME,
+    id: 'meeting-weekly-sync', meetingNo: '204 365 818', title: '工作门户体验优化周会', organizer: MAIN_USER_NAME, meetingLevel: '处室级',
     participants: [MAIN_USER_NAME, getDemoPerson(3), getDemoPerson(8)], scheduledStart: '2026-10-31 10:00', scheduledEnd: '2026-10-31 11:00',
     status: 'scheduled', source: 'calendar', recordingIds: [], location: '6407 会议室', roomId: '6407', onlineMeetingType: 'ruyi',
+    reminder: '提前15分钟', repeatRule: '不重复',
   },
   {
-    id: 'meeting-architecture', meetingNo: '119 764 294', title: '技术架构评审会', organizer: getDemoPerson(7),
+    id: 'meeting-architecture', meetingNo: '119 764 294', title: '技术架构评审会', organizer: getDemoPerson(7), meetingLevel: '公司级',
     participants: [MAIN_USER_NAME, getDemoPerson(7), getDemoPerson(11), getDemoPerson(4), getDemoPerson(9)], scheduledStart: '2026-10-28 10:00',
     scheduledEnd: '2026-10-28 11:20', actualStart: '2026-10-28 10:01', actualEnd: '2026-10-28 11:18', duration: 4620,
     status: 'ended', source: 'calendar', recordingIds: ['recording-architecture-main', 'recording-architecture-backup'], location: '公司第一会议室', roomId: '6502', onlineMeetingType: 'none',
@@ -266,7 +271,7 @@ const defaultMeetings: MeetingRecord[] = [
   },
   // ===== 本轮演示数据：本人发起待开始（可取消/可修改）=====
   {
-    id: 'meeting-demo-cancellable', meetingNo: '356 780 129', title: '新产品发布会筹备会', organizer: MAIN_USER_NAME,
+    id: 'meeting-demo-cancellable', meetingNo: '356 780 129', title: '新产品发布会筹备会', organizer: MAIN_USER_NAME, meetingLevel: '处室级',
     participants: [MAIN_USER_NAME, getDemoPerson(3), getDemoPerson(5), getDemoPerson(9)],
     scheduledStart: '2026-11-05 14:00', scheduledEnd: '2026-11-05 15:00', status: 'scheduled', source: 'center',
     recordingIds: [], location: '6404 会议室', roomId: '6404', onlineMeetingType: 'ruyi', creator: MAIN_USER_NAME,
@@ -568,10 +573,14 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
         date: draft.date,
         title: draft.title,
         type: shouldCreateMeeting ? 'meeting' : 'other',
+        category: shouldCreateMeeting ? 'meeting' : 'personal',
         startTime: draft.startTime,
         endTime: draft.endTime,
         location: draft.location,
         meetingId,
+        meetingLevel: draft.meetingType,
+        organizer: draft.organizer,
+        creator: draft.organizer,
       };
       const calendarEvents = [calendarEvent, ...state.calendarEvents];
       let meetings = state.meetings;
@@ -594,6 +603,7 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
           roomId: draft.roomId,
           roomBookingId,
           location: draft.location,
+          meetingLevel: draft.meetingType,
           recordingIds: [],
         };
         meetings = [createdMeeting, ...meetings];
@@ -680,11 +690,12 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
       location: draft.location,
       reminder: draft.reminder,
       repeatRule: draft.repeatRule,
+      meetingLevel: draft.meetingType,
       description: draft.description,
     } : meeting);
     // 同步日历事件
     const calendarEvents = state.calendarEvents.map((event) => event.meetingId === id ? {
-      ...event, date: draft.date, title: draft.title, startTime: draft.startTime, endTime: draft.endTime, location: draft.location,
+      ...event, date: draft.date, title: draft.title, startTime: draft.startTime, endTime: draft.endTime, location: draft.location, meetingLevel: draft.meetingType,
     } : event);
     // 同步会议室占用：删旧建新
     let roomBookings = state.roomBookings.filter((booking) => booking.meetingId !== id);

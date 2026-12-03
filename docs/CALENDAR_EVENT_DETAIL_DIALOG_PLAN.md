@@ -39,6 +39,8 @@
 - `src/components/MeetingDetailDialog.tsx` 是**会议中心**的富详情弹框（签到/参会统计/录制/RTC），样式与参考图不同，与本方案职责不同。
 - `CalendarEventRecord`（[meetingStore.ts](<D:\WorkBuddy_Workspace\IJX_Platform\src\store\meetingStore.ts>#L17-L26)）只有 `id/date/title/type/startTime/endTime/location/meetingId`，缺详情字段。
 
+> **2026-12-04 修订（已实施）**：详情骨架已抽为通用组件 `src/components/detail/ScheduleDetailDialog.tsx`（头部标题/状态标签/时间行/操作区 + 召集人创建人 + 参与者头像网格 + 字段行 + 描述 + 自定义区块 + 底部操作）。`CalendarEventDetailDialog` 与 `MeetingDetailDialog`（会议中心）均改为复用该骨架，会议详情只叠加状态说明、参会统计、录制文件与受邀回复/入会底部动作。上文 §1.1 与 §1.3 中「`MeetingDetailDialog` 不动 / 基础信息区未来抽取」的表述作废。
+
 ### 1.2 本期范围
 
 1. 新增 `CalendarEventDetailDialog`：按**日程类别**渲染，本轮只接入 3 类——个人日程、会议、休假（含子类型「因公外出」）。

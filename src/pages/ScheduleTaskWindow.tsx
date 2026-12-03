@@ -135,6 +135,7 @@ export default function ScheduleTaskWindow() {
       endTime: meeting.scheduledEnd.slice(11, 16),
       repeatRule: meeting.repeatRule ?? '不重复',
       reminder: meeting.reminder ?? '提前15分钟',
+      meetingType: meeting.meetingLevel ?? '',
       onlineMeetingType: meeting.onlineMeetingType ?? 'none',
       externalMeetingUrl: meeting.externalMeetingUrl ?? '',
       roomId: meeting.roomId ?? '',
@@ -148,6 +149,7 @@ export default function ScheduleTaskWindow() {
       startTime: calendarEvent.startTime ?? '10:00',
       endTime: calendarEvent.endTime ?? '11:00',
       location: calendarEvent.location ?? '',
+      meetingType: calendarEvent.meetingLevel ?? '',
     };
     return createBaseDraft(mode, search);
   // 初始快照不随跨窗口同步变化，避免覆盖正在编辑的内容
@@ -260,12 +262,13 @@ export default function ScheduleTaskWindow() {
       location: draft.roomId ? `${selectedRoom?.name ?? `${draft.roomId} 会议室`}` : (draft.location.trim() || undefined),
       repeatRule: repeatMode === 'custom' ? getCustomRepeatLabel() : repeatMode,
       reminder: draft.reminder,
+      meetingType: draft.meetingType || undefined,
       description: draft.description.trim() || undefined,
       createMeeting: draft.onlineMeetingType !== 'none' || Boolean(draft.roomId),
       source: mode === 'meeting' ? 'center' : 'calendar',
     };
     if (meetingId && meeting) modifyMeeting(meetingId, payload);
-    else if (eventId && calendarEvent) updateCalendarEvent(eventId, { title: payload.title, date: payload.date, startTime: payload.startTime, endTime: payload.endTime, location: payload.location });
+    else if (eventId && calendarEvent) updateCalendarEvent(eventId, { title: payload.title, date: payload.date, startTime: payload.startTime, endTime: payload.endTime, location: payload.location, meetingLevel: draft.meetingType || undefined });
     else createSchedule(payload);
     setSavedSnapshot(JSON.stringify(draft));
     setSuccessText(meetingId || eventId ? '日程已更新，相关页面已同步' : '日程已创建，相关页面已同步');
@@ -282,7 +285,7 @@ export default function ScheduleTaskWindow() {
   };
 
   return (
-    <TaskWindowShell title={meetingId || eventId ? '编辑日程' : '创建日程'} isDirty={isDirty} onClose={requestClose}>
+    <TaskWindowShell title={meetingId || eventId ? (mode === 'meeting' ? '编辑会议' : '编辑日程') : (mode === 'meeting' ? '预定会议' : '创建日程')} isDirty={isDirty} onClose={requestClose}>
       <div className="task-window-grid">
         <section data-requirement-id="ruyi-meetings-schedule" className="flex min-h-0 flex-col overflow-hidden rounded-[16px] bg-white shadow-[0_1px_3px_rgba(48,49,51,.06)] dark:!bg-[#141414]">
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
@@ -355,6 +358,17 @@ export default function ScheduleTaskWindow() {
                       <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#909399]" />
                     </div>
                   </Field>
+                  <Field label="会议类型">
+                    <div className="relative">
+                      <select value={draft.meetingType} onChange={(event) => setDraft({ ...draft, meetingType: event.target.value })} className="field-control appearance-none pr-9">
+                        <option value="">请选择会议类型</option>
+                        <option>处室级</option>
+                        <option>部门级</option>
+                        <option>公司级</option>
+                      </select>
+                      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#909399]" />
+                    </div>
+                  </Field>
                 </div>
 
                 <Field label="会议方式">
@@ -375,7 +389,7 @@ export default function ScheduleTaskWindow() {
                   </div>
                   {draft.onlineMeetingType === 'ruyi' && (
                     <div className="mt-2 flex items-center gap-2 rounded-lg bg-theme-50 px-3 py-2 text-xs text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
-                      <Info size={14} /> 保存日程后自动生成会议号和入会链接
+                      <Info size={14} /> {mode === 'meeting' ? '保存后自动生成会议号和入会链接' : '保存日程后自动生成会议号和入会链接'}
                     </div>
                   )}
                   {draft.onlineMeetingType === 'external' && (
