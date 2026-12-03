@@ -1862,10 +1862,10 @@ export default function Personal_Enterprise() {
         {link.iconUrl ? (
           <img src={link.iconUrl} alt={card.name} className="h-12 w-12 rounded-xl object-cover" />
         ) : (
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-pink-700 text-white"><ChevronRight size={22} /></span>
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-theme-600 text-white"><ChevronRight size={22} /></span>
         )}
         <span className="min-w-0">
-          <span className="block truncate text-lg font-bold text-gray-800 group-hover/link:text-pink-700">{card.name}</span>
+          <span className="block truncate text-lg font-bold text-gray-800 group-hover/link:text-theme-700">{card.name}</span>
           <span className="mt-1 block truncate text-sm text-gray-500">{link.description || '应用入口'}</span>
         </span>
         {link.detailUrl && (
@@ -2853,7 +2853,7 @@ export default function Personal_Enterprise() {
               <div>
                 <h2 className="text-lg font-bold text-gray-900">{activeDialog === 'cardRequest' ? '申请卡片' : '申请功能入口'}</h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  {activeDialog === 'cardRequest' ? '提交后由管理员审批，通过后可在「添加卡片」中勾选' : '提交后将发起需求申请流程'}
+                  {activeDialog === 'cardRequest' ? '提交后由管理员审批，通过后直接展示在个人门户' : '提交后将发起需求申请流程'}
                 </p>
               </div>
               <button onClick={requestCloseDialog} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
@@ -3024,7 +3024,7 @@ export default function Personal_Enterprise() {
               {myCardRequests.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-gray-200 px-6 py-10 text-center">
                   <p className="text-sm font-medium text-gray-700">暂无申请记录</p>
-                  <p className="mt-1 text-xs text-gray-500">点击右上角「申请卡片」提交你需要的卡片，管理员审批通过后即可在「添加卡片」中勾选。</p>
+                  <p className="mt-1 text-xs text-gray-500">点击右上角「申请卡片」提交你需要的卡片，审批通过后直接展示在个人门户，可在「编辑布局」中隐藏或调整位置。</p>
                 </div>
               ) : myCardRequests.map(request => {
                 const state = getMyRequestState(request);
@@ -5096,7 +5096,8 @@ function PortalCardShell({ card, actions, children }: {
   const spanClass = card.id === 'stats' || card.id === 'documents'
     ? 'md:col-span-2 xl:col-span-8'
     : 'md:col-span-1 xl:col-span-4';
-  const hideOuterTitle = card.id === 'stats'; // 数据统计区不属单一卡片，标题由内部承载
+  // stats 是组合区、link 卡片自身已带标题与描述，外层不再重复渲染标题行
+  const hideOuterTitle = card.id === 'stats' || card.id === 'link';
 
   return (
     <div data-portal-card-id={cardKey(card)} className={`${spanClass} group/card relative`}>

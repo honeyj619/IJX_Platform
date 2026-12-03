@@ -105,8 +105,8 @@ export const PC_CARDS_EVENT = 'ijx-pc-workbench-cards-change';
 
 const canUseStorage = () => typeof window !== 'undefined' && Boolean(window.localStorage);
 
-/** 当前时间：YYYY-MM-DD HH:mm（原型统一格式） */
-const nowText = (): string => {
+/** 当前时间：YYYY-MM-DD HH:mm（原型统一格式；后台编辑留痕复用同一格式） */
+export const nowText = (): string => {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -331,7 +331,8 @@ export const submitCardRequest = (input: CardRequestInput, applicant: string): {
     rangeTargets: [],
     entryUrl: input.entryUrl.trim(),
     detailUrl: input.detailUrl?.trim() ?? '',
-    defaultVisible: false,
+    // 上架即展示：审批通过与后台上架都不再走「默认隐藏 + 用户手动添加」
+    defaultVisible: true,
     enabled: false,
     sort: nextSort,
     approvalStatus: 'pending',
@@ -348,7 +349,7 @@ export const submitCardRequest = (input: CardRequestInput, applicant: string): {
   return { ok: true, id: card.id };
 };
 
-/** 后台通过：上架但不默认展示，只进「编辑布局 → 添加卡片」，并向申请人推送一条「i吉祥」应用消息 */
+/** 后台通过：直接上架并展示在个人门户，并向申请人推送一条「i吉祥」应用消息 */
 export const approvePcCard = (id: string, approver = PC_CARD_ADMIN_NAME): void => {
   const time = nowText();
   const cards = getPcCards();
@@ -361,7 +362,7 @@ export const approvePcCard = (id: string, approver = PC_CARD_ADMIN_NAME): void =
       ...card,
       approvalStatus: 'approved' as const,
       enabled: true,
-      defaultVisible: false,
+      defaultVisible: true,
       sort,
       approver,
       approvedAt: time,
@@ -373,7 +374,7 @@ export const approvePcCard = (id: string, approver = PC_CARD_ADMIN_NAME): void =
   persist(next);
   // 状态更新之外再给申请人一条应用消息（文案含卡片名与后续操作指引）
   pushAppNotice({
-    text: `你申请的卡片「${target.title}」已通过审批，可在「编辑布局 → 添加卡片」中勾选使用。`,
+    text: `你申请的卡片「${target.title}」已通过审批，已直接展示在个人门户；如需调整位置或隐藏，可在「编辑布局」中操作。`,
   });
 };
 
@@ -393,6 +394,12 @@ export const rejectPcCard = (id: string, reason: string, approver = PC_CARD_ADMI
     }
     : card));
   persist(next);
+  const target = next.find(card => card.id === id);
+  if (target && target.approvalSource === 'client') {
+    pushAppNotice({
+      text: `你申请的卡片「${target.title}」未通过审批。驳回原因：${trimmed}。可修改后在「编辑布局 → 卡片申请」中重新提交。`,
+    });
+  }
 };
 
 /** 客户端重新提交被驳回的申请：复用同 id，清空审批留痕 */
@@ -403,7 +410,7 @@ export const resubmitPcCard = (id: string): void => {
       ...card,
       approvalStatus: 'pending' as const,
       enabled: false,
-      defaultVisible: false,
+      defaultVisible: true,
       submittedAt: time,
       approver: undefined,
       approvedAt: undefined,
@@ -418,11 +425,19 @@ export const resubmitPcCard = (id: string): void => {
 /** 后台停用/启用：只动上架状态，不写原因、不改审批结论 */
 export const setPcCardEnabled = (id: string, enabled: boolean, operator = PC_CARD_ADMIN_NAME): void => {
   const time = nowText();
-  const next = getPcCards().map(card => (card.id === id
+  const cards = getPcCards();
+  const before = cards.find(card => card.id === id);
+  const next = cards.map(card => (card.id === id
     && (card.approvalStatus === 'none' || card.approvalStatus === 'approved')
     ? { ...card, enabled, statusChangedAt: time, statusChangedBy: operator }
     : card));
   persist(next);
+  // 停用后卡片会立即从门户移除，需要返回申请人一条状态通知（重复点停用不重复推送）
+  if (before && !enabled && before.enabled && before.approvalSource === 'client') {
+    pushAppNotice({
+      text: `你申请的卡片「${before.title}」已停用，已从个人门户移除。如需恢复，请联系管理员。`,
+    });
+  }
 };
 
 /** 申请人可见的申请记录：客户端来源、本人提交，按提交时间倒序 */
