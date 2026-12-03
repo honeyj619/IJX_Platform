@@ -10,6 +10,12 @@ import {
   subscribePcCards,
   canUserAccessCard,
   findTemplate,
+  getMyCardRequests,
+  submitCardRequest,
+  resubmitPcCard,
+  deletePcCard,
+  getMyRequestState,
+  type MyCardRequestState,
   type PcWorkbenchCardConfig,
   type UserAccessContext,
 } from '../data/pcWorkbenchCards';
@@ -32,11 +38,30 @@ interface CardConfig {
   order: number;
   /** 目录卡片引用（组件卡=componentKey；应用入口卡=pc-card id，用 CardType 'link' 渲染） */
   catalogId?: string;
+  /**
+   * 偏好唯一键：组件卡=componentKey（兼容旧偏好），应用入口卡=目录卡片 id。
+   * link 卡的 id 固定为 'link'，直接用它做键会让多张 link 卡勾选/排序互相串号。
+   */
+  prefKey?: string;
   /** 应用入口卡片配置（仅 link 卡） */
   linkCard?: { entryUrl: string; detailUrl?: string; iconUrl?: string; description: string };
   /** 后台覆盖的标题/图标（组件卡） */
   override?: { title: string; iconUrl?: string; detailUrl?: string };
 }
+
+/** 页面内卡片身份键（无 prefKey 时回退到 id，兼容 initialCards 等本地卡片） */
+const cardKey = (card: CardConfig): string => card.prefKey ?? card.id;
+
+/** 编辑布局「应用卡片」区展示的内置组件卡（link 卡单独按 id === 'link' 放行） */
+const BASE_APP_CARD_IDS: CardType[] = ['documents', 'calendar', 'systems', 'officeApps', 'duty', 'courses'];
+
+/** 「我的申请」四态徽标（与后台列表同一套语义色） */
+const MY_REQUEST_STATE_META: Record<MyCardRequestState, { label: string; className: string }> = {
+  pending: { label: '待审批', className: 'bg-amber-50 text-amber-700' },
+  approved: { label: '已通过', className: 'bg-emerald-50 text-emerald-700' },
+  disabled: { label: '已停用', className: 'bg-gray-100 text-gray-500' },
+  rejected: { label: '已驳回', className: 'bg-red-50 text-red-700' },
+};
 
 type System = {
   id: string;
@@ -50,7 +75,7 @@ type System = {
 };
 
 type StatKey = 'approval' | 'revenue' | 'todo' | 'progress';
-type DialogType = 'dataCardConfig' | 'todoSources' | 'newTodo' | 'commonSystems' | 'commonFeatures' | 'cardRequest' | 'featureRequest' | null;
+type DialogType = 'dataCardConfig' | 'todoSources' | 'newTodo' | 'commonSystems' | 'commonFeatures' | 'cardRequest' | 'cardRequests' | 'featureRequest' | null;
 type PersonalView = 'dashboard' | 'dataCardDetail' | 'todo' | 'workItemBoard' | 'itemCreate' | 'itemDetail' | 'taskDetail' | 'taskCreate' | 'reportSubmit' | 'evaluationSubmit';
 type WorkItemReturnView = 'todo' | 'workItemBoard' | 'itemDetail' | 'taskDetail';
 type WorkItemCreateReturnView = 'todo' | 'workItemBoard';
@@ -719,6 +744,7 @@ export default function Personal_Enterprise() {
   useEffect(() => subscribePcCards(() => {
     setPcCardCatalog(getPcCards());
     setCards(buildCardsFromCatalog(getPcCards()));
+    setMyCardRequests(getMyCardRequests(MAIN_USER_NAME));
   }), []);
 
   // 当前用户访问上下文（人员 ID + 部门路径 + 用户组展开）
@@ -738,7 +764,11 @@ export default function Personal_Enterprise() {
     const preference = readCardPreference();
     const context = buildAccessContext();
     return catalog
-      .filter(card => card.enabled && canUserAccessCard(card, context))
+      // 展示门禁：仅「已通过 / 无需审批」且已上架（enabled）的卡片进入门户；
+      // 待审批/已驳回/已停用的卡片不进「添加卡片」，停用后由此自动移除
+      .filter(card => (card.approvalStatus === 'approved' || card.approvalStatus === 'none')
+        && card.enabled
+        && canUserAccessCard(card, context))
       .map(card => {
         // 偏好键：组件卡=componentKey（旧偏好兼容）；应用入口卡=卡片 ID
         const prefKey = card.kind === 'component' ? card.componentKey : card.id;
@@ -752,6 +782,7 @@ export default function Personal_Enterprise() {
             visible: pref ? pref.visible : card.defaultVisible,
             order: pref ? pref.order : card.sort - 1,
             catalogId: card.id,
+            prefKey,
             override: { title: card.title, iconUrl: card.iconUrl || undefined, detailUrl: card.detailUrl || undefined },
             __catalogDetail__: card.detailUrl || undefined,
           } as CardConfig & { __catalogDetail__?: string };
@@ -763,6 +794,7 @@ export default function Personal_Enterprise() {
           visible: pref ? pref.visible : card.defaultVisible,
           order: pref ? pref.order : card.sort - 1,
           catalogId: card.id,
+          prefKey,
           linkCard: { entryUrl: card.entryUrl, detailUrl: card.detailUrl || undefined, iconUrl: card.iconUrl || undefined, description: card.description },
         } as CardConfig;
       })
@@ -809,6 +841,14 @@ export default function Personal_Enterprise() {
     featureType: '功能入口',
     domain: '管理',
   });
+  /** 我的卡片申请记录（客户端来源 + 本人提交），随卡片目录变更实时刷新 */
+  const [myCardRequests, setMyCardRequests] = useState(() => getMyCardRequests(MAIN_USER_NAME));
+  /** 表单脏数据保护：待确认关闭申请表单 */
+  const [discardRequestConfirm, setDiscardRequestConfirm] = useState(false);
+  /** 撤回申请二次确认 */
+  const [withdrawRequestId, setWithdrawRequestId] = useState<string | null>(null);
+  /** 重新提交二次确认 */
+  const [resubmitRequestId, setResubmitRequestId] = useState<string | null>(null);
   const [dataCardDisplayCounts, setDataCardDisplayCounts] = useState<Record<StatKey, number>>(() => {
     const saved = localStorage.getItem('dataCardDisplayCounts');
     if (saved) {
@@ -983,9 +1023,10 @@ export default function Personal_Enterprise() {
     window.setTimeout(() => setToastMessage(null), 1800);
   }, []);
 
-  // 保存卡片配置
+  // 保存卡片配置：只落偏好三元组（id/visible/order），避免把 JSX 与 'link' 重复键写进本地存储
   useEffect(() => {
-    localStorage.setItem('dashboardCards', JSON.stringify(cards));
+    const preference = cards.map((card, index) => ({ id: cardKey(card), visible: card.visible, order: index }));
+    localStorage.setItem('dashboardCards', JSON.stringify(preference));
   }, [cards]);
 
   // 保存系统选择
@@ -1020,10 +1061,10 @@ export default function Personal_Enterprise() {
     localStorage.setItem(defaultFeaturePresetKey, '1');
   }, [pinnedFeatureIds]);
 
-  // 切换卡片可见性
-  const toggleCard = useCallback((id: CardType) => {
-    setCards(prev => prev.map(card => 
-      card.id === id ? { ...card, visible: !card.visible } : card
+  // 切换卡片可见性（按偏好键匹配，避免多张 link 卡互相串号）
+  const toggleCard = useCallback((key: string) => {
+    setCards(prev => prev.map(card =>
+      cardKey(card) === key ? { ...card, visible: !card.visible } : card
     ));
   }, []);
 
@@ -1164,15 +1205,19 @@ export default function Personal_Enterprise() {
     });
   })();
 
+  // 应用卡片区：内置组件卡 + 所有应用入口卡（link 卡按目录 id 区分）
+  const isAppLayoutCard = (card: CardConfig) => card.id === 'link' || BASE_APP_CARD_IDS.includes(card.id);
+
   const orderedAppLayout = [...cards]
-    .filter(card => ['documents', 'calendar', 'systems', 'officeApps', 'duty', 'courses'].includes(card.id))
+    .filter(isAppLayoutCard)
     .sort((a, b) => a.order - b.order)
     .map(card => ({
-      id: card.id,
+      id: cardKey(card),
       name: card.name,
-      description: card.id === 'officeApps' ? '工作汇报、航班动态等入口' : card.id === 'duty' ? '公司值班岗位与人员' : '门户应用卡片',
+      description: card.linkCard?.description
+        || (card.id === 'officeApps' ? '工作汇报、航班动态等入口' : card.id === 'duty' ? '公司值班岗位与人员' : '门户应用卡片'),
       checked: card.visible,
-      onToggle: () => toggleCard(card.id),
+      onToggle: () => toggleCard(cardKey(card)),
     }));
 
   // 拖拽落点重排
@@ -1188,21 +1233,22 @@ export default function Personal_Enterprise() {
       setStatOrder(ids as StatKey[]);
     } else {
       setCards(prev => prev.map(card => {
-        const index = ids.indexOf(card.id);
+        const index = ids.indexOf(cardKey(card));
         return index >= 0 ? { ...card, order: index } : card;
       }));
     }
     setDraggingLayout(null);
   };
 
-  const appLayoutOptions = cards
-    .filter(card => ['documents', 'calendar', 'systems', 'officeApps', 'duty', 'courses'].includes(card.id))
+  const appLayoutOptions = [...cards]
+    .filter(isAppLayoutCard)
     .map(card => ({
-      id: card.id,
+      id: cardKey(card),
       name: card.name,
-      description: card.id === 'officeApps' ? '工作汇报、航班动态等入口' : card.id === 'duty' ? '公司值班岗位与人员' : '门户应用卡片',
+      description: card.linkCard?.description
+        || (card.id === 'officeApps' ? '工作汇报、航班动态等入口' : card.id === 'duty' ? '公司值班岗位与人员' : '门户应用卡片'),
       checked: card.visible,
-      onToggle: () => toggleCard(card.id),
+      onToggle: () => toggleCard(cardKey(card)),
     }));
 
   const scrollToLayoutSection = useCallback((category: 'data' | 'app') => {
@@ -1622,18 +1668,48 @@ export default function Personal_Enterprise() {
     setMenuId(null);
   }, [activeStatKey, hiddenStatKeys]);
 
+  const emptyRequestDraft = (): RequestDraft => ({
+    title: '',
+    description: '',
+    iconUrl: '',
+    entryUrl: '',
+    detailUrl: '',
+    featureType: '功能入口',
+    domain: '管理',
+  });
+
   const openRequestDialog = useCallback((type: 'cardRequest' | 'featureRequest') => {
-    setRequestDraft({
-      title: '',
-      description: '',
-      iconUrl: '',
-      entryUrl: '',
-      detailUrl: '',
-      featureType: '功能入口',
-      domain: '管理',
-    });
+    setRequestDraft(emptyRequestDraft());
     setActiveDialog(type);
   }, []);
+
+  /** 卡片申请表单是否有内容（脏数据保护判定，§3.2） */
+  const isRequestDirty = activeDialog === 'cardRequest' && Boolean(
+    requestDraft.title.trim()
+    || requestDraft.description.trim()
+    || requestDraft.iconUrl.trim()
+    || requestDraft.entryUrl.trim()
+    || requestDraft.detailUrl.trim(),
+  );
+
+  /** 关闭申请表单：有内容先二次确认，避免误点丢失已填信息 */
+  const requestCloseDialog = useCallback(() => {
+    if (isRequestDirty) {
+      setDiscardRequestConfirm(true);
+      return;
+    }
+    setActiveDialog(null);
+  }, [isRequestDirty]);
+
+  // Esc 关闭申请表单同样走脏数据保护（§3.2）
+  useEffect(() => {
+    if (activeDialog !== 'cardRequest' && activeDialog !== 'featureRequest') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') requestCloseDialog();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeDialog, requestCloseDialog]);
 
   const submitRequest = useCallback(() => {
     if (activeDialog === 'cardRequest') {
@@ -1645,10 +1721,41 @@ export default function Personal_Enterprise() {
       if (!draft.detailUrl.trim()) { showToast('请填写卡片详情地址'); return; }
       if (!isValidCardAddress(draft.entryUrl)) { showToast('主地址仅支持站内 /... 路径或合法 http/https 地址'); return; }
       if (!isValidCardAddress(draft.detailUrl)) { showToast('详情地址仅支持站内 /... 路径或合法 http/https 地址'); return; }
+      const result = submitCardRequest({
+        title: draft.title,
+        description: draft.description,
+        iconUrl: draft.iconUrl,
+        entryUrl: draft.entryUrl,
+        detailUrl: draft.detailUrl,
+      }, MAIN_USER_NAME);
+      if (!result.ok) { showToast(result.error || '提交失败，请稍后重试'); return; }
+      setMyCardRequests(getMyCardRequests(MAIN_USER_NAME));
+      setRequestDraft(emptyRequestDraft());
+      setActiveDialog(null);
+      showToast('已提交，等待管理员审批');
+      return;
     }
     setActiveDialog(null);
     showToast('已提交申请流程');
   }, [activeDialog, requestDraft, showToast]);
+
+  /** 撤回待审批申请（删除记录，二次确认，§3.3） */
+  const confirmWithdrawRequest = useCallback(() => {
+    if (!withdrawRequestId) return;
+    deletePcCard(withdrawRequestId);
+    setWithdrawRequestId(null);
+    setMyCardRequests(getMyCardRequests(MAIN_USER_NAME));
+    showToast('已撤回申请');
+  }, [withdrawRequestId, showToast]);
+
+  /** 重新提交被驳回的申请：清空驳回原因与审批留痕，回到待审批 */
+  const confirmResubmitRequest = useCallback(() => {
+    if (!resubmitRequestId) return;
+    resubmitPcCard(resubmitRequestId);
+    setResubmitRequestId(null);
+    setMyCardRequests(getMyCardRequests(MAIN_USER_NAME));
+    showToast('已重新提交，等待管理员审批');
+  }, [resubmitRequestId, showToast]);
 
   // 标题栏右侧功能操作组（统一规范）：更多=跳转详情页（三点icon）；编辑=配置卡片（设置icon，按卡片能力）
   const portalCardActions = (cardId: CardType): React.ReactNode => {
@@ -1780,7 +1887,7 @@ export default function Personal_Enterprise() {
   const renderPortalCard = (card: CardConfig) => {
     if (card.id === 'link' && card.linkCard) {
       return (
-        <div data-portal-card-id={card.catalogId} className="group/card relative">
+        <div className="group/card relative">
           {renderLinkCard(card)}
         </div>
       );
@@ -2018,7 +2125,7 @@ export default function Personal_Enterprise() {
         {personalView === 'dashboard' && (
           <div className="grid grid-flow-row-dense grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-12">
             {visibleCards.map(card => (
-              <PortalCardShell key={card.id} card={card} actions={portalCardActions(card.id)}>
+              <PortalCardShell key={cardKey(card)} card={card} actions={portalCardActions(card.id)}>
                 {renderPortalCard(card)}
               </PortalCardShell>
             ))}
@@ -2669,10 +2776,10 @@ export default function Personal_Enterprise() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
-              <button onClick={() => openRequestDialog('cardRequest')} className="text-sm font-medium text-pink-700 hover:text-pink-900">
+              <button onClick={() => setActiveDialog('cardRequests')} className="text-sm font-medium text-theme-600 hover:text-theme-700">
                 没有我的想要的卡片
               </button>
-              <button onClick={() => setShowSettings(false)} className="rounded-lg bg-pink-700 px-6 py-2 text-sm font-semibold text-white hover:bg-pink-800">
+              <button onClick={() => setShowSettings(false)} className="rounded-lg bg-theme-600 px-6 py-2 text-sm font-semibold text-white hover:bg-theme-700">
                 完成
               </button>
             </div>
@@ -2737,14 +2844,19 @@ export default function Personal_Enterprise() {
       )}
 
       {(activeDialog === 'cardRequest' || activeDialog === 'featureRequest') && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-4 py-6">
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-4 py-6"
+          onClick={event => { if (event.target === event.currentTarget) requestCloseDialog(); }}
+        >
           <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
               <div>
                 <h2 className="text-lg font-bold text-gray-900">{activeDialog === 'cardRequest' ? '申请卡片' : '申请功能入口'}</h2>
-                <p className="mt-1 text-sm text-gray-500">提交后将发起需求申请流程</p>
+                <p className="mt-1 text-sm text-gray-500">
+                  {activeDialog === 'cardRequest' ? '提交后由管理员审批，通过后可在「添加卡片」中勾选' : '提交后将发起需求申请流程'}
+                </p>
               </div>
-              <button onClick={() => setActiveDialog(null)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
+              <button onClick={requestCloseDialog} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
                 <X size={20} />
               </button>
             </div>
@@ -2868,12 +2980,132 @@ export default function Personal_Enterprise() {
               )}
             </div>
             <div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
-              <button onClick={() => setActiveDialog(null)} className="rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+              <button onClick={requestCloseDialog} className="rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
                 取消
               </button>
-              <button onClick={submitRequest} className="rounded-lg bg-pink-700 px-5 py-2 text-sm font-semibold text-white hover:bg-pink-800">
-                提交
+              <button onClick={submitRequest} className="rounded-lg bg-theme-600 px-5 py-2 text-sm font-semibold text-white hover:bg-theme-700">
+                提交申请
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 我的卡片申请（Modal：记录通常少于 10 条，需同时承载「申请卡片」入口与状态/原因） */}
+      {activeDialog === 'cardRequests' && (
+        <div
+          data-requirement-id="client-card-request"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-4 py-6"
+          onClick={event => { if (event.target === event.currentTarget) setActiveDialog(null); }}
+        >
+          <div className="flex max-h-[70vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-gray-100 px-6 py-4">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold text-gray-900">卡片申请</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  {myCardRequests.length === 0
+                    ? '还没有提交过卡片申请'
+                    : `共 ${myCardRequests.length} 条记录 · 待审批 ${myCardRequests.filter(item => item.approvalStatus === 'pending').length} 条`}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  onClick={() => openRequestDialog('cardRequest')}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-theme-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-theme-700"
+                >
+                  <Plus size={15} />申请卡片
+                </button>
+                <button onClick={() => setActiveDialog(null)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800" title="关闭">
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4">
+              {myCardRequests.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-gray-200 px-6 py-10 text-center">
+                  <p className="text-sm font-medium text-gray-700">暂无申请记录</p>
+                  <p className="mt-1 text-xs text-gray-500">点击右上角「申请卡片」提交你需要的卡片，管理员审批通过后即可在「添加卡片」中勾选。</p>
+                </div>
+              ) : myCardRequests.map(request => {
+                const state = getMyRequestState(request);
+                const meta = MY_REQUEST_STATE_META[state];
+                return (
+                  <div key={request.id} className="rounded-xl border border-gray-100 px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 truncate text-sm font-semibold text-gray-900">{request.title}</p>
+                      <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${meta.className}`}>{meta.label}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-gray-400">提交时间：{request.submittedAt || '—'}</p>
+                    <p className="mt-2 text-xs text-gray-500">{request.description || '—'}</p>
+                    {state === 'disabled' && (
+                      <p className="mt-1 text-xs text-gray-400">
+                        管理员已停用{request.statusChangedAt ? ` · ${request.statusChangedAt}` : ''}
+                      </p>
+                    )}
+                    {state === 'rejected' && request.rejectReason && (
+                      <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs leading-5 text-red-600">驳回原因：{request.rejectReason}</p>
+                    )}
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <span className="truncate text-xs text-gray-400">
+                        {request.approver
+                          ? `审批人：${request.approver}${request.approvedAt ? ` · ${request.approvedAt}` : ''}`
+                          : '等待管理员审批'}
+                      </span>
+                      {state === 'pending' && (
+                        <button onClick={() => setWithdrawRequestId(request.id)} className="shrink-0 text-xs font-medium text-red-600 hover:underline">撤回</button>
+                      )}
+                      {state === 'rejected' && (
+                        <button onClick={() => setResubmitRequestId(request.id)} className="shrink-0 text-xs font-medium text-theme-600 hover:text-theme-700">重新提交</button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 放弃填写确认（脏数据保护，§3.2） */}
+      {discardRequestConfirm && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-gray-900">放弃已填写的内容？</h3>
+            <p className="mt-2 text-sm leading-6 text-gray-500">关闭后当前填写的卡片信息将不会保存。</p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button onClick={() => setDiscardRequestConfirm(false)} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">继续编辑</button>
+              <button
+                onClick={() => { setDiscardRequestConfirm(false); setRequestDraft(emptyRequestDraft()); setActiveDialog(null); }}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+              >放弃填写</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 撤回申请确认（高风险二次确认，§3.3） */}
+      {withdrawRequestId && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-gray-900">撤回该卡片申请？</h3>
+            <p className="mt-2 text-sm leading-6 text-gray-500">撤回后该条申请记录将被删除，如仍需该卡片请重新提交申请。</p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button onClick={() => setWithdrawRequestId(null)} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">取消</button>
+              <button onClick={confirmWithdrawRequest} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">确认撤回</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 重新提交确认 */}
+      {resubmitRequestId && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-gray-900">重新提交该申请？</h3>
+            <p className="mt-2 text-sm leading-6 text-gray-500">将清除原驳回原因并重新进入「待审批」，管理员需要重新审核。</p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button onClick={() => setResubmitRequestId(null)} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">取消</button>
+              <button onClick={confirmResubmitRequest} className="rounded-lg bg-theme-600 px-4 py-2 text-sm font-semibold text-white hover:bg-theme-700">确认重新提交</button>
             </div>
           </div>
         </div>
@@ -4867,7 +5099,7 @@ function PortalCardShell({ card, actions, children }: {
   const hideOuterTitle = card.id === 'stats'; // 数据统计区不属单一卡片，标题由内部承载
 
   return (
-    <div data-portal-card-id={card.id} className={`${spanClass} group/card relative`}>
+    <div data-portal-card-id={cardKey(card)} className={`${spanClass} group/card relative`}>
       {!hideOuterTitle && (
         <div className="mb-3 flex items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 text-lg font-bold text-gray-800">
