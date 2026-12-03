@@ -54,7 +54,7 @@ import { resolveFeedbackIntent, type FeedbackIntentResult } from '../utils/feedb
 import type { FeedbackRecord } from '../data/feedback';
 import { getFeedbackConversations, subscribeFeedbackConversations, type FeedbackConversation } from '../data/feedbackConversations';
 import {
-  IJX_APP_DESC, IJX_APP_ICON, IJX_APP_NAME,
+  IJX_APP_AVATAR, IJX_APP_DESC, IJX_APP_NAME,
   getAppNotices, getUnreadAppNoticeCount, markAppNoticesRead, subscribeAppNotices,
   type AppNotice,
 } from '../data/appNotices';
@@ -530,9 +530,11 @@ export default function Home() {
     name: IJX_APP_NAME,
     avatar: '',
     icon: (
-      <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-theme-600 text-lg font-bold text-white">
-        {IJX_APP_ICON}
-      </span>
+      <img
+        src={IJX_APP_AVATAR}
+        alt={IJX_APP_NAME}
+        className="h-12 w-12 rounded-xl bg-white object-contain ring-1 ring-gray-200"
+      />
     ),
     message: appNotices[0]?.text || `${IJX_APP_DESC}，暂无新通知`,
     time: appNotices[0] ? appNotices[0].time.slice(11, 16) : '',

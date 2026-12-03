@@ -1,6 +1,6 @@
 import { ArrowLeft, Apple, Smartphone, Monitor, Globe2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import logo from '@/assets/ijx-logo.jpg';
+import { IJX_APP_AVATAR, IJX_APP_NAME } from '@/data/appNotices';
 import { appPrototypeHomeWithPlatform } from '@/constants/appRoutes';
 
 export default function Download() {
@@ -28,7 +28,7 @@ export default function Download() {
         <section className="grid gap-6 border-b border-gray-200 pb-7 md:grid-cols-[1fr_180px] md:items-center">
           <div className="flex items-center gap-5">
             <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm sm:h-32 sm:w-32">
-              <img src={logo} alt="i吉祥" className="h-full w-full object-cover" />
+              <img src={IJX_APP_AVATAR} alt={IJX_APP_NAME} className="h-full w-full object-contain" />
             </div>
             <div>
               <h2 className="text-3xl font-bold">i吉祥</h2>

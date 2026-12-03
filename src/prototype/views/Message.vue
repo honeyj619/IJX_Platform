@@ -20,6 +20,19 @@
     </div>
 
     <div class="im-scroll">
+      <!-- 「i吉祥」应用消息（与管理后台审批动作共享同一份数据；点击进通知列表） -->
+      <button type="button" class="im-session" @click="router.push('/message/app-notice')">
+        <ImAvatar :name="IJX_APP_NAME" :src="IJX_APP_AVATAR" :icon="IJX_APP_ICON" :badge="appUnread" :size="46" color="#fff" framed />
+        <span class="im-session__main">
+          <span class="im-session__top">
+            <span class="im-session__name">{{ IJX_APP_NAME }}</span>
+            <span class="im-session__time">{{ appTime }}</span>
+          </span>
+          <span class="im-session__bottom">
+            <span class="im-session__preview">{{ appPreview }}</span>
+          </span>
+        </span>
+      </button>
       <!-- 反馈沟通会话（与管理后台/PC 客户端共享同一份模拟数据；点击进反馈详情） -->
       <button
         v-for="fc in feedbackConversations"
@@ -79,7 +92,7 @@
 
 <script setup>
 import ImIcon from '../components/im/ImIcon.vue'
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ImNavBar from '../components/im/ImNavBar.vue'
 import ImAvatar from '../components/im/ImAvatar.vue'
@@ -93,6 +106,10 @@ import { totalUnread } from '../im/data/utils'
 import { confirmBox } from '../im/ui'
 import { useImTask } from '../im/task'
 import { getFeedbackConversations, subscribeFeedbackConversations } from '../../data/feedbackConversations'
+import {
+  IJX_APP_AVATAR, IJX_APP_DESC, IJX_APP_ICON, IJX_APP_NAME,
+  getAppNotices, subscribeAppNotices
+} from '../../data/appNotices'
 
 const router = useRouter()
 const state = useImState()
@@ -106,6 +123,18 @@ function refreshFeedbackConversations() {
 }
 refreshFeedbackConversations()
 subscribeFeedbackConversations(refreshFeedbackConversations)
+
+/* 「i吉祥」应用消息：与管理后台审批动作共享同一份数据，未读数由同一份记录派生 */
+const appNotices = ref([])
+const appUnread = computed(() => appNotices.value.filter(notice => !notice.read).length)
+const appPreview = computed(() => appNotices.value[0]?.text || `${IJX_APP_DESC}，暂无新通知`)
+const appTime = computed(() => appNotices.value[0]?.time?.slice(11, 16) || '')
+function refreshAppNotices() {
+  appNotices.value = getAppNotices()
+}
+refreshAppNotices()
+const unsubscribeAppNotices = subscribeAppNotices(refreshAppNotices)
+onUnmounted(() => unsubscribeAppNotices())
 const FILTERS = [
   { key: 'all', label: '全部' },
   { key: 'unread', label: '未读' },

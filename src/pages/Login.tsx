@@ -17,7 +17,7 @@ import {
   WifiOff,
   XCircle,
 } from 'lucide-react';
-import logo from '../assets/ijx-logo.jpg';
+import { IJX_APP_AVATAR, IJX_APP_NAME } from '../data/appNotices';
 import { usePrototypeSessionStore } from '../store/prototypeSessionStore';
 import { initialDeviceUsers, PROTOTYPE_MAIN_USER_ID } from '../data/deviceManagement';
 import { DEFAULT_RETURN_PATH, sanitizeReturnPath, type LoginSource } from '../components/auth/AuthGate';
@@ -318,7 +318,7 @@ export default function Login() {
       <div className="flex min-h-screen w-full items-center justify-center bg-[var(--ui-surface-page)] p-6">
         <div className="w-[420px] max-w-full overflow-hidden rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface-card)] p-8 text-center shadow-[0_1px_3px_rgba(48,49,51,0.06)]">
           <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[var(--ui-border)] bg-white">
-            <img src={logo} alt="i吉祥" className="h-full w-full object-cover" />
+            <img src={IJX_APP_AVATAR} alt={IJX_APP_NAME} className="h-full w-full object-contain" />
           </div>
           <h1 className="mt-5 text-lg font-semibold text-[var(--ui-text-title)]">无法识别登录来源</h1>
           <p className="mt-2 text-sm leading-6 text-[var(--ui-text-weak)]">登录链接中的来源参数不正确，请选择要登录的入口。</p>
@@ -342,7 +342,7 @@ export default function Login() {
       <div className="w-[420px] max-w-full overflow-hidden rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-surface-card)] shadow-[0_1px_3px_rgba(48,49,51,0.06)]">
         <div className="px-8 pt-8 pb-2 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[var(--ui-border)] bg-white">
-            <img src={logo} alt="i吉祥" className="h-full w-full object-cover" />
+            <img src={IJX_APP_AVATAR} alt={IJX_APP_NAME} className="h-full w-full object-contain" />
           </div>
           <h1 className="mt-5 text-xl font-semibold text-[var(--ui-text-title)]">{copy.title}</h1>
           <p className="mt-2 text-sm text-[var(--ui-text-weak)]">{copy.subtitle}</p>

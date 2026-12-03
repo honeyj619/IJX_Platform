@@ -4,10 +4,14 @@
  * - 消费者：客户端消息页把同一份数据渲染为「i吉祥」应用会话；
  * - 与 feedbackConversations 同一套「localStorage + 自定义事件」共享模式，避免两端各自维护消息。
  */
+import ijxAppIcon from '../assets/ijx-app-icon.png';
 
-/** 「i吉祥」应用标识（消息页会话名与图标由此派生，不硬编码字符串） */
+/** 「i吉祥」应用标识（消息页会话名与头像由此派生，不硬编码字符串） */
 export const IJX_APP_ID = 'app-ijx';
 export const IJX_APP_NAME = 'i吉祥';
+/** 应用头像：品牌 LOGO（App/客户端「i吉祥」统一使用；门户与后台不套用此标识） */
+export const IJX_APP_AVATAR = ijxAppIcon;
+/** 头像图片缺失时的文字兜底（如系统级图片加载失败） */
 export const IJX_APP_ICON = '吉';
 export const IJX_APP_DESC = '卡片申请、审批结果与平台通知';
 

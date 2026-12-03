@@ -75,6 +75,8 @@ const canonicalRoutes = [
   '/app/prototype/message/contact/:contactId',
   '/app/prototype/message/group/create',
   '/app/prototype/message/group/:groupId',
+  '/app/prototype/message/app-notice',
+  '/app/prototype/message/app-notice',
   '/app/prototype/message/scan',
   '/app/prototype/message/pins/:sessionId',
   '/app/prototype/message/topic/:topicId',

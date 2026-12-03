@@ -32,6 +32,8 @@ const routes = [
   { name: 'MessageContact', path: '/message/contact/jy-p5', marker: '/message/contact/:contactId' },
   { name: 'MessageGroupCreate', path: '/message/group/create', marker: '/message/group/create' },
   { name: 'MessageGroup', path: '/message/group/g-fe', marker: '/message/group/:groupId' },
+  { name: 'MessageAppNotice', path: '/message/app-notice', marker: '/message/app-notice' },
+  { name: 'MessageAppNotice', path: '/message/app-notice', marker: '/message/app-notice' },
   { name: 'MessageScan', path: '/message/scan', marker: '/message/scan' },
   { name: 'MessagePins', path: '/message/pins/s-g-fe', marker: '/message/pins/:sessionId' },
   { name: 'MessageTopic', path: '/message/topic/t-demo', marker: '/message/topic/:topicId' },

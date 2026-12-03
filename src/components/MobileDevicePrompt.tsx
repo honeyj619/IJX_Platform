@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { IJX_APP_AVATAR, IJX_APP_NAME } from '../data/appNotices';
 
 export default function MobileDevicePrompt() {
   const [mounted, setMounted] = useState(false);
@@ -26,49 +27,12 @@ export default function MobileDevicePrompt() {
       {/* 主要内容 */}
       <div className="relative z-10 flex items-center justify-center h-screen px-6 py-12">
         <div className={`w-full max-w-md text-center transition-all duration-1000 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-          {/* 图标区域 */}
+          {/* 图标区域：使用正式品牌素材，不再手绘临时 SVG */}
           <div className="mb-10 relative">
             <div className="relative inline-block">
-              <div className="absolute -inset-4 bg-gradient-to-r from-pink-300/30 to-rose-300/30 rounded-full blur-xl animate-pulse" />
-              <div className="relative bg-gradient-to-br from-pink-100 to-rose-100 dark:from-pink-900 dark:to-rose-900 p-8 rounded-3xl shadow-2xl border border-pink-200/50 dark:border-pink-800/50">
-                <svg viewBox="0 0 120 120" fill="none" className="w-24 h-24" xmlns="http://www.w3.org/2000/svg">
-                  {/* 手机轮廓 */}
-                  <rect x="30" y="10" width="60" height="100" rx="8" fill="url(#phoneGradient)" stroke="url(#phoneStroke)" strokeWidth="2" />
-                  <rect x="35" y="15" width="50" height="90" rx="6" fill="url(#screenGradient)" />
-                  <circle cx="60" cy="108" r="4" fill="url(#phoneStroke)" />
-                  
-                  {/* 吉祥文字装饰 */}
-                  <text x="60" y="65" textAnchor="middle" fill="url(#textGradient)" fontSize="24" fontFamily="serif" fontWeight="bold">
-                    吉
-                  </text>
-                  
-                  {/* 装饰性圆圈 */}
-                  <circle cx="60" cy="60" r="35" stroke="url(#circleStroke)" strokeWidth="1.5" strokeDasharray="8 4" fill="none" className="animate-spin" style={{ animationDuration: '20s' }} />
-                  
-                  <defs>
-                    <linearGradient id="phoneGradient" x1="30" y1="10" x2="90" y2="110" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#f472b6" />
-                      <stop offset="100%" stopColor="#e11d48" />
-                    </linearGradient>
-                    <linearGradient id="phoneStroke" x1="30" y1="10" x2="90" y2="110" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#9d174d" />
-                      <stop offset="100%" stopColor="#500724" />
-                    </linearGradient>
-                    <linearGradient id="screenGradient" x1="35" y1="15" x2="85" y2="105" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#fce7f3" />
-                      <stop offset="100%" stopColor="#fecdd3" />
-                    </linearGradient>
-                    <linearGradient id="textGradient" x1="48" y1="45" x2="72" y2="75" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#be185d" />
-                      <stop offset="100%" stopColor="#7f1d1d" />
-                    </linearGradient>
-                    <linearGradient id="circleStroke" x1="25" y1="60" x2="95" y2="60" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#f472b6" stopOpacity="0.6" />
-                      <stop offset="50%" stopColor="#e11d48" stopOpacity="0.8" />
-                      <stop offset="100%" stopColor="#f472b6" stopOpacity="0.6" />
-                    </linearGradient>
-                  </defs>
-                </svg>
+              <div className="absolute -inset-5 bg-gradient-to-r from-pink-300/30 to-rose-300/30 rounded-full blur-xl animate-pulse" />
+              <div className="relative grid h-40 w-60 place-items-center overflow-hidden rounded-3xl border border-pink-200/60 bg-white shadow-2xl dark:border-pink-800/50">
+                <img src={IJX_APP_AVATAR} alt={IJX_APP_NAME} className="w-52" />
               </div>
             </div>
           </div>
@@ -124,13 +88,6 @@ export default function MobileDevicePrompt() {
         }
         .animate-pulse {
           animation: pulse 3s ease-in-out infinite;
-        }
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        .animate-spin {
-          animation: spin 20s linear infinite;
         }
       `}</style>
     </div>

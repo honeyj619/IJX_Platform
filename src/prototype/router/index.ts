@@ -20,6 +20,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/message/contact/:contactId', name: 'MessageContact', component: () => import('../views/message/Contacts.vue'), ...hideTab },
   { path: '/message/group/create', name: 'MessageGroupCreate', component: () => import('../views/message/GroupCreate.vue'), ...hideTab },
   { path: '/message/group/:groupId', name: 'MessageGroup', component: () => import('../views/message/GroupDetail.vue'), ...hideTab },
+  { path: '/message/app-notice', name: 'MessageAppNotice', component: () => import('../views/message/AppNotice.vue'), ...hideTab },
   { path: '/message/scan', name: 'MessageScan', component: () => import('../views/message/Misc.vue'), ...hideTab },
   { path: '/message/pins/:sessionId', name: 'MessagePins', component: () => import('../views/message/Misc.vue'), ...hideTab },
   { path: '/message/topic/:topicId', name: 'MessageTopic', component: () => import('../views/message/Misc.vue'), ...hideTab },
