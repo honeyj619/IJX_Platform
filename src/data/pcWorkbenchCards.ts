@@ -1,4 +1,5 @@
 import type { ContactSelection } from '../components/ContactPicker';
+import { pushAppNotice } from './appNotices';
 
 /** 卡片图标（预设兜底） */
 export type CardIconConfig = {
@@ -8,8 +9,32 @@ export type CardIconConfig = {
   tone: string;
 };
 
+/** 审批状态：none=后台新增无需审批；pending=客户端申请待审批；approved/rejected=审批结果 */
+export type CardApprovalStatus = 'none' | 'pending' | 'approved' | 'rejected';
+/** 审批来源：admin=后台新增/编辑；client=客户端申请 */
+export type CardApprovalSource = 'admin' | 'client';
+/** 原型无后台登录身份，后台动作的操作人固定为该值 */
+export const PC_CARD_ADMIN_NAME = '系统管理员';
+
+/** 审批留痕字段（component 卡与 link 卡共用，统一判别联合） */
+export type CardApprovalFields = {
+  approvalStatus: CardApprovalStatus;
+  approvalSource: CardApprovalSource;
+  /** 申请/编辑人 */
+  applicant?: string;
+  /** 提交时间 YYYY-MM-DD HH:mm */
+  submittedAt?: string;
+  approver?: string;
+  approvedAt?: string;
+  /** rejected 时必填 */
+  rejectReason?: string;
+  /** 上架状态最后一次变更（启用/停用/通过上架），供申请人查看停用时间 */
+  statusChangedAt?: string;
+  statusChangedBy?: string;
+};
+
 /** 内置组件卡片：绑定唯一且不可修改的 componentKey，渲染复杂组件 */
-export type ComponentCardConfig = {
+export type ComponentCardConfig = CardApprovalFields & {
   kind: 'component';
   id: string;
   componentKey: string;
@@ -30,7 +55,7 @@ export type ComponentCardConfig = {
 };
 
 /** 应用入口卡片：不绑定模板，可创建多条，紧凑样式打开主地址 */
-export type LinkCardConfig = {
+export type LinkCardConfig = CardApprovalFields & {
   kind: 'link';
   id: string;
   title: string;
@@ -80,16 +105,62 @@ export const PC_CARDS_EVENT = 'ijx-pc-workbench-cards-change';
 
 const canUseStorage = () => typeof window !== 'undefined' && Boolean(window.localStorage);
 
-/** 初始卡片目录：七个内置组件卡片（v2 结构） */
-const seedCards = (): PcWorkbenchCardConfig[] => [
-  { kind: 'component', id: 'pc-card-stats', componentKey: 'stats', title: '数据概览', description: '流程审批、待办、事项进度等数据指标汇总', iconUrl: '', availability: 'all', rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 1 },
-  { kind: 'component', id: 'pc-card-documents', componentKey: 'documents', title: '今日未读文档', description: '最新未读公文与通知列表', iconUrl: '', availability: 'all', rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 2 },
-  { kind: 'component', id: 'pc-card-calendar', componentKey: 'calendar', title: '周历', description: '本周日程与会议安排', iconUrl: '', availability: 'all', rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 3 },
-  { kind: 'component', id: 'pc-card-systems', componentKey: 'systems', title: '常用系统', description: '按使用频率排序的业务系统入口', iconUrl: '', availability: 'all', rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 4 },
-  { kind: 'component', id: 'pc-card-office-apps', componentKey: 'officeApps', title: '常用功能', description: '高频办公功能快捷入口', iconUrl: '', availability: 'all', rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 5 },
-  { kind: 'component', id: 'pc-card-duty', componentKey: 'duty', title: '今日值班', description: '当日值班岗位与人员', iconUrl: '', availability: 'all', rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 6 },
-  { kind: 'component', id: 'pc-card-courses', componentKey: 'courses', title: '临期课程', description: '即将到期的必修课程提醒', iconUrl: '', availability: 'all', rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 7 },
-];
+/** 当前时间：YYYY-MM-DD HH:mm（原型统一格式） */
+const nowText = (): string => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/** 后台登记卡片的审批默认值：无需审批、操作人为管理员 */
+export const adminApproval = (time = nowText()): CardApprovalFields => ({
+  approvalStatus: 'none',
+  approvalSource: 'admin',
+  applicant: PC_CARD_ADMIN_NAME,
+  submittedAt: time,
+  approver: PC_CARD_ADMIN_NAME,
+  approvedAt: time,
+  statusChangedAt: time,
+  statusChangedBy: PC_CARD_ADMIN_NAME,
+});
+
+/**
+ * 统一补审批字段（存量 v2 与异常 storage 的兜底）。
+ * 只补缺失值，不覆盖已有审批结果；admin 来源缺人时回填管理员。
+ */
+export const normalizeCard = (card: PcWorkbenchCardConfig): PcWorkbenchCardConfig => {
+  const source = card as PcWorkbenchCardConfig & Partial<CardApprovalFields>;
+  const approvalSource: CardApprovalSource = source.approvalSource === 'client' ? 'client' : 'admin';
+  const approvalStatus: CardApprovalStatus = source.approvalStatus ?? 'none';
+  const isAdmin = approvalSource === 'admin';
+  const normalized = {
+    ...card,
+    approvalSource,
+    approvalStatus,
+    applicant: source.applicant ?? (isAdmin ? PC_CARD_ADMIN_NAME : undefined),
+    submittedAt: source.submittedAt ?? (isAdmin ? nowText() : undefined),
+    approver: source.approver ?? (isAdmin ? PC_CARD_ADMIN_NAME : undefined),
+    approvedAt: source.approvedAt ?? (isAdmin ? nowText() : undefined),
+    rejectReason: source.rejectReason,
+    statusChangedAt: source.statusChangedAt,
+    statusChangedBy: source.statusChangedBy,
+  };
+  return normalized as PcWorkbenchCardConfig;
+};
+
+/** 初始卡片目录：七个内置组件卡片（v2 结构，后台登记 → 无需审批） */
+const seedCards = (): PcWorkbenchCardConfig[] => {
+  const base = [
+    { kind: 'component' as const, id: 'pc-card-stats', componentKey: 'stats', title: '数据概览', description: '流程审批、待办、事项进度等数据指标汇总', iconUrl: '', availability: 'all' as const, rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 1 },
+    { kind: 'component' as const, id: 'pc-card-documents', componentKey: 'documents', title: '今日未读文档', description: '最新未读公文与通知列表', iconUrl: '', availability: 'all' as const, rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 2 },
+    { kind: 'component' as const, id: 'pc-card-calendar', componentKey: 'calendar', title: '周历', description: '本周日程与会议安排', iconUrl: '', availability: 'all' as const, rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 3 },
+    { kind: 'component' as const, id: 'pc-card-systems', componentKey: 'systems', title: '常用系统', description: '按使用频率排序的业务系统入口', iconUrl: '', availability: 'all' as const, rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 4 },
+    { kind: 'component' as const, id: 'pc-card-office-apps', componentKey: 'officeApps', title: '常用功能', description: '高频办公功能快捷入口', iconUrl: '', availability: 'all' as const, rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 5 },
+    { kind: 'component' as const, id: 'pc-card-duty', componentKey: 'duty', title: '今日值班', description: '当日值班岗位与人员', iconUrl: '', availability: 'all' as const, rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 6 },
+    { kind: 'component' as const, id: 'pc-card-courses', componentKey: 'courses', title: '临期课程', description: '即将到期的必修课程提醒', iconUrl: '', availability: 'all' as const, rangeTargets: [], entryUrl: '', detailUrl: '', defaultVisible: true, enabled: true, sort: 7 },
+  ];
+  return base.map(card => normalizeCard(card as PcWorkbenchCardConfig));
+};
 
 /** v1 → v2 迁移：componentKey 记录转 component 卡；blob: 图标回退清空；category/openMode/groupId 丢弃 */
 const migrateV1 = (raw: string): PcWorkbenchCardConfig[] | null => {
@@ -101,6 +172,7 @@ const migrateV1 = (raw: string): PcWorkbenchCardConfig[] | null => {
       .map((entry, index) => {
         const iconUrl = typeof entry.iconUrl === 'string' && entry.iconUrl.startsWith('data:') ? entry.iconUrl : '';
         return {
+          ...adminApproval(),
           kind: 'component' as const,
           id: typeof entry.id === 'string' ? entry.id : `pc-card-migrated-${index}`,
           componentKey: entry.componentKey as string,
@@ -128,7 +200,7 @@ export const getPcCards = (): PcWorkbenchCardConfig[] => {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed as PcWorkbenchCardConfig[];
+      if (Array.isArray(parsed)) return (parsed as PcWorkbenchCardConfig[]).map(normalizeCard);
     }
     const legacyRaw = window.localStorage.getItem(LEGACY_KEY_V1);
     if (legacyRaw) {
@@ -152,7 +224,8 @@ export const getPcCards = (): PcWorkbenchCardConfig[] => {
 
 const persist = (cards: PcWorkbenchCardConfig[]) => {
   if (!canUseStorage()) return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+  // 写回前统一 normalize，避免外部写入的脏数据把审批字段写丢
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cards.map(normalizeCard)));
   window.dispatchEvent(new Event(PC_CARDS_EVENT));
 };
 
@@ -190,6 +263,175 @@ export const deletePcCard = (id: string): PcWorkbenchCardConfig[] => {
   const next = getPcCards().filter(card => card.id !== id);
   persist(next);
   return next;
+};
+
+// ===== 申请审批 =====
+
+export type CardListingState = 'listed' | 'disabled' | 'unlisted';
+
+export const CARD_LISTING_LABEL: Record<CardListingState, string> = {
+  listed: '已上架',
+  disabled: '已停用',
+  unlisted: '未上架',
+};
+
+export const CARD_APPROVAL_LABEL: Record<CardApprovalStatus, string> = {
+  none: '无需审批',
+  pending: '待审批',
+  approved: '已通过',
+  rejected: '已驳回',
+};
+
+/** 上架状态由 approvalStatus × enabled 派生，不单独存字段 */
+export const getCardListingState = (card: PcWorkbenchCardConfig): CardListingState => {
+  if (card.approvalStatus === 'pending' || card.approvalStatus === 'rejected') return 'unlisted';
+  return card.enabled ? 'listed' : 'disabled';
+};
+
+/** 客户端「我的申请」面向申请人的四态投影 */
+export type MyCardRequestState = 'pending' | 'approved' | 'disabled' | 'rejected';
+
+export const getMyRequestState = (card: PcWorkbenchCardConfig): MyCardRequestState => {
+  if (card.approvalStatus === 'rejected') return 'rejected';
+  if (card.approvalStatus === 'pending') return 'pending';
+  if (card.approvalStatus === 'approved') return card.enabled ? 'approved' : 'disabled';
+  return 'approved';
+};
+
+export type CardRequestInput = {
+  title: string;
+  description: string;
+  iconUrl?: string;
+  entryUrl: string;
+  detailUrl?: string;
+};
+
+/** 客户端提交卡片申请：同标题 pending/approved 拒绝，rejected 引导走「重新提交」 */
+export const submitCardRequest = (input: CardRequestInput, applicant: string): { ok: boolean; error?: string; id?: string } => {
+  const title = input.title.trim();
+  if (!title) return { ok: false, error: '请填写卡片标题' };
+  const cards = getPcCards();
+  const sameTitle = cards.find(card => card.kind === 'link'
+    && card.approvalSource === 'client'
+    && card.title.trim() === title);
+  if (sameTitle) {
+    if (sameTitle.approvalStatus === 'pending') return { ok: false, error: '该卡片正在审批中，请在“我的申请”中查看进度' };
+    if (sameTitle.approvalStatus === 'approved') return { ok: false, error: '该卡片已存在，请在“添加卡片”中查找' };
+    return { ok: false, error: '该卡片曾被驳回，请在“我的申请”中重新提交' };
+  }
+  const time = nowText();
+  const nextSort = cards.reduce((max, card) => Math.max(max, card.sort), 0) + 1;
+  const card: PcWorkbenchCardConfig = {
+    kind: 'link',
+    id: `pc-card-req-${Date.now().toString(36)}`,
+    title,
+    description: input.description.trim(),
+    iconUrl: input.iconUrl ?? '',
+    availability: 'all',
+    rangeTargets: [],
+    entryUrl: input.entryUrl.trim(),
+    detailUrl: input.detailUrl?.trim() ?? '',
+    defaultVisible: false,
+    enabled: false,
+    sort: nextSort,
+    approvalStatus: 'pending',
+    approvalSource: 'client',
+    applicant,
+    submittedAt: time,
+    approver: undefined,
+    approvedAt: undefined,
+    rejectReason: undefined,
+    statusChangedAt: undefined,
+    statusChangedBy: undefined,
+  };
+  persist([...cards, card]);
+  return { ok: true, id: card.id };
+};
+
+/** 后台通过：上架但不默认展示，只进「编辑布局 → 添加卡片」，并向申请人推送一条「i吉祥」应用消息 */
+export const approvePcCard = (id: string, approver = PC_CARD_ADMIN_NAME): void => {
+  const time = nowText();
+  const cards = getPcCards();
+  const target = cards.find(card => card.id === id && card.approvalStatus === 'pending');
+  if (!target) return;
+  const next = cards.map(card => {
+    if (card.id !== id || card.approvalStatus !== 'pending') return card;
+    const sort = cards.reduce((max, item) => Math.max(max, item.sort), 0) + 1;
+    return {
+      ...card,
+      approvalStatus: 'approved' as const,
+      enabled: true,
+      defaultVisible: false,
+      sort,
+      approver,
+      approvedAt: time,
+      statusChangedAt: time,
+      statusChangedBy: approver,
+      rejectReason: undefined,
+    };
+  });
+  persist(next);
+  // 状态更新之外再给申请人一条应用消息（文案含卡片名与后续操作指引）
+  pushAppNotice({
+    text: `你申请的卡片「${target.title}」已通过审批，可在「编辑布局 → 添加卡片」中勾选使用。`,
+  });
+};
+
+/** 后台驳回：原因必填，为空直接不写盘 */
+export const rejectPcCard = (id: string, reason: string, approver = PC_CARD_ADMIN_NAME): void => {
+  const trimmed = reason.trim();
+  if (!trimmed) return;
+  const time = nowText();
+  const next = getPcCards().map(card => (card.id === id && card.approvalStatus === 'pending'
+    ? {
+      ...card,
+      approvalStatus: 'rejected' as const,
+      enabled: false,
+      rejectReason: trimmed,
+      approver,
+      approvedAt: time,
+    }
+    : card));
+  persist(next);
+};
+
+/** 客户端重新提交被驳回的申请：复用同 id，清空审批留痕 */
+export const resubmitPcCard = (id: string): void => {
+  const time = nowText();
+  const next = getPcCards().map(card => (card.id === id && card.approvalStatus === 'rejected'
+    ? {
+      ...card,
+      approvalStatus: 'pending' as const,
+      enabled: false,
+      defaultVisible: false,
+      submittedAt: time,
+      approver: undefined,
+      approvedAt: undefined,
+      rejectReason: undefined,
+      statusChangedAt: undefined,
+      statusChangedBy: undefined,
+    }
+    : card));
+  persist(next);
+};
+
+/** 后台停用/启用：只动上架状态，不写原因、不改审批结论 */
+export const setPcCardEnabled = (id: string, enabled: boolean, operator = PC_CARD_ADMIN_NAME): void => {
+  const time = nowText();
+  const next = getPcCards().map(card => (card.id === id
+    && (card.approvalStatus === 'none' || card.approvalStatus === 'approved')
+    ? { ...card, enabled, statusChangedAt: time, statusChangedBy: operator }
+    : card));
+  persist(next);
+};
+
+/** 申请人可见的申请记录：客户端来源、本人提交，按提交时间倒序 */
+export const getMyCardRequests = (applicant: string): Array<LinkCardConfig & CardApprovalFields> => {
+  return getPcCards()
+    .filter((card): card is LinkCardConfig => card.kind === 'link'
+      && card.approvalSource === 'client'
+      && card.applicant === applicant)
+    .sort((a, b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? ''));
 };
 
 // ===== 权限引擎 =====
