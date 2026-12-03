@@ -1,6 +1,18 @@
 # 当前任务
 
-状态：harness 整改批次 A/B/C/D 已实施，**待验收**（2026-12-03）；App 侧最近三次交付均已上线并在主仓（通讯录入口整改 11-17 / 消息对话统一置底 11-24 / 日程参与者选择器 11-24）。
+状态：2026-12-04 批次（详情骨架重构 / 搜索系统应用收敛 / 品牌标识 / 卡片上架即展示 / App 应用通知页）已合并推送 `main`，待验收；harness 整改批次 A/B/C/D 已实施并上线（2026-12-03）；App 侧最近三次交付均已上线并在主仓（通讯录入口整改 11-17 / 消息对话统一置底 11-24 / 日程参与者选择器 11-24）。
+
+## 2026-12-03：i吉祥 品牌标识统一（App 侧）
+
+- **背景**：消息列表的「i吉祥」应用会话此前用 `ImAvatar` 的文字头像（`吉` 字 + 品牌色底），与产品实际 App 图标不一致。本轮统一为品牌 LOGO。
+- **范围（App 侧）**：`Message.vue` 会话行头像改为 `<ImAvatar :src="IJX_APP_AVATAR" color="#fff" framed>`；`ImAvatar.vue` 新增 `framed` 属性（默认 `false`，不改变既有调用方）；`styles/im.css` 新增 `.im-avatar--framed`（内阴影描边，不占布局）。
+- **不变量**：Logo 唯一来源 `src/assets/ijx-app-icon.png`（384×384 紧裁方形版，透明底）→ `src/data/appNotices.ts` 的 `IJX_APP_AVATAR`；`IJX_APP_ICON='吉'` 降级为图片加载失败的兜底字符。原 108px `ijx-logo.jpg` 已删除（128px 展示会放大发虚）。
+- **同步落点（B1/B2/B4/B6）**：`Login.tsx` 两处 56px、`Download.tsx` 128px、`MobileDevicePrompt.tsx` 手绘 SVG（手机轮廓 + `吉` 字）全部改为品牌素材；`index.html` title `honey's IJX` → `i吉祥`。
+- **本轮明确不改（2026-12-03 用户确认「四都暂时不改」，已记入 `UI_DESIGN_GUIDELINES.md` §2.1 已知遗留）**：①`public/favicon.svg` 画的是「劼」字，且 `index.html` 引用的 `favicon-32.png` / `favicon-16.png` 在 `public/` 中不存在，两条 `<link>` 实际无效；②`/login` 为 web/client 共用页，门户登录仍显示品牌位（要拆须连带改 `SOURCE_COPY` 文案）；③后台 `/admin` 标签页标题随全局变为「i吉祥」；④单色版 `1024-黑白.png` 未入库（深色模式/水印场景）。
+- **非目标**：门户（`/pc_web`）与后台页面框架内的标识不套用此标识；`<24px` 的小标记（任务窗口标题栏 `吉` 字方块）保持文字方块，不贴图。
+- **影响文件**：`src/prototype/views/Message.vue`、`src/prototype/components/im/ImAvatar.vue`、`src/prototype/styles/im.css`、`src/data/appNotices.ts`、`src/assets/ijx-app-icon.png`（新增）、`src/pages/Login.tsx`、`src/pages/Download.tsx`、`src/components/MobileDevicePrompt.tsx`、`src/components/auth/ClientSignedOut.tsx`、`src/pages/Home.tsx`、`index.html`。
+- **验证**：`npm run check` 全通过（含 `check:pages` 22/22、路由契约、任务窗口契约、需求条目 76 条 ALL OK）；浏览器实测 7 个落点均为 `naturalWidth 384`、无 pageerror（login 54px / login-invalid 54px / download 126px / 未登录页 62px / PC 消息 48px / App 消息 46px / 手机提示页 240×160）。
+- 规范同步：`docs/UI_DESIGN_GUIDELINES.md` §2.1「品牌标识」、`harness/docs/DESIGN_SYSTEM.md` §13、根 `Agents.md` §4。
 
 ## 2026-11-25：工作路径统一（治理层变更，非页面改动）
 
@@ -91,3 +103,20 @@
 - **踩坑**：`MessageItem` 用 `{message.unread && ...}` 渲染角标，传 `unread: 0` 会渲染出字面量 `0`，无未读必须传 `undefined`。
 - **需求模式**：`pc-card-approval` 增第 8 条（推送「i吉祥」应用消息及文案），`client-card-request` 增第 7 条（消息侧未读/已读与不可回复）。锚点 76=76 双向一致，`scan-orders` ALL OK。
 - **验证**：`tsc` / `eslint`（0 error）/ `npm run build` / `npm run check`（21/21）通过；浏览器实测：后台「通过」→ localStorage 写入通知 → 客户端消息页顶部出现「i吉祥」+ 未读 1 + 预览文案 → 打开后展示通知正文、未读清零，零 pageerror。
+
+## 2026-12-03 补充：卡片「上架即展示」与审批结果全链路推送
+
+- **口径变更（业务确认）**：不再有「默认展示 / 默认隐藏」这一层——客户端申请通过、后台上架后卡片**直接展示在个人门户**，用户可在「编辑布局」中自行隐藏或拖动排序。据此下线两处：后台配置弹框的「默认展示」字段、列表的「默认展示」列（字段与列同时移除，避免出现「改了不生效」或「恒为同一值」的表单项）。列表由 9 列收敛为 8 列（合计 1216px、`min-w-[1240px]`），空态 `colSpan` 同步为 8。
+- **数据层**：`approvePcCard` 由 `defaultVisible:false` 改为 `true`；`submitCardRequest` / `resubmitPcCard` 新卡片一律 `defaultVisible:true`（保留字段仅为兼容历史用户偏好，不再作为配置项暴露）。
+- **推送补全**：`rejectPcCard` 推送驳回通知（含驳回原因与「重新提交」指引）、`setPcCardEnabled` 在「已上架 → 停用」时推送停用通知（重复点停用不重复推送，仅客户端来源卡片），至此通过 / 驳回 / 停用三类结果都会落到「i吉祥」。
+- **App 端接入**：新增 `src/prototype/views/message/AppNotice.vue` + 路由 `/message/app-notice`（登记 `docs/APP_ROUTES.md` 与 `tools/prototype/smoke-pages.mjs`、`check-route-contract.mjs`）；`Message.vue` 消息列表置顶「i吉祥」会话（品牌色 `color` 头像、未读数、最新文案预览），进入详情页即标记已读。与 PC 客户端共用 `src/data/appNotices.ts` 同一份数据。`ImAvatar` 新增可选 `color` 属性，应用标识不再走「按名称散列」的棕色。
+- **顺带修复**：门户里应用入口卡片外层会再渲染一次标题行（`PortalCardShell`），与卡片自身的标题/描述重复，`hideOuterTitle` 追加 `link`；该卡片图标底色与标题 hover 由 `pink-700` 改为 `theme-600/700`（与品牌令牌一致）。
+- **验证**：`tsc` / `eslint`（0 error）/ `npm run build` / `npm run check`（含 `check:pages` 23/23）通过；后台实测 8 列表头、配置弹框无「默认展示」、通过后 `defaultVisible=true`、三条通知文案齐全；客户端门户未手动添加即出现已通过卡片、停用卡片消失、编辑布局面板内该卡片为已勾选；App 消息列表红点 3 → 进入通知页展示 3 条 → 未读清零；1440/1280/1024 均无整页横向溢出，零 pageerror。
+
+## 2026-12-03 补充：应用管理（PC工作台）口径一致性与 UI 规范整改
+
+- **背景**：多轮调整后列表、新增/配置弹框、客户端表单与需求条目出现漂移；弹框版式也不符合 `docs/ADMIN_UI_GUIDELINES.md`。排查与方案见 `docs/PC_WORKBENCH_CARD_CONSISTENCY_PLAN.md`（含字段对照基准表：列表 8 列 ↔ 弹框字段清单 ↔ 需求条目三处映射，后续加字段必须同时核对）。
+- **批次 1 口径统一**：①4 处旧口径文案改「上架即展示」（后台通过确认弹框、行内启用 toast、客户端申请弹框副标题、「我的申请」说明）；②需求条目经 RequirementStore 更新——`pc-card-publishing` 改写为「上架即展示、行内启停与排序」（删除「默认展示」规则），`pc-card-addresses` 明确必填矩阵（应用入口卡主/详情地址必填，组件卡模板兜底可空）；③`CardDraft` 移除 `defaultVisible` 残留（保存恒 true）；④admin 卡编辑保存刷新 `statusChangedAt/statusChangedBy`（审批字段不动），「申请/编辑人」列 admin 卡展示最近变更时间（`requestTimeText`）。
+- **批次 2 UI 规范**：编辑弹框改表格式对齐（128px 浅灰标签列右对齐 + `max-w-md` 字段列，对齐版本管理基线）；筛选区补「关键词/卡片类型/可用范围/上架状态/审批状态」标签；全部控件 `h-10`→`h-9`（36px）；确认弹框 `rounded-xl`→`rounded-lg`（项目圆角基线 12px）；表头 `bg-gray-50`→`bg-[#FAFAFA]`；容器间距 `gap-5`→`gap-4`、页头内边距 16px 体系。
+- **踩坑**：①`npm run dev`（vite.config.ts）不是本仓 React dev 入口，`@/` 别名解析会失败——必须用 `npm run dev:react`（vite.react.config.mjs）；②弹框只读「卡片类型」在 input value 里，`textContent` 断言取不到；③项目 Tailwind 定制 `rounded-lg`=12px（非默认 8px）。
+- **验证**：`tsc` / `eslint .`（0 error / 24 既有 warning）/ `npm run build` / `npm run check`（23/23）/ `scan-orders`（76 条 ALL OK）全绿；Playwright 实测 34/34（筛选标签、36px 控件、#FAFAFA 表头、8 列、弹框 9 行 128px 标签列、link 卡 5 星/组件卡 2 星必填、必填校验、配置弹框与新增字段一致）+ 客户端 7/7（两处新文案、旧文案清除、申请表单 5 星）+ A5 编辑留痕专项 PASS；1440/1280/1024 无整页溢出，零 pageerror。

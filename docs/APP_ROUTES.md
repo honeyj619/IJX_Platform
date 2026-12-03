@@ -32,13 +32,15 @@
 | 联系人 | `/app/prototype/message/contact/:contactId` |
 | 创建群聊 | `/app/prototype/message/group/create` |
 | 群详情 | `/app/prototype/message/group/:groupId` |
+| i吉祥应用消息 | `/app/prototype/message/app-notice` |
+| i吉祥应用消息 | `/app/prototype/message/app-notice` |
 | 扫一扫 | `/app/prototype/message/scan` |
 | 置顶消息 | `/app/prototype/message/pins/:sessionId` |
 | 话题 | `/app/prototype/message/topic/:topicId` |
 | 回执 | `/app/prototype/message/receipt/:sessionId/:msgId` |
 | 服务号 | `/app/prototype/message/service/:accountId` |
 
-消息模块为 13 条功能子页 + 1 条兜底重定向（`/message/:pathMatch(.*)*` → `/message`）；「我的」域新增帮助与反馈二级页（隐藏底部导航、提供返回）。
+消息模块为 14 条功能子页 + 1 条兜底重定向（`/message/:pathMatch(.*)*` → `/message`）；「我的」域新增帮助与反馈二级页（隐藏底部导航、提供返回）。
 
 ## 3. 下载入口
 

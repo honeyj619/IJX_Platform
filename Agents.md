@@ -65,7 +65,7 @@
 * `src/store/`：全局状态。
 * `src/constants/`：常量配置。
 * `src/hooks/`：通用 hooks。
-* `src/assets/`：静态资源。
+* `src/assets/`：静态资源。品牌素材（如 i吉祥 Logo `ijx-app-icon.png`）一律放此处并用 ESM `import` 引用，由构建产出版本化文件名；不要在组件里硬编码 `/xxx.png` 字符串，也不要把同一张图复制多份。
 
 新增内容应遵循以下规则：
 
