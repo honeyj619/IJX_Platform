@@ -14,7 +14,6 @@ export const GLOBAL_SEARCH_CATEGORY_ORDER = [
 ] as const;
 
 export type GlobalSearchCategory = (typeof GLOBAL_SEARCH_CATEGORY_ORDER)[number];
-export type SystemAppAnchor = 'common' | 'agents';
 
 export const GLOBAL_SEARCH_CATEGORY_LABELS: Record<GlobalSearchCategory, string> = {
   people: '人员',
@@ -49,7 +48,6 @@ export interface GlobalSearchItem {
   description: string;
   keywords: string[];
   target: GlobalSearchTarget;
-  anchor?: SystemAppAnchor;
   /** 流程来源系统（仅 processes），用于系统类别二级筛选与分组 */
   system?: string;
   /** 流程类型：我的待办 / 已办事宜 / 我的请求（仅 processes） */
@@ -251,6 +249,26 @@ const buildScheduleSearchItem = (seed: ScheduleSearchSeed): GlobalSearchItem => 
   };
 };
 
+// 系统应用：只收录个人门户「常用功能」入口（Personal_Enterprise commonFeatures），
+// 副标题为入口所属类别；智能体等非门户常用功能的应用不进入搜索结果
+type SystemAppSearchSeed = [
+  id: string,
+  title: string,
+  categoryLabel: string,
+  path: string,
+  extraKeywords: string[],
+];
+
+const systemAppSearchSeeds: SystemAppSearchSeed[] = [
+  ['flight-status', '航班动态', '办公协同', '/pc_client/business', ['航班', '动态', '运行', '查询']],
+  ['work-report', '工作汇报', '办公协同', '/pc_client/work-report', ['汇报', '周报', '项目周报', '编写', '发送']],
+  ['okr', 'OKR', '办公协同', '/pc_client/okr', ['目标', '关键结果', 'okr', '填报']],
+  ['discount-ticket', '优惠票', '员工服务', '/pc_client/enterprise', ['机票', '优惠', '员工服务']],
+  ['salary', '我的薪酬', '员工服务', '/pc_client/enterprise', ['工资', '薪酬', '薪资', '员工服务']],
+  ['leave', '我的休假', '员工服务', '/pc_client/enterprise', ['休假', '年假', '请假', '员工服务']],
+  ['certificate', '证明开具', '员工服务', '/pc_client/enterprise', ['证明', '在职证明', '收入证明', '员工服务']],
+];
+
 export const globalSearchItems: GlobalSearchItem[] = [
   ...peopleItems,
   {
@@ -381,78 +399,14 @@ export const globalSearchItems: GlobalSearchItem[] = [
     keywords: ['业务系统', String(title), String(description)],
     target: { type: 'route' as const, path: '/pc_client/business', entityId: Number(entityId) },
   })),
-  {
-    id: 'app-work-report',
-    category: 'system-apps',
-    anchor: 'common',
-    title: '工作汇报',
-    description: '常用功能',
-    keywords: ['系统应用', '常用功能', '项目周报', '汇报', '查看', '编写', '发送'],
-    target: { type: 'route', path: '/pc_client/work-report' },
-  },
-  {
-    id: 'app-calendar',
-    category: 'system-apps',
-    anchor: 'common',
-    title: '日历',
-    description: '常用功能',
-    keywords: ['系统应用', '常用功能', '会议', '日程', '会议室'],
-    target: { type: 'route', path: '/pc_client/calendar' },
-  },
-  {
-    id: 'app-work-portal',
-    category: 'system-apps',
-    anchor: 'common',
-    title: '工作门户',
-    description: '常用功能',
-    keywords: ['系统应用', '常用功能', '门户', '待办', '审批', '工作事项'],
-    target: { type: 'route', path: '/pc_client/enterprise' },
-  },
-  {
-    id: 'app-knowledge',
-    category: 'system-apps',
-    anchor: 'common',
-    title: '知识门户',
-    description: '常用功能',
-    keywords: ['系统应用', '常用功能', '知识', '文档', '检索', '阅读'],
-    target: { type: 'route', path: '/pc_client/ekb' },
-  },
-  {
-    id: 'agent-advisor',
-    category: 'system-apps',
-    anchor: 'agents',
-    title: '如意参谋师',
-    description: '智能体',
-    keywords: ['系统应用', '智能体', '项目', '汇报', '参谋师', '个人汇报', '生成'],
-    target: { type: 'route', path: '/pc_client/ruyi-zone/advisor' },
-  },
-  {
-    id: 'agent-document',
-    category: 'system-apps',
-    anchor: 'agents',
-    title: '如意公文创作',
-    description: '智能体',
-    keywords: ['系统应用', '智能体', '公文', '写作', '生成', '编辑'],
-    target: { type: 'route', path: '/pc_client/ruyi-zone/document' },
-  },
-  {
-    id: 'agent-knowledge',
-    category: 'system-apps',
-    anchor: 'agents',
-    title: '企业知识专家',
-    description: '智能体',
-    keywords: ['系统应用', '智能体', '知识', '问答', '企业知识'],
-    target: { type: 'route', path: '/pc_client/ruyi-zone' },
-  },
-  {
-    id: 'agent-it',
-    category: 'system-apps',
-    anchor: 'agents',
-    title: 'IT服务助手',
-    description: '智能体',
-    keywords: ['系统应用', '智能体', 'it', '服务', '问题', '咨询'],
-    target: { type: 'route', path: '/pc_client/ruyi-zone' },
-  },
+  ...systemAppSearchSeeds.map(([featureId, title, categoryLabel, path, extraKeywords]) => ({
+    id: `app-${featureId}`,
+    category: 'system-apps' as const,
+    title,
+    description: categoryLabel,
+    keywords: ['系统应用', '常用功能', '个人门户', ...extraKeywords],
+    target: { type: 'route' as const, path },
+  })),
 ];
 
 /**

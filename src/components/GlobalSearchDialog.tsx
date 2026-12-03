@@ -30,7 +30,6 @@ import {
   type GlobalSearchTarget,
   type ScheduleTimeFilter,
   type ScheduleTimePreset,
-  type SystemAppAnchor,
 } from '../data/globalSearch';
 import { searchContacts } from '../utils/personSearch';
 
@@ -41,7 +40,6 @@ interface GlobalSearchDialogProps {
 }
 
 type SearchFilter = 'all' | GlobalSearchCategory;
-type AppAnchorFilter = 'all' | SystemAppAnchor;
 
 // 分类结果分页：与全部视图「每类最多 3 条」规则同源，分类页按 10 条/页向下懒加载
 const SEARCH_PAGE_SIZE = 10;
@@ -171,7 +169,6 @@ function ResultSection({
 export default function GlobalSearchDialog({ query, onQueryChange, onClose }: GlobalSearchDialogProps) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<SearchFilter>('all');
-  const [appAnchor, setAppAnchor] = useState<AppAnchorFilter>('all');
   const normalizedQuery = query.trim();
   const results = useMemo(() => searchGlobalItems(query), [query]);
   const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
@@ -183,10 +180,10 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
   const [scheduleStart, setScheduleStart] = useState(DEFAULT_SCHEDULE_RANGE.start);
   const [scheduleEnd, setScheduleEnd] = useState(DEFAULT_SCHEDULE_RANGE.end);
 
-  // 搜索词、分类、应用类型、流程系统或日程筛选变化时分页重新计数；搜索词与分类变化时流程系统筛选复位
+  // 搜索词、分类、流程系统或日程筛选变化时分页重新计数；搜索词与分类变化时流程系统筛选复位
   useEffect(() => {
     setVisibleCount(SEARCH_PAGE_SIZE);
-  }, [normalizedQuery, filter, appAnchor, processSystem, scheduleOrganizer, scheduleParticipant, scheduleStart, scheduleEnd]);
+  }, [normalizedQuery, filter, processSystem, scheduleOrganizer, scheduleParticipant, scheduleStart, scheduleEnd]);
 
   useEffect(() => {
     setProcessSystem('all');
@@ -239,10 +236,8 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     if (filter === 'processes' && processSystem !== 'all') {
       categoryResults = categoryResults.filter(item => item.system === processSystem);
     }
-    if (filter !== 'system-apps' || appAnchor === 'all') return categoryResults;
-    return categoryResults.filter(item => item.anchor === appAnchor);
+    return categoryResults;
   }, [
-    appAnchor,
     filter,
     groupedResults,
     processSystem,
@@ -293,10 +288,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
   };
 
   const handleItemClick = (item: GlobalSearchItem) => openTarget(item.target);
-  const selectFilter = (nextFilter: SearchFilter) => {
-    setFilter(nextFilter);
-    if (nextFilter !== 'system-apps') setAppAnchor('all');
-  };
+  const selectFilter = (nextFilter: SearchFilter) => setFilter(nextFilter);
 
   let body: ReactNode;
   if (!normalizedQuery) {
@@ -582,25 +574,6 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
             ))}
           </div>
 
-          {filter === 'system-apps' && (
-            <div className="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3">
-              <span className="text-xs text-gray-400">应用类型</span>
-              {([
-                ['all', '全部'],
-                ['common', '常用功能'],
-                ['agents', '智能体'],
-              ] as const).map(([value, label]) => (
-                <button
-                  type="button"
-                  key={value}
-                  onClick={() => setAppAnchor(value)}
-                  className={`h-7 rounded-md px-2.5 text-xs font-medium ${appAnchor === value ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {normalizedQuery && (
