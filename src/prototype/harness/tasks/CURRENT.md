@@ -66,3 +66,28 @@
 - 2026-12-02/12-03 的 harness 整改批次（门禁 / 后台规范 / 搜索日程筛选 / 客户端 P0 / lint 清理）已于 2026-12-03 合并推送到 `main`。
 - 工作台卡片审批流改造（`pcWorkbenchCards` / `PcWorkbenchAdmin` / `Personal_Enterprise`）仍在进行，未纳入本批。
 - 本文件中 2026-11-14/11-15/11-17 各节记载的「未提交/等确认」均已合并推送，保留作历史记录。
+
+## 2026-12-03：PC 工作台卡片申请审批（三批联动）
+
+- **口径**：后台不新增入口与 Tab，客户端申请以列表一行存在；列表合并状态列为双行（上架状态 + 审批状态），只新增「申请/编辑人」「审批人」两列；通过后 `enabled=true` + `defaultVisible=false`，只进客户端「编辑布局 → 添加卡片」；驳回原因必填且客户端可见；停用不留原因、只返状态，停用后门户直接移除；后台「新增卡片」不走审批直接生效。
+- **第 1 批 数据层 + 管理后台**：`src/data/pcWorkbenchCards.ts` 新增 `CardApprovalStatus/CardApprovalSource/CardApprovalFields`，两种卡片类型改为交叉类型；`normalizeCard` 只补缺失值不覆盖审批结论，`persist()` 写回前同样 normalize；新增 `submitCardRequest / approvePcCard / rejectPcCard / resubmitPcCard / setPcCardEnabled / getMyCardRequests` 与 `CARD_LISTING_LABEL / CARD_APPROVAL_LABEL / getCardListingState / getMyRequestState`。后台 `PcWorkbenchAdmin.tsx` 改 9 列（合计 1316px、`min-w-[1320px]`、操作列 `sticky right-0` + 投影）、筛选区两行（新增上架状态/审批状态）、待审批置顶并显示待审批计数、行内启用/停用/通过/驳回/配置/删除（不可用项保留禁用位 + `title`）、新增通过/驳回/停用三个 `max-w-md` 确认弹框、编辑弹框补只读「申请信息」区块且启用状态改只读。
+- **第 2 批 客户端**：`Personal_Enterprise.tsx` 接入 `submitCardRequest`（申请人 = `MAIN_USER_NAME`）与同标题去重提示；新增 `cardRequests` 申请记录弹框（四态徽标、驳回原因、撤回/重新提交）；申请表单补脏数据保护（关闭/取消/Esc → 放弃填写 / 继续编辑）；撤回与重新提交各补二次确认；展示门禁改为 `(approved|none) && enabled && canUserAccessCard`，停用卡自动从门户与添加面板移除。**修复 link 卡身份冲突**：`CardConfig` 增 `prefKey`（组件卡=componentKey、link 卡=目录 id），偏好只落 `{id,visible,order}` 三元组，`toggleCard`/`handleLayoutDrop` 与门户 `key`/`data-portal-card-id` 全部改用 `prefKey`——原实现整对象写入且 link 卡 id 恒为 `'link'`，多张 link 卡勾选与排序会互相串号；`orderedAppLayout` 白名单补 `id === 'link'`，这是「通过后能进添加面板」的前提。本区域 2 处 `pink-700` 改 `theme-600/700`。
+- **第 3 批 文档与锚点**：需求模式新增 `pc-card-approval`（应用管理 · PC工作台，锚点→后台表格外层容器）与 `client-card-request`（个人门户 · 卡片申请，锚点→申请记录弹框根节点）；`docs/ADMIN_UI_GUIDELINES.md` 升 v1.2，新增 §6.4「合并状态列与审批徽标」并补验证清单两条。
+- **实施阶段对方案的 2 处修订**：①「默认展示」列 90→100px 且表头/徽标加 `whitespace-nowrap`（90px 会把徽标折成两行破坏行高）；②行内停用/启用不再按 `kind` 限制（否则配置弹框改只读后组件卡片永久无法停用，属能力回退），删除仍仅限 link 卡。
+- **验证**：`tsc` / `eslint`（0 error）/ `npm run build` 通过；后台 1440/1280/1024 无整页横向溢出、操作列贴右、编辑已通过卡片保存后审批字段不丢；闭环实测「客户端提交 → 后台待审批 → 通过 → 添加面板勾选 → 门户出现 → 后台停用 → 门户移除 + 我的申请显示已停用」全部通过；需求锚点 76=76 双向差集为空，`scan-orders` ALL OK。
+
+## 2026-12-03 补充：卡片编辑弹框字段统一
+
+- **问题**：后台「PC 工作台」的「新增卡片」与「配置卡片」虽共用一个弹框组件，但字段集合、栅格占位、必填标记与占位文案都散落在 `draft.kind === 'component' / 'link'` 条件判断里：组件卡多一枚「组件模板（只读）」、标题被挤成半栏，图标/主地址/详情地址无星号且占位不同，导致两个入口看起来是两套表单，后续加字段必然只改一处。
+- **改动**：抽出模块级 `CARD_FIELDS` 字段清单（`key / label / requiredFor / emptyMessage / placeholder / hint`）作为唯一事实来源；弹框按清单渲染，`saveDraft` 的必填校验也读同一份清单；首行统一为「卡片类型（只读）+ 卡片标题」，入口配置按 `ADDRESS_FIELD_KEYS` 循环渲染。类型差异只体现在清单内的 `requiredFor` 与 `hint`（内置组件卡片的图标与地址由模板兜底，故不对该类型必填）。
+- **验证**：`tsc` / `eslint`（0 error）/ `npm run build` 通过；浏览器实测「新增」与「配置（内置组件卡）」字段标签序列完全一致（卡片标题/描述/图标/主地址/详情地址/默认展示/排序，顺序与栅格相同）；组件卡片不传图标仍可保存（回归通过）；后台审批流回归（通过/驳回/停用/编辑保留审批字段/操作列贴右）全部通过，零 pageerror。规范侧在 `docs/ADMIN_UI_GUIDELINES.md` v1.2 §7 补「新增与配置必须复用同一弹框与同一份字段清单」。
+
+## 2026-12-03 补充：审批通过后推送「i吉祥」应用消息
+
+- **诉求**：审批通过除更新卡片状态外，还要在客户端「消息」里向申请人推送一条应用消息；推送规则直接写入需求模式。
+- **数据层**：新增共享模块 `src/data/appNotices.ts`（`ijx-app-notices-v1` + `ijx-app-notices-change` 事件），与 `feedbackConversations` 同一套「localStorage + 自定义事件」跨端共享模式；应用标识常量 `IJX_APP_ID/app-ijx`、`IJX_APP_NAME/i吉祥`、`IJX_APP_ICON`、`IJX_APP_DESC` 统一导出，避免两端硬编码。API：`pushAppNotice / getAppNotices / getUnreadAppNoticeCount / markAppNoticesRead / clearAppNotices / subscribeAppNotices`。
+- **触发点**：`approvePcCard` 内（数据层唯一出口）在 `persist` 后推送，文案「你申请的卡片「X」已通过审批，可在「编辑布局 → 添加卡片」中勾选使用。」；同时补 `if (!target) return`，避免对非 pending 卡片重复推送。
+- **消息页**：`src/pages/Home.tsx` 新增 `appNotice` 会话类型，列表顶部固定一条「i吉祥」应用会话（负数 ID -200，与反馈会话同约定）：图标为品牌色方块 + `吉`，未读数取 `getUnreadAppNoticeCount()`，打开会话即 `markAppNoticesRead()` 清红点；右栏新增 `AppNoticePanel` 渲染通知卡片（正文 + 时间）与空态，头部说明改为应用描述、隐藏「发起会议 / 更多」。
+- **踩坑**：`MessageItem` 用 `{message.unread && ...}` 渲染角标，传 `unread: 0` 会渲染出字面量 `0`，无未读必须传 `undefined`。
+- **需求模式**：`pc-card-approval` 增第 8 条（推送「i吉祥」应用消息及文案），`client-card-request` 增第 7 条（消息侧未读/已读与不可回复）。锚点 76=76 双向一致，`scan-orders` ALL OK。
+- **验证**：`tsc` / `eslint`（0 error）/ `npm run build` / `npm run check`（21/21）通过；浏览器实测：后台「通过」→ localStorage 写入通知 → 客户端消息页顶部出现「i吉祥」+ 未读 1 + 预览文案 → 打开后展示通知正文、未读清零，零 pageerror。

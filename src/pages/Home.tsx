@@ -53,6 +53,11 @@ import FeedbackConversationView from '../components/FeedbackConversationView';
 import { resolveFeedbackIntent, type FeedbackIntentResult } from '../utils/feedbackIntent';
 import type { FeedbackRecord } from '../data/feedback';
 import { getFeedbackConversations, subscribeFeedbackConversations, type FeedbackConversation } from '../data/feedbackConversations';
+import {
+  IJX_APP_DESC, IJX_APP_ICON, IJX_APP_NAME,
+  getAppNotices, getUnreadAppNoticeCount, markAppNoticesRead, subscribeAppNotices,
+  type AppNotice,
+} from '../data/appNotices';
 import { createFeedbackPageContext } from '../utils/feedbackPageContext';
 import { consumeMessageTarget } from '../utils/contactMessaging';
 import { useMeetingStore } from '../store/meetingStore';
@@ -192,7 +197,7 @@ interface Message {
   unread?: number;
   count?: number;
   icon?: React.ReactNode;
-  type: 'normal' | 'process' | 'assistant' | 'system' | 'card' | 'feedback';
+  type: 'normal' | 'process' | 'assistant' | 'system' | 'card' | 'feedback' | 'appNotice';
   businessCards?: BusinessMessageCardData[];
   cardContent?: CardContent;
   chatMessages?: ChatMessage[];
@@ -511,8 +516,36 @@ export default function Home() {
     feedbackConversationId: conversation.id,
   })), [feedbackConversations]);
 
-  // 合并显示：反馈会话置顶
-  const displayMessages = useMemo(() => [...feedbackMessages, ...messageList], [feedbackMessages, messageList]);
+  // 「i吉祥」应用消息（卡片审批结果等平台通知，与管理后台动作共享同一份数据）
+  const [appNotices, setAppNotices] = useState<AppNotice[]>([]);
+  useEffect(() => {
+    const refreshNotices = () => setAppNotices(getAppNotices());
+    refreshNotices();
+    return subscribeAppNotices(refreshNotices);
+  }, []);
+
+  // 应用消息 → 消息列表项（固定负数 ID，与反馈会话约定一致）
+  const appNoticeMessages: Message[] = useMemo(() => [{
+    id: -200,
+    name: IJX_APP_NAME,
+    avatar: '',
+    icon: (
+      <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-theme-600 text-lg font-bold text-white">
+        {IJX_APP_ICON}
+      </span>
+    ),
+    message: appNotices[0]?.text || `${IJX_APP_DESC}，暂无新通知`,
+    time: appNotices[0] ? appNotices[0].time.slice(11, 16) : '',
+    // 注意：MessageItem 用 {message.unread && ...} 渲染角标，0 会渲染成字面量 "0"，无未读必须给 undefined
+    unread: getUnreadAppNoticeCount() || undefined,
+    type: 'appNotice' as const,
+  }], [appNotices]);
+
+  // 合并显示：应用消息与反馈会话置顶
+  const displayMessages = useMemo(
+    () => [...appNoticeMessages, ...feedbackMessages, ...messageList],
+    [appNoticeMessages, feedbackMessages, messageList],
+  );
 
   // 同步如意助手最后一条消息到 PC 消息列表预览
   // V3.3：loading/纯系统状态不作预览——向前找最近一条用户/助手业务消息；时间取该消息 createdAt
@@ -542,6 +575,8 @@ export default function Home() {
 
   // 简化逻辑：移除响应式和拖动相关的复杂处理
   const handleMessageClick = (message: Message) => {
+    // 打开「i吉祥」应用消息会话即视为已读，清掉红点
+    if (message.type === 'appNotice' && getUnreadAppNoticeCount() > 0) markAppNoticesRead();
     setSelectedMessage(message);
   };
 
@@ -1207,6 +1242,8 @@ export default function Home() {
     }
 
     switch (selectedMessage.type) {
+      case 'appNotice':
+        return <AppNoticePanel notices={appNotices} />;
       case 'feedback':
         return (
           <FeedbackConversationView
@@ -1670,7 +1707,9 @@ export default function Home() {
             <div className="flex-1">
               <h3 className="font-semibold text-gray-900 dark:text-white">{selectedMessage.name}</h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                {selectedMessage.count ? `${selectedMessage.count}条消息` : '在线'}
+                {selectedMessage.type === 'appNotice'
+                  ? IJX_APP_DESC
+                  : selectedMessage.count ? `${selectedMessage.count}条消息` : '在线'}
               </p>
             </div>
             {selectedMessage.type === 'assistant' && (
@@ -1681,6 +1720,7 @@ export default function Home() {
                 前往如意空间
               </button>
             )}
+            {selectedMessage.type !== 'appNotice' && (
             <button
               onClick={() => navigate('/pc_client/meetings', {
                 state: {
@@ -1697,9 +1737,12 @@ export default function Home() {
             >
               <Video size={20} className="text-gray-600 dark:text-gray-300" />
             </button>
+            )}
+            {selectedMessage.type !== 'appNotice' && (
             <button className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
               <MoreHorizontal size={20} className="text-gray-600 dark:text-gray-300" />
             </button>
+            )}
           </div>
         ) : (
           <div className="h-14 flex items-center px-6 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
@@ -1754,6 +1797,35 @@ function BusinessCardConversation({
             <MessageSquare size={20} />
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** 「i吉祥」应用消息面板：平台自动推送的通知（卡片审批结果、上架/停用等） */
+function AppNoticePanel({ notices }: { notices: AppNotice[] }) {
+  return (
+    <div className="flex h-full flex-col bg-gray-50 dark:bg-gray-900">
+      {/* 应用身份由消息面板头部统一承载（i吉祥 + 说明），此处只渲染通知列表 */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        {notices.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-6 py-12 text-center dark:border-gray-700 dark:bg-gray-800">
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-200">暂无通知</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">卡片申请审批通过后，结果会在这里推送给你。</p>
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {notices.map(notice => (
+              <li key={notice.id} className="rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm leading-6 text-gray-700 dark:text-gray-200">{notice.text}</p>
+                  <span className="shrink-0 text-xs text-gray-400">{notice.time}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-5 text-center text-xs text-gray-400">通知由平台自动推送，无需回复。</p>
       </div>
     </div>
   );
