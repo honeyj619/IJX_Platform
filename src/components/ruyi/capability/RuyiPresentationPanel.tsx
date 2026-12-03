@@ -1,17 +1,16 @@
-import { useRef } from "react";
 import PresentationSettings from "../../PresentationSettings";
 import { presentationParamOptions } from "../../../data/presentation";
 
 /**
- * 如意PPT 能力面板：PPT主题 + 复用工作台 PresentationSettings（附件+六项配置+模板）。
+ * 如意PPT 能力面板：PPT主题 + 复用工作台 PresentationSettings（六项配置+模板）。
  * 模板预览由 PresentationSettings 内置（悬停"预览"按钮）。
  * V3.1：主题独立输入框（PresentationSettings 无该字段，置于其上）。
+ * V8.1：附件统一走对话框回形针上传，面板不再传附件状态。
  */
 
 export interface PresentationPanelState {
   /** V3.1：PPT 主题（独立于需求文本的结构化字段） */
   topic: string;
-  attachments: string[];
   values: Record<string, string>;
   template: string;
 }
@@ -19,7 +18,6 @@ export interface PresentationPanelState {
 export function createInitialPresentationPanelState(): PresentationPanelState {
   return {
     topic: "",
-    attachments: [],
     values: Object.fromEntries(
       Object.keys(presentationParamOptions).map((key) => [key, presentationParamOptions[key].options[0]]),
     ),
@@ -34,9 +32,6 @@ interface RuyiPresentationPanelProps {
 }
 
 export default function RuyiPresentationPanel({ pptState, onPptChange }: RuyiPresentationPanelProps) {
-  const pptFileInputRef = useRef<HTMLInputElement>(null);
-  const pptFilesRef = useRef(new Map<string, File>());
-
   return (
     <div data-requirement-id="ruyi-presentation-tool-panel">
       {/* V3.1：PPT 主题 */}
@@ -52,10 +47,6 @@ export default function RuyiPresentationPanel({ pptState, onPptChange }: RuyiPre
         </label>
       </div>
       <PresentationSettings
-        attachments={pptState.attachments}
-        setAttachments={(next) => onPptChange({ attachments: typeof next === "function" ? next(pptState.attachments) : next })}
-        inputRef={pptFileInputRef}
-        files={pptFilesRef.current}
         template={pptState.template}
         setTemplate={(value) => onPptChange({ template: value })}
         values={pptState.values}

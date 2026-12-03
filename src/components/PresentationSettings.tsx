@@ -1,61 +1,26 @@
-import { useState, type RefObject, type Dispatch, type SetStateAction } from "react";
-import { Check, FileText, X } from "lucide-react";
+import { useState } from "react";
+import { Check } from "lucide-react";
 import { presentationParamOptions, presentationTemplateList } from "../data/presentation";
 import PresentationTemplatePreview from "./PresentationTemplatePreview";
 
 interface Props {
-  attachments: string[];
-  setAttachments: Dispatch<SetStateAction<string[]>>;
-  inputRef: RefObject<HTMLInputElement>;
-  files: Map<string, File>;
   template: string;
   setTemplate: (value: string) => void;
   values: Record<string, string>;
   setters: Record<string, (value: string) => void>;
 }
-const extensions = ["txt", "md", "markdown", "pdf", "xlsx", "xls", "docx"];
 const control = "h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-none focus:border-theme-400 focus:ring-2 focus:ring-theme-100 dark:border-gray-600 dark:bg-gray-700 dark:text-white";
 
-export default function PresentationSettings({ attachments, setAttachments, inputRef, files, template, setTemplate, values, setters }: Props) {
-  const [error, setError] = useState("");
+/**
+ * V8.1：插件面板不再承载附件上传——统一走如意空间对话框回形针入口；
+ * 附件区整体移除，本组件只保留六项配置与模板选择。
+ * （工作台 PresentationWorkbench 的附件 UI 为独立实现，不受影响）
+ */
+export default function PresentationSettings({ template, setTemplate, values, setters }: Props) {
   const [previewId, setPreviewId] = useState<string | null>(null);
-
-  const upload = (selected: FileList | null) => {
-    if (!selected) return;
-    const batch = Array.from(selected);
-    if (batch.some(file => !extensions.includes(file.name.split(".").pop()?.toLowerCase() || ""))) {
-      setError("文件格式不支持，请选择 TXT、MD、MARKDOWN、PDF、XLSX、XLS 或 DOCX。"); return;
-    }
-    if (batch.reduce((sum, file) => sum + file.size, 0) > 10 * 1024 * 1024) {
-      setError("参考附件总大小不能超过 10 MB，请重新选择。"); return;
-    }
-    const next = [...new Set([...attachments, ...batch.map(file => file.name)])];
-    if (next.length > 10) { setError("附件合计最多 10 个，请减少后再添加。"); return; }
-    batch.forEach(file => files.set(file.name, file));
-    setAttachments(next); setError("");
-  };
 
   return (
     <div className="space-y-4">
-      <section aria-label="文件/附件输入" className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 dark:border-gray-600 dark:bg-gray-700/60">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400">已上传附件</h3>
-          <span className="text-xs text-gray-500">{attachments.length} / 10</span>
-        </div>
-        <input ref={inputRef} type="file" multiple accept={extensions.map(ext => `.${ext}`).join(",")} className="hidden" aria-label="选择PPT参考文档" onChange={event => { upload(event.target.files); event.target.value = ""; }} />
-        {attachments.length > 0 ? <ul className="mt-2 space-y-1.5">
-          {attachments.map(item => <li key={item} className="flex min-w-0 items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm dark:bg-gray-800">
-            <FileText size={15} className="shrink-0 text-theme-500" />
-            <span title={item} className="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200">{item}</span>
-            <button type="button" aria-label={`移除 ${item}`} className="rounded p-1 text-gray-400 hover:text-red-500" onClick={() => {
-              if (!window.confirm("确认移除此参考资料？")) return;
-              setAttachments(current => current.filter(value => value !== item)); files.delete(item); setError("");
-            }}><X size={14} /></button>
-          </li>)}
-        </ul> : <div className="mt-2 rounded-lg bg-white px-3 py-3 text-xs text-gray-400 dark:bg-gray-800">暂无附件，可点击需求输入框下方的回形针上传参考文档（非必填）。</div>}
-        <p className="mt-2 text-xs leading-5 text-gray-400">支持 TXT、MD、MARKDOWN、PDF、XLSX、XLS、DOCX；总大小不超过 10 MB，合计最多 10 个（非必填）。</p>
-        {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
-      </section>
       <section>
         <h3 className="mb-2 text-sm text-gray-500 dark:text-gray-400">详细配置</h3>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

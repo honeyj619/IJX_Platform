@@ -558,11 +558,9 @@ export default function Layout({ children }: LayoutProps) {
       </div>
 
       {/* 主内容区域 */}
-      {/* 原生标题栏模拟：帮助入口 + 窗口控制（演示）——置于内容卡外层，透明浮于页面底色 */}
+      {/* 原生标题栏模拟：窗口控制（演示）——置于内容卡外层，透明浮于页面底色 */}
       <div className="flex min-w-0 flex-1 flex-col" style={{ height: '100%' }}>
-        <ClientWindowBar
-          pageTitle={resolveClientPageTitle(stripClientBase(normalizePagePath(location.pathname)))}
-        />
+        <ClientWindowBar />
         <div
           className={`client-main-shell flex-1 overflow-hidden flex flex-col min-w-0 transition-all duration-300 ${isMessagePage ? '' : 'rounded-xl border border-white/60 bg-white dark:bg-gray-900'}`}
         >

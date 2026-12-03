@@ -21,6 +21,7 @@ import { documentTemplates } from "../../../data/ruyiToolPanel";
  * 统一插件面板入口（如意空间首页/会话共用；V3.1 定位整改）：
  * - 只承载四插件：公文 / PPT / 参谋 / 翻译（查询/IT 归快捷能力，不在面板体系）
  * - 插件面板只负责收集结构化参数；发送统一走对话框（没有面板内提交按钮）
+ * - V8.1：附件统一由对话框回形针上传（所有插件共用），面板不设独立上传入口
  * - 状态受控：草稿由父层按插件分槽持有（切换插件保留各自草稿）
  * - getSubmission() 产出统一 RuyiCapabilitySubmission；validate() 统一必填校验
  */
@@ -99,7 +100,8 @@ export function buildPanelSubmission(
         // 需求文本：输入框优先，其次面板内容要求
         prompt: promptText.trim() || d.docRequirement.trim(),
         title: d.docTitle.trim() || undefined,
-        attachments: [...d.attachments],
+        // V8.1：附件统一来自对话框回形针（handleSubmitCapability 合并 inputAttachments），面板不再持有附件
+        attachments: [],
         confirmedParams: {
           docType: d.docType,
           docLength: d.docLength,
@@ -115,7 +117,7 @@ export function buildPanelSubmission(
         ...base,
         prompt: promptText.trim() || p.topic.trim(),
         title: p.topic.trim() || undefined,
-        attachments: [...p.attachments],
+        attachments: [],
         confirmedParams: { topic: p.topic, ...p.values, template: p.template },
       };
     }

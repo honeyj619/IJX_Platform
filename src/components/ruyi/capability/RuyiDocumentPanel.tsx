@@ -1,10 +1,9 @@
-import { useMemo, useRef, useState } from "react";
-import { FileText, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { X } from "lucide-react";
 import {
   documentTemplates,
   templateCategories,
   lengthOptions,
-  documentAttachmentExtensions,
   type RuyiDocumentTemplate,
 } from "../../../data/ruyiToolPanel";
 
@@ -21,7 +20,6 @@ export interface DocumentPanelState {
   docTitle: string;
   /** V3：公文内容要求（旧版恢复项） */
   docRequirement: string;
-  attachments: string[];
   selectedTemplate: string;
 }
 
@@ -31,7 +29,6 @@ export function createInitialDocumentPanelState(): DocumentPanelState {
     docLength: "600-1200",
     docTitle: "",
     docRequirement: "",
-    attachments: [],
     selectedTemplate: documentTemplates[0]?.id ?? "official-red",
   };
 }
@@ -43,27 +40,12 @@ interface RuyiDocumentPanelProps {
 }
 
 export default function RuyiDocumentPanel({ documentState, onDocumentChange }: RuyiDocumentPanelProps) {
-  const docFileInputRef = useRef<HTMLInputElement>(null);
   const [docPreviewId, setDocPreviewId] = useState<string | null>(null);
 
   const filteredDocumentTemplates = useMemo(
     () => documentTemplates.filter((t) => t.category === documentState.docType),
     [documentState.docType],
   );
-
-  // ---------- 公文附件上传 ----------
-  const uploadDoc = (selected: FileList | null) => {
-    if (!selected?.length) return;
-    const names = Array.from(selected).map((f) => f.name);
-    const invalid = names.find((n) => !documentAttachmentExtensions.includes(n.split(".").pop()?.toLowerCase() || ""));
-    if (invalid) return;
-    const next = Array.from(new Set([...documentState.attachments, ...names]));
-    onDocumentChange({ attachments: next });
-  };
-
-  const removeDocAttachment = (name: string) => {
-    onDocumentChange({ attachments: documentState.attachments.filter((a) => a !== name) });
-  };
 
   const previewTemplate = docPreviewId
     ? documentTemplates.find((t) => t.id === docPreviewId) ?? null
@@ -124,50 +106,8 @@ export default function RuyiDocumentPanel({ documentState, onDocumentChange }: R
         </label>
       </div>
 
-      {/* 附件区 */}
-      <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 dark:border-gray-600 dark:bg-gray-700/60">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs text-gray-500 dark:text-gray-400">已上传附件</div>
-          <input
-            ref={docFileInputRef}
-            type="file"
-            multiple
-            accept={documentAttachmentExtensions.map((e) => `.${e}`).join(",")}
-            className="hidden"
-            onChange={(e) => { uploadDoc(e.target.files); e.target.value = ""; }}
-          />
-          <button
-            type="button"
-            onClick={() => docFileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 rounded-lg border border-theme-200 bg-white px-2.5 py-1.5 text-xs font-medium text-theme-700 hover:bg-theme-50 dark:bg-gray-800 dark:hover:bg-theme-900/20"
-          >
-            <FileText size={13} />
-            上传参考文件
-          </button>
-        </div>
-        {documentState.attachments.length > 0 ? (
-          <div className="space-y-1.5">
-            {documentState.attachments.map((attachment) => (
-              <div key={attachment} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                <FileText size={14} className="flex-shrink-0 text-theme-500" />
-                <span className="truncate" title={attachment}>{attachment}</span>
-                <button
-                  type="button"
-                  onClick={() => removeDocAttachment(attachment)}
-                  className="ml-auto flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-gray-400 hover:bg-white hover:text-red-500 dark:hover:bg-gray-600"
-                  title="删除附件"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-lg bg-white px-3 py-3 text-xs text-gray-400 dark:bg-gray-800">
-            暂无附件，可上传本地文件作为公文参考。
-          </div>
-        )}
-      </div>
+      {/* V8.1：附件统一走对话框回形针上传，面板不再单独设上传入口 */}
+      <p className="text-xs leading-5 text-gray-400">参考附件可通过输入框右侧的回形针按钮上传（非必填），将随发送一起提交。</p>
 
       {/* 模板网格 + 预览（V3：模板可预览） */}
       <div>
