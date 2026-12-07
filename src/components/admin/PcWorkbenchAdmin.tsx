@@ -5,13 +5,11 @@ import AdminPagination from './AdminPagination';
 import { getUserGroups, subscribeUserGroups, type UserGroupRecord } from '../../data/userGroups';
 import {
   CARD_APPROVAL_LABEL,
-  CARD_LISTING_LABEL,
   PC_CARD_ADMIN_NAME,
   adminApproval,
   approvePcCard,
   deletePcCard,
   findTemplate,
-  getCardListingState,
   getPcCards,
   nowText,
   rejectPcCard,
@@ -19,7 +17,6 @@ import {
   subscribePcCards,
   upsertPcCards,
   type CardApprovalStatus,
-  type CardListingState,
   type PcWorkbenchCardConfig,
 } from '../../data/pcWorkbenchCards';
 import { CARD_ICON_ACCEPT_ATTR, isValidCardAddress, readCardIconAsDataUrl } from '../../utils/cardIcon';
@@ -43,12 +40,20 @@ type CardDraft = {
   sort: number;
 };
 
-/** 审批徽标配色（与帮助与反馈页状态徽标同一体系） */
-const listingTone: Record<CardListingState, string> = {
-  listed: 'bg-emerald-50 text-emerald-700',
-  disabled: 'bg-gray-100 text-gray-500',
-  unlisted: 'bg-gray-100 text-gray-500',
+/** 状态列单一节点（规范 §6.4）：待审批 → 已上架 → 已停用（审批通过后停用）/ 待提交（驳回后待申请人重新提交），一枚徽标呈现 */
+export type PcCardStatusNode = '待审批' | '待提交' | '已上架' | '已停用';
+
+const statusTone: Record<PcCardStatusNode, string> = {
+  待审批: 'bg-amber-50 text-amber-600',
+  待提交: 'bg-sky-50 text-sky-700',
+  已上架: 'bg-emerald-50 text-emerald-700',
+  已停用: 'bg-gray-100 text-gray-500',
 };
+
+const statusNodeOf = (card: PcWorkbenchCardConfig): PcCardStatusNode =>
+  card.approvalStatus === 'pending' ? '待审批'
+    : card.approvalStatus === 'rejected' ? '待提交'
+      : card.enabled ? '已上架' : '已停用';
 
 const approvalTone: Record<CardApprovalStatus, string> = {
   none: 'text-gray-400',
@@ -126,11 +131,6 @@ const fieldSpec = (key: CardFieldKey) => CARD_FIELDS.find(field => field.key ===
 const isFieldRequired = (key: CardFieldKey, kind: CardKind) => fieldSpec(key).requiredFor.includes(kind);
 const fieldPlaceholder = (key: CardFieldKey, kind: CardKind) => fieldSpec(key).placeholder?.[kind] ?? '';
 
-/** 卡片类型文案（弹框首行只读字段，两种类型结构一致） */
-const cardKindLabel = (draft: CardDraft) => (draft.kind === 'component'
-  ? `内置组件卡片 · 模板：${findTemplate(draft.componentKey ?? '')?.name ?? draft.componentKey}（不可修改）`
-  : '应用入口卡片（不可修改）');
-
 /** 新增卡片固定为应用入口卡片；内置组件卡片由已注册模板登记，不走新增流程 */
 const emptyDraft = (): CardDraft => ({
   kind: 'link',
@@ -152,16 +152,12 @@ export default function PcWorkbenchAdmin() {
   const [userGroupsLive, setUserGroupsLive] = useState<UserGroupRecord[]>(getUserGroups);
   const [toast, setToast] = useState('');
   const [toastError, setToastError] = useState(false);
-  const [typeFilterDraft, setTypeFilterDraft] = useState<'全部' | 'component' | 'link'>('全部');
   const [rangeFilterDraft, setRangeFilterDraft] = useState<'全部' | 'all' | 'scoped'>('全部');
-  const [listingFilterDraft, setListingFilterDraft] = useState<'全部' | CardListingState>('全部');
-  const [approvalFilterDraft, setApprovalFilterDraft] = useState<'全部' | CardApprovalStatus>('全部');
+  const [statusFilterDraft, setStatusFilterDraft] = useState<'全部' | PcCardStatusNode>('全部');
   const [keywordDraft, setKeywordDraft] = useState('');
   // 已应用的筛选条件（草稿值点「查询」后才落到这里，规范 3.3）
-  const [typeFilter, setTypeFilter] = useState<'全部' | 'component' | 'link'>('全部');
   const [rangeFilter, setRangeFilter] = useState<'全部' | 'all' | 'scoped'>('全部');
-  const [listingFilter, setListingFilter] = useState<'全部' | CardListingState>('全部');
-  const [approvalFilter, setApprovalFilter] = useState<'全部' | CardApprovalStatus>('全部');
+  const [statusFilter, setStatusFilter] = useState<'全部' | PcCardStatusNode>('全部');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [editorMode, setEditorMode] = useState<EditorMode>(null);
@@ -185,10 +181,8 @@ export default function PcWorkbenchAdmin() {
   };
 
   const visibleCards = cards
-    .filter(card => typeFilter === '全部' || card.kind === typeFilter)
     .filter(card => rangeFilter === '全部' || card.availability === rangeFilter)
-    .filter(card => listingFilter === '全部' || getCardListingState(card) === listingFilter)
-    .filter(card => approvalFilter === '全部' || card.approvalStatus === approvalFilter)
+    .filter(card => statusFilter === '全部' || statusNodeOf(card) === statusFilter)
     .filter(card => {
       const kw = keyword.trim();
       if (!kw) return true;
@@ -206,7 +200,6 @@ export default function PcWorkbenchAdmin() {
       return rank(a) - rank(b) || a.sort - b.sort;
     });
 
-  const pendingCount = cards.filter(card => card.approvalStatus === 'pending').length;
   const totalPages = Math.max(1, Math.ceil(visibleCards.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pagedCards = visibleCards.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -217,24 +210,18 @@ export default function PcWorkbenchAdmin() {
   }, [page, totalPages]);
 
   const applyFilters = () => {
-    setTypeFilter(typeFilterDraft);
     setRangeFilter(rangeFilterDraft);
-    setListingFilter(listingFilterDraft);
-    setApprovalFilter(approvalFilterDraft);
+    setStatusFilter(statusFilterDraft);
     setKeyword(keywordDraft);
     setPage(1);
   };
 
   const resetFilters = () => {
-    setTypeFilterDraft('全部');
     setRangeFilterDraft('全部');
-    setListingFilterDraft('全部');
-    setApprovalFilterDraft('全部');
+    setStatusFilterDraft('全部');
     setKeywordDraft('');
-    setTypeFilter('全部');
     setRangeFilter('全部');
-    setListingFilter('全部');
-    setApprovalFilter('全部');
+    setStatusFilter('全部');
     setKeyword('');
     setPage(1);
   };
@@ -262,13 +249,14 @@ export default function PcWorkbenchAdmin() {
     if (missing) { showToast(missing.emptyMessage, true); return; }
     if (!isValidCardAddress(draft.entryUrl ?? '')) { showToast('主地址仅支持站内 /... 路径或合法 http/https 地址', true); return; }
     if (!isValidCardAddress(draft.detailUrl ?? '')) { showToast('详情地址仅支持站内 /... 路径或合法 http/https 地址', true); return; }
-    if (draft.availability === 'scoped') {
-      if (rangeTargetsDraft.length === 0) { showToast('请选择可用范围（至少一项）', true); return; }
+    // 可用范围由通讯录组件所选成员派生：未选 = 全员，已选 = 部分成员
+    if (rangeTargetsDraft.length > 0) {
       const invalid = rangeTargetsDraft.filter(item => item.kind === 'user-group' && !userGroupsLive.some(group => group.id === item.id.replace(/^group:/, '')));
       if (invalid.length > 0) { showToast('存在已失效的用户组，请移除或重新选择', true); return; }
     }
-    const rangeTargets = draft.availability === 'all' ? [] : rangeTargetsDraft;
-    const base = { title: draft.title.trim(), description: draft.description.trim(), iconUrl: draft.iconUrl, availability: draft.availability === 'all' ? ('all' as const) : ('scoped' as const), rangeTargets, entryUrl: (draft.entryUrl ?? '').trim(), detailUrl: (draft.detailUrl ?? '').trim(), enabled: draft.enabled, sort: draft.sort };
+    const availability = rangeTargetsDraft.length > 0 ? ('scoped' as const) : ('all' as const);
+    const rangeTargets = availability === 'all' ? [] : rangeTargetsDraft;
+    const base = { title: draft.title.trim(), description: draft.description.trim(), iconUrl: draft.iconUrl, availability, rangeTargets, entryUrl: (draft.entryUrl ?? '').trim(), detailUrl: (draft.detailUrl ?? '').trim(), enabled: draft.enabled, sort: draft.sort };
     // 编辑必须保留原审批字段（字面量重建会把审批留痕清空）；新增为后台登记 → 无需审批直接生效
     const existing = cards.find(card => card.id === draft.id);
     const approval = existing
@@ -332,7 +320,7 @@ export default function PcWorkbenchAdmin() {
     showToast('卡片已删除');
   };
 
-  const templateName = (card: PcWorkbenchCardConfig) => card.kind === 'component' ? (findTemplate(card.componentKey)?.name ?? `未知模板（${card.componentKey}）`) : '—';
+  /** 组件不可用检测：内置组件卡片的模板未注册时提示（错误状态角标，非类型标签） */
   const templateUnavailable = (card: PcWorkbenchCardConfig) => card.kind === 'component' && !findTemplate(card.componentKey);
   /** 「申请/编辑人」列时间：client 卡为提交时间；admin 卡为最近后台变更时间（编辑保存会刷新） */
   const requestTimeText = (card: PcWorkbenchCardConfig) => card.approvalSource === 'admin' ? (card.statusChangedAt || card.submittedAt) : card.submittedAt;
@@ -340,7 +328,7 @@ export default function PcWorkbenchAdmin() {
   return (
     <div className="grid grid-cols-1 gap-4 p-5">
       {toast && (
-        <div className={`fixed right-8 top-20 z-50 flex items-center gap-2 rounded px-4 py-2 text-sm text-white shadow-lg ${toastError ? 'bg-red-600' : 'bg-gray-900'}`}>
+        <div className={`fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-2 rounded px-4 py-2 text-sm text-white shadow-lg ${toastError ? 'bg-red-600' : 'bg-gray-900'}`}>
           <CheckCircle2 size={16} className={toastError ? 'text-red-100' : 'text-green-300'} />
           {toast}
         </div>
@@ -359,75 +347,49 @@ export default function PcWorkbenchAdmin() {
       </div>
 
       {/* 筛选区：标签 + 控件（规范 3.1），草稿值 + 查询 + 重置（3.3），控件统一 36px（3.2） */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <label className="flex items-center gap-2">
-            <span className="shrink-0 text-sm text-gray-600">关键词</span>
-            <div className="relative w-64">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                value={keywordDraft}
-                onChange={event => setKeywordDraft(event.target.value)}
-                onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }}
-                placeholder="请输入卡片名称、模板、申请人或审批人"
-                className="h-9 w-full rounded border border-gray-300 pl-9 pr-3 text-sm outline-none focus:border-[#337AB7]"
-              />
-            </div>
-          </label>
-          <label className="flex items-center gap-2">
-            <span className="shrink-0 text-sm text-gray-600">卡片类型</span>
-            <select value={typeFilterDraft} onChange={event => setTypeFilterDraft(event.target.value as '全部' | 'component' | 'link')} className="h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#337AB7]">
-              <option value="全部">全部</option>
-              <option value="component">内置组件卡片</option>
-              <option value="link">应用入口卡片</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <span className="shrink-0 text-sm text-gray-600">可用范围</span>
-            <select value={rangeFilterDraft} onChange={event => setRangeFilterDraft(event.target.value as '全部' | 'all' | 'scoped')} className="h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#337AB7]">
-              <option value="全部">全部</option>
-              <option value="all">全员</option>
-              <option value="scoped">部分成员</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <span className="shrink-0 text-sm text-gray-600">上架状态</span>
-            <select value={listingFilterDraft} onChange={event => setListingFilterDraft(event.target.value as '全部' | CardListingState)} className="h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#337AB7]">
-              <option value="全部">全部</option>
-              <option value="listed">已上架</option>
-              <option value="disabled">已停用</option>
-              <option value="unlisted">未上架</option>
-            </select>
-          </label>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <label className="flex items-center gap-2">
-            <span className="shrink-0 text-sm text-gray-600">审批状态</span>
-            <select value={approvalFilterDraft} onChange={event => setApprovalFilterDraft(event.target.value as '全部' | CardApprovalStatus)} className="h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#337AB7]">
-              <option value="全部">全部</option>
-              <option value="none">无需审批</option>
-              <option value="pending">待审批</option>
-              <option value="approved">已通过</option>
-              <option value="rejected">已驳回</option>
-            </select>
-          </label>
-          <button type="button" onClick={applyFilters} className="h-9 rounded bg-[#337AB7] px-5 text-sm font-medium text-white hover:bg-[#5695C4] active:bg-[#215991]">查询</button>
-          <button type="button" onClick={resetFilters} className="h-9 rounded border border-gray-300 bg-white px-5 text-sm text-gray-700 hover:bg-gray-50">重置</button>
-          <span className="text-xs text-gray-400">
-            共 {visibleCards.length} / {cards.length} 张卡片
-            {pendingCount > 0 && <span className="ml-2 text-amber-600">· 待审批 {pendingCount}</span>}
-          </span>
-        </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <label className="flex items-center gap-2">
+          <span className="shrink-0 text-sm text-gray-600">关键词</span>
+          <div className="relative w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              value={keywordDraft}
+              onChange={event => setKeywordDraft(event.target.value)}
+              onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }}
+              placeholder="请输入卡片名称、模板、申请人或审批人"
+              className="h-9 w-full rounded border border-gray-300 pl-9 pr-3 text-sm outline-none focus:border-[#337AB7]"
+            />
+          </div>
+        </label>
+        <label className="flex items-center gap-2">
+          <span className="shrink-0 text-sm text-gray-600">可用范围</span>
+          <select value={rangeFilterDraft} onChange={event => setRangeFilterDraft(event.target.value as '全部' | 'all' | 'scoped')} className="h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#337AB7]">
+            <option value="全部">全部</option>
+            <option value="all">全员</option>
+            <option value="scoped">部分成员</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <span className="shrink-0 text-sm text-gray-600">状态</span>
+          <select value={statusFilterDraft} onChange={event => setStatusFilterDraft(event.target.value as '全部' | PcCardStatusNode)} className="h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#337AB7]">
+            <option value="全部">全部</option>
+            <option value="待审批">待审批</option>
+            <option value="待提交">待提交</option>
+            <option value="已上架">已上架</option>
+            <option value="已停用">已停用</option>
+          </select>
+        </label>
+        <button type="button" onClick={applyFilters} className="h-9 rounded bg-[#337AB7] px-5 text-sm font-medium text-white hover:bg-[#5695C4] active:bg-[#215991]">查询</button>
+        <button type="button" onClick={resetFilters} className="h-9 rounded border border-gray-300 bg-white px-5 text-sm text-gray-700 hover:bg-gray-50">重置</button>
       </div>
 
       <div data-requirement-id="pc-card-approval">
       <div data-requirement-id="pc-card-publishing">
         <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
-        <table className="w-full min-w-[1240px] text-left">
+        <table className="w-full min-w-[1100px] text-left">
           <thead className="border-b border-gray-200 bg-[#FAFAFA] text-xs text-gray-500">
             <tr>
               <th className="w-[250px] whitespace-nowrap px-4 py-3 font-medium">卡片</th>
-              <th className="w-[130px] whitespace-nowrap px-4 py-3 font-medium">类型</th>
               <th className="w-[170px] whitespace-nowrap px-4 py-3 font-medium">可用范围</th>
               <th className="w-[116px] whitespace-nowrap px-4 py-3 font-medium">状态</th>
               <th className="w-[70px] whitespace-nowrap px-4 py-3 font-medium">排序</th>
@@ -438,7 +400,7 @@ export default function PcWorkbenchAdmin() {
           </thead>
           <tbody>
             {pagedCards.map(card => {
-              const listing = getCardListingState(card);
+              const statusNode = statusNodeOf(card);
               const isPending = card.approvalStatus === 'pending';
               const isRejected = card.approvalStatus === 'rejected';
               // 「发布配置」里的启用状态已改为只读，停用/启用只能走行内操作（留痕），
@@ -454,24 +416,19 @@ export default function PcWorkbenchAdmin() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-medium text-gray-900">{card.title}</span>
-                          {card.approvalSource === 'client'
-                            ? <span className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#337AB7]">客户端申请</span>
-                            : <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">后台新增</span>}
                           {templateUnavailable(card) && <span className="shrink-0 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">组件不可用</span>}
                         </div>
                         <div className="mt-0.5 truncate text-xs text-gray-500">{card.description || '—'}</div>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-4 text-gray-700">{card.kind === 'component' ? `内置组件 · ${templateName(card)}` : '应用入口'}</td>
                   <td className="px-4 py-4 text-gray-700">{card.availability === 'all' ? '全员' : `部分成员（${card.rangeTargets.length} 项）`}</td>
-                  {/* 状态列：第一行上架状态（底色徽标），第二行审批状态（纯色文字） */}
+                  {/* 状态列单一节点（规范 §6.4）：一枚徽标呈现 待审批/已上架/已停用/已驳回 */}
                   <td className="px-4 py-4">
                     <span
-                      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${listingTone[listing]}`}
-                      title={listing === 'disabled' ? '管理员已停用' : undefined}
-                    >{CARD_LISTING_LABEL[listing]}</span>
-                    <div className={`mt-1 whitespace-nowrap text-xs ${approvalTone[card.approvalStatus]}`}>{CARD_APPROVAL_LABEL[card.approvalStatus]}</div>
+                      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${statusTone[statusNode]}`}
+                      title={statusNode === '已停用' ? '管理员已停用' : undefined}
+                    >{statusNode}</span>
                   </td>
                   <td className="px-4 py-4 text-gray-500">{card.sort}</td>
                   <td className="px-4 py-4 text-gray-700">
@@ -493,11 +450,11 @@ export default function PcWorkbenchAdmin() {
                         ? <button onClick={() => toggleEnable(card)} className="text-[#337AB7] hover:underline">停用</button>
                         : <button onClick={() => toggleEnable(card)} className="text-[#337AB7] hover:underline">启用</button>)}
                       {!canToggleListing && (
-                        <span className="cursor-not-allowed whitespace-nowrap text-gray-300" title={isPending ? '待审批，通过后再上架' : '已驳回的申请不可上架'}>{card.enabled ? '停用' : '启用'}</span>
+                        <span className="cursor-not-allowed whitespace-nowrap text-gray-300" title={isPending ? '待审批，通过后再上架' : '待提交，申请人重新提交后可上架'}>{card.enabled ? '停用' : '启用'}</span>
                       )}
                       {isPending
                         ? <button onClick={() => setApproveId(card.id)} className="text-[#337AB7] hover:underline">通过</button>
-                        : <span className="cursor-not-allowed text-gray-300" title={isRejected ? '已驳回的申请不可直接通过' : '无需审批，已直接生效'}>通过</span>}
+                        : <span className="cursor-not-allowed text-gray-300" title={isRejected ? '待提交，申请人重新提交后可审批' : '无需审批，已直接生效'}>通过</span>}
                       {isPending && <button onClick={() => { setRejectId(card.id); setRejectReason(''); }} className="text-red-600 hover:underline">驳回</button>}
                       <button onClick={() => openEdit(card)} className="text-[#337AB7] hover:underline">配置</button>
                       {card.kind === 'link' && !isPending && (
@@ -509,7 +466,7 @@ export default function PcWorkbenchAdmin() {
               );
             })}
             {visibleCards.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-12 text-center text-sm text-gray-400">暂无符合条件的卡片</td></tr>
+              <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-gray-400">暂无符合条件的卡片</td></tr>
             )}
           </tbody>
         </table>
@@ -525,7 +482,7 @@ export default function PcWorkbenchAdmin() {
             <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-6 py-4">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900">{isCreate ? '新增卡片' : '配置卡片'}</h3>
-                <p className="mt-1 text-xs text-gray-500">新增与配置共用同一套字段；卡片类型由列表或模板决定，不可在此更改。</p>
+                <p className="mt-1 text-xs text-gray-500">新增与配置共用同一套字段；保存后按行内操作记录审批与启停留痕。</p>
               </div>
               <button onClick={() => setEditorMode(null)} className="text-gray-400 hover:text-gray-700"><X size={20} /></button>
             </div>
@@ -533,12 +490,6 @@ export default function PcWorkbenchAdmin() {
               <section data-requirement-id="pc-card-basics">
                 <p className="mb-1.5 text-xs font-semibold text-gray-500">基础信息</p>
                 {/* 表格式对齐（规范 §7）：128px 标签列浅灰右对齐，字段列固定宽度，新增/配置共用同一份 CARD_FIELDS */}
-                <div className="grid grid-cols-[128px_minmax(0,1fr)]">
-                  <span className="bg-gray-50 px-4 py-3 text-right text-sm text-gray-700">卡片类型</span>
-                  <div className="p-3">
-                    <input value={cardKindLabel(draft)} readOnly className="h-9 w-full max-w-md cursor-not-allowed rounded border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500 outline-none" />
-                  </div>
-                </div>
                 <div className="grid grid-cols-[128px_minmax(0,1fr)]">
                   <span className="bg-gray-50 px-4 py-3 text-right text-sm text-gray-700">{isFieldRequired('title', draft.kind) && <span className="text-red-500">* </span>}卡片标题</span>
                   <div className="p-3">
@@ -631,39 +582,25 @@ export default function PcWorkbenchAdmin() {
                 );
               })()}
 
-              <section className="mt-2 text-sm text-gray-700" data-requirement-id="pc-card-availability">
+              <section className="mt-2 text-sm text-gray-700">
                 <p className="mb-1.5 text-xs font-semibold text-gray-500">发布配置</p>
                 <div className="grid grid-cols-[128px_minmax(0,1fr)]">
                   <span className="bg-gray-50 px-4 py-3 text-right text-sm text-gray-700">可用范围</span>
                   <div className="space-y-1.5 p-3">
-                    <select
-                      value={draft.availability === 'all' ? 'all' : 'scoped'}
-                      onChange={event => {
-                        const value = event.target.value === 'all' ? 'all' : 'scoped';
-                        setDraft(prev => ({ ...prev, availability: value }));
-                        if (value === 'all') setRangeTargetsDraft([]);
-                      }}
-                      className="h-9 w-full max-w-md rounded border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#337AB7]"
-                    >
-                      <option value="all">全员</option>
-                      <option value="scoped">部分成员</option>
-                    </select>
-                    {draft.availability === 'scoped' && (
-                      <>
-                        <ContactPicker
-                          selections={rangeTargetsDraft}
-                          onSelectionsChange={setRangeTargetsDraft}
-                          tabs={['directory', 'user-groups']}
-                          allowedKinds={['person', 'department', 'user-group']}
-                          defaultTab="directory"
-                          placeholder="点击以通讯录选择人员、部门或用户组"
-                        />
-                        {(() => {
-                          const invalid = rangeTargetsDraft.filter(item => item.kind === 'user-group' && !userGroupsLive.some(group => group.id === item.id.replace(/^group:/, '')));
-                          return invalid.length > 0 ? <p className="text-xs text-red-600">用户组「{invalid.map(item => item.name).join('、')}」已失效，请移除或重新选择。</p> : null;
-                        })()}
-                      </>
-                    )}
+                    {/* 可用范围直接走后台通用通讯录组件：点击打开通讯录选择人员/部门/用户组，未选默认全员 */}
+                    <ContactPicker
+                      selections={rangeTargetsDraft}
+                      onSelectionsChange={setRangeTargetsDraft}
+                      tabs={['directory', 'user-groups']}
+                      allowedKinds={['person', 'department', 'user-group']}
+                      defaultTab="directory"
+                      placeholder="点击以通讯录选择人员、部门或用户组"
+                    />
+                    {(() => {
+                      const invalid = rangeTargetsDraft.filter(item => item.kind === 'user-group' && !userGroupsLive.some(group => group.id === item.id.replace(/^group:/, '')));
+                      return invalid.length > 0 ? <p className="text-xs text-red-600">用户组「{invalid.map(item => item.name).join('、')}」已失效，请移除或重新选择。</p> : null;
+                    })()}
+                    <p className="text-xs text-gray-400">未选择时默认全员可用；选择后仅所选人员、部门或用户组可见。</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-[128px_minmax(0,1fr)]">
@@ -712,7 +649,7 @@ export default function PcWorkbenchAdmin() {
               </div>
               <div className="mt-6 flex justify-end gap-3">
                 <button type="button" onClick={() => setConfirmDeleteId(null)} className="rounded border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">取消</button>
-                <button type="button" onClick={executeDelete} className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">确认删除</button>
+                <button type="button" onClick={executeDelete} className="rounded bg-[#337AB7] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5695C4]">确认删除</button>
               </div>
             </div>
           </div>
@@ -779,7 +716,7 @@ export default function PcWorkbenchAdmin() {
               </label>
               <div className="mt-4 flex justify-end gap-3">
                 <button type="button" onClick={() => { setRejectId(null); setRejectReason(''); }} className="rounded border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">取消</button>
-                <button type="button" onClick={confirmReject} disabled={!rejectReason.trim()} className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-gray-100">确认驳回</button>
+                <button type="button" onClick={confirmReject} disabled={!rejectReason.trim()} className="rounded bg-[#337AB7] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5695C4] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-gray-100">确认驳回</button>
               </div>
             </div>
           </div>
@@ -806,7 +743,7 @@ export default function PcWorkbenchAdmin() {
               </div>
               <div className="mt-6 flex justify-end gap-3">
                 <button type="button" onClick={() => setDisableId(null)} className="rounded border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">取消</button>
-                <button type="button" onClick={confirmDisable} className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">确认停用</button>
+                <button type="button" onClick={confirmDisable} className="rounded bg-[#337AB7] px-4 py-2 text-sm font-semibold text-white hover:bg-[#5695C4]">确认停用</button>
               </div>
             </div>
           </div>

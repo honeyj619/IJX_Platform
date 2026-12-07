@@ -1,109 +1,29 @@
-﻿import { useState, useRef, useEffect } from "react";
-import { Search, Hexagon, ArrowRight, Plus, X, User, Upload } from "lucide-react";
-import { MAIN_USER_NAME, getDemoPerson } from "../data/people";
+import { useState, useRef, useEffect } from "react";
+import { Search, Hexagon, Plus, X, ClipboardList } from "lucide-react";
+import { MAIN_USER_NAME } from "../data/people";
 import { useLocation } from 'react-router-dom';
 import type { GlobalSearchNavigationState } from '../data/globalSearch';
-interface System {
-  id: number;
-  name: string;
-  category: string;
-  description: string;
-  icon: string;
-  color: string;
-  iconUrl?: string;
-  url?: string;
-  visibility?: string;
-  owner?: string;
-  ownerName?: string;
-}
+import { CARD_ICON_ACCEPT_ATTR, isValidCardAddress, readCardIconAsDataUrl } from '../utils/cardIcon';
+import {
+  getBusinessSystems,
+  subscribeBusinessSystems,
+  isSystemVisible,
+  submitBusinessSystemRequest,
+  withdrawBusinessSystemRequest,
+  resubmitBusinessSystemRequest,
+  getMyBusinessSystemRequests,
+  BUSINESS_SYSTEM_CATEGORIES,
+  type BusinessSystemRecord,
+  type BusinessSystemCategory,
+  type BusinessSystemApprovalStatus,
+} from '../data/businessSystems';
 
 const categoryGroups = [
-  { name: "财务系统", id: "finance", color: "from-amber-500 to-orange-400", count: 7 },
-  { name: "人力系统", id: "hr", color: "from-blue-600 to-blue-400", count: 9 },
-  { name: "综合系统", id: "office", color: "from-violet-600 to-purple-400", count: 15 },
-  { name: "运行系统", id: "ops", color: "from-emerald-600 to-teal-400", count: 14 },
-  { name: "营销系统", id: "marketing", color: "from-pink-600 to-rose-400", count: 21 },
-];
-
-const systems: System[] = [
-  { id: 1, name: "BIP系统", category: "finance", description: "财务综合管理平台", icon: "dollar-sign", color: "bg-amber-500" },
-  { id: 2, name: "财翼融合智能平台FAI", category: "finance", description: "财务智能分析与融合管理平台", icon: "layers", color: "bg-amber-500" },
-  { id: 3, name: "费控商旅系统", category: "finance", description: "费用控制与商旅管理系统", icon: "dollar-sign", color: "bg-orange-500" },
-  { id: 4, name: "合同管理系统", category: "finance", description: "合同台账、审批与履约管理", icon: "file-check", color: "bg-yellow-500" },
-  { id: 5, name: "税务管理系统", category: "finance", description: "税务申报与税务档案管理", icon: "clipboard-list", color: "bg-amber-600" },
-  { id: 6, name: "致远系统", category: "finance", description: "协同与财务流程管理", icon: "check-circle", color: "bg-orange-600" },
-  { id: 7, name: "NC系统", category: "finance", description: "企业财务核算系统", icon: "database", color: "bg-yellow-600" },
-
-  { id: 8, name: "人力资源E-HR系统", category: "hr", description: "人力资源管理系统，支持员工信息管理、考勤、薪资等功能", icon: "users", color: "bg-blue-500" },
-  { id: 9, name: "ioffice", category: "hr", description: "办公协同与人力业务入口", icon: "briefcase", color: "bg-indigo-500" },
-  { id: 10, name: "梧桐云学堂", category: "hr", description: "企业在线学习平台，提供丰富的课程资源", icon: "graduation-cap", color: "bg-violet-500" },
-  { id: 11, name: "绩效系统", category: "hr", description: "员工绩效考核管理系统", icon: "award", color: "bg-purple-500" },
-  { id: 12, name: "绩效系统南京分公司", category: "hr", description: "南京分公司绩效专项管理系统", icon: "building", color: "bg-pink-500" },
-  { id: 13, name: "绩效系统航服子公司", category: "hr", description: "航服子公司绩效专项管理系统", icon: "plane", color: "bg-rose-500" },
-  { id: 14, name: "考评系统", category: "hr", description: "员工考评管理系统", icon: "clipboard-list", color: "bg-violet-600" },
-  { id: 15, name: "内推系统", category: "hr", description: "内部推荐管理系统", icon: "user-plus", color: "bg-indigo-600" },
-  { id: 16, name: "人力数字平台管理系统", category: "hr", description: "人力资源数字化管理平台", icon: "database", color: "bg-blue-600" },
-
-  { id: 17, name: "OA", category: "office", description: "办公自动化系统", icon: "folder-open", color: "bg-purple-500" },
-  { id: 18, name: "吉祥知识平台", category: "office", description: "企业知识沉淀与检索平台", icon: "book-open", color: "bg-violet-500" },
-  { id: 19, name: "企业项目管理平台", category: "office", description: "项目计划、进度和资源管理", icon: "clipboard-list", color: "bg-indigo-500" },
-  { id: 20, name: "运维管理平台", category: "office", description: "IT运维工单和资源管理", icon: "settings", color: "bg-sky-500" },
-  { id: 21, name: "公司数据门户", category: "office", description: "公司经营数据统一入口", icon: "database", color: "bg-blue-500" },
-  { id: 22, name: "公司BI平台", category: "office", description: "经营分析与报表平台", icon: "layers", color: "bg-cyan-500" },
-  { id: 23, name: "低代码平台", category: "office", description: "低代码应用搭建平台", icon: "file-check", color: "bg-emerald-500" },
-  { id: 24, name: "综合数据分析平台", category: "office", description: "综合数据分析与主题报表", icon: "layers", color: "bg-teal-500" },
-  { id: 25, name: "聚数搭数据分析平台", category: "office", description: "数据分析和可视化平台", icon: "database", color: "bg-cyan-600" },
-  { id: 26, name: "数据仓库管理系统", category: "office", description: "数据仓库模型和任务管理", icon: "database", color: "bg-slate-600" },
-  { id: 27, name: "荆棘数据治理平台", category: "office", description: "数据治理、标准和质量管理", icon: "network", color: "bg-emerald-600" },
-  { id: 28, name: "物流数据中台", category: "office", description: "物流数据中台与指标服务", icon: "network", color: "bg-green-600" },
-  { id: 29, name: "CSA系统", category: "office", description: "综合业务支撑系统", icon: "users", color: "bg-indigo-600" },
-  { id: 30, name: "服装模具管理系统", category: "office", description: "服装与模具资产管理", icon: "briefcase", color: "bg-pink-600" },
-  { id: 31, name: "车辆管理系统", category: "office", description: "车辆资产与调度管理", icon: "settings", color: "bg-gray-600" },
-
-  { id: 32, name: "SMS系统", category: "ops", description: "短信服务管理系统", icon: "message-square", color: "bg-emerald-500" },
-  { id: 33, name: "网上准备", category: "ops", description: "网上准备工作管理系统", icon: "check-circle", color: "bg-teal-500" },
-  { id: 34, name: "航班动态", category: "ops", description: "航班实时动态查询系统", icon: "plane-departure", color: "bg-cyan-500" },
-  { id: 35, name: "机务维修", category: "ops", description: "机务维修管理系统", icon: "wrench", color: "bg-green-500" },
-  { id: 36, name: "燃油监控系统", category: "ops", description: "燃油消耗监控与管理系统", icon: "fuel", color: "bg-lime-500" },
-  { id: 37, name: "维修手册系统", category: "ops", description: "维修手册查阅与管理系统", icon: "book-open", color: "bg-emerald-600" },
-  { id: 38, name: "法定自查", category: "ops", description: "法定自查管理系统", icon: "file-check", color: "bg-teal-600" },
-  { id: 39, name: "运行网", category: "ops", description: "运行网络管理系统", icon: "network", color: "bg-green-600" },
-  { id: 40, name: "e吉祥管理后台", category: "ops", description: "吉祥航空管理后台系统", icon: "settings", color: "bg-cyan-600" },
-  { id: 41, name: "运行风控系统", category: "ops", description: "运行风险控制管理系统", icon: "shield", color: "bg-emerald-700" },
-  { id: 42, name: "PLM系统", category: "ops", description: "产品生命周期管理系统", icon: "layers", color: "bg-teal-700" },
-  { id: 43, name: "航空安保管理系统", category: "ops", description: "航空安全保卫管理系统", icon: "shield-check", color: "bg-green-700" },
-  { id: 44, name: "航班正常性管理平台", category: "ops", description: "航班正常性监控与分析", icon: "plane-departure", color: "bg-sky-600" },
-  { id: 45, name: "应急管理平台", category: "ops", description: "应急事件和预案管理平台", icon: "shield", color: "bg-red-500" },
-
-  { id: 46, name: "营销服务后台管理系统", category: "marketing", description: "营销服务后台统一管理", icon: "layers", color: "bg-pink-500" },
-  { id: 47, name: "会员管理系统", category: "marketing", description: "会员权益、积分和画像管理", icon: "users", color: "bg-rose-500" },
-  { id: 48, name: "航空业务产品管理平台", category: "marketing", description: "航空业务产品管理平台", icon: "plane", color: "bg-pink-600" },
-  { id: 49, name: "非航业务产品管理系统", category: "marketing", description: "非航产品配置和管理", icon: "briefcase", color: "bg-rose-600" },
-  { id: 50, name: "精准营销", category: "marketing", description: "客户分群和精准触达", icon: "award", color: "bg-pink-700" },
-  { id: 51, name: "国内运价管理系统", category: "marketing", description: "国内运价维护与管理", icon: "dollar-sign", color: "bg-rose-500" },
-  { id: 52, name: "收入结算系统", category: "marketing", description: "收入结算与核算系统", icon: "dollar-sign", color: "bg-pink-500" },
-  { id: 53, name: "收益管理系统", category: "marketing", description: "收益策略和舱位管理", icon: "dollar-sign", color: "bg-rose-600" },
-  { id: 54, name: "吉祥报表系统", category: "marketing", description: "营销业务报表系统", icon: "layers", color: "bg-pink-600" },
-  { id: 55, name: "吉祥动态运行系统", category: "marketing", description: "营销动态运行监控", icon: "plane-departure", color: "bg-rose-700" },
-  { id: 56, name: "统一消息平台", category: "marketing", description: "统一消息触达平台", icon: "message-square", color: "bg-pink-500" },
-  { id: 57, name: "中文网站", category: "marketing", description: "吉祥航空中文官网", icon: "network", color: "bg-rose-500" },
-  { id: 58, name: "国际网站", category: "marketing", description: "吉祥航空国际官网", icon: "network", color: "bg-pink-600" },
-  { id: 59, name: "吉祥航空M网站", category: "marketing", description: "移动端官网", icon: "network", color: "bg-rose-600" },
-  { id: 60, name: "吉祥航空生活电商平台", category: "marketing", description: "生活电商与商品服务平台", icon: "briefcase", color: "bg-pink-700" },
-  { id: 61, name: "研发流水线", category: "marketing", description: "研发流水线和交付管理", icon: "settings", color: "bg-rose-500" },
-  { id: 62, name: "呼叫中心系统", category: "marketing", description: "客服呼叫中心系统", icon: "message-square", color: "bg-pink-500" },
-  { id: 63, name: "旅客服务系统", category: "marketing", description: "旅客服务与关怀系统", icon: "users", color: "bg-rose-600" },
-  { id: 64, name: "中转管理系统", category: "marketing", description: "中转旅客与行李管理", icon: "plane-departure", color: "bg-pink-600" },
-  { id: 65, name: "智慧贵宾室系统", category: "marketing", description: "贵宾室运营和权益管理", icon: "users", color: "bg-rose-700" },
-  { id: 66, name: "行李全流程跟踪系统", category: "marketing", description: "行李全流程状态跟踪", icon: "briefcase", color: "bg-pink-700" },
-];
-
-const mockContacts = [
-  { id: "1", name: getDemoPerson(0), department: "信息管理部", position: "系统管理员" },
-  { id: "2", name: getDemoPerson(1), department: "人力资源部", position: "HR经理" },
-  { id: "3", name: getDemoPerson(2), department: "财务部", position: "财务总监" },
-  { id: "4", name: getDemoPerson(3), department: "运行部", position: "运行经理" },
-  { id: "5", name: "陈静", department: "综合管理部", position: "综合管理员" },
+  { id: "finance", name: "财务系统", color: "from-amber-500 to-orange-400" },
+  { id: "hr", name: "人力系统", color: "from-blue-600 to-blue-400" },
+  { id: "office", name: "综合系统", color: "from-violet-600 to-purple-400" },
+  { id: "ops", name: "运行系统", color: "from-emerald-600 to-teal-400" },
+  { id: "marketing", name: "营销系统", color: "from-pink-600 to-rose-400" },
 ];
 
 const iconMap: Record<string, JSX.Element> = {
@@ -121,7 +41,7 @@ const iconMap: Record<string, JSX.Element> = {
   "fuel": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 22V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14"></path><path d="M14 10h3a1 1 0 0 0 0-2h-3V5a1 1 0 0 0-2 0v3h-3"></path><path d="M5 17h8"></path><path d="M5 21h8"></path></svg>,
   "book-open": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>,
   "file-check": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>,
-  "network": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><path d="m12 2 1.5 1.5"></path><path d="m12 20 1.5-1.5"></path><path d="m7.5 7.5 1.5 1.5"></path><path d="m16.5 16.5 1.5 1.5"></path><path d="m2 12 1.5 1.5"></path><path d="m20 12 1.5-1.5"></path><path d="m7.5 16.5-1.5 1.5"></path><path d="m16.5 7.5-1.5 1.5"></path></svg>,
+  "network": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><path d="m12 2 1.5 1.5"></path><path d="m12 20 1.5-1.5"></path><path d="m7.5 7.5 1.5 1.5"></path><path d="m16.5 16.5 1.5 1.5"></path><path d="m2 12 1.5 1.5"></path><path d="m20 12 1.5 1.5"></path><path d="m7.5 16.5-1.5 1.5"></path><path d="m16.5 7.5-1.5 1.5"></path></svg>,
   "clipboard-list": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="M12 11h4"></path><path d="M12 16h4"></path><path d="M8 11h.01"></path><path d="M8 16h.01"></path></svg>,
   "user-plus": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" x2="19" y1="8" y2="14"></line><line x1="22" x2="16" y1="11" y2="11"></line></svg>,
   "settings": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>,
@@ -132,37 +52,68 @@ const iconMap: Record<string, JSX.Element> = {
   "shield-check": <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 12l2 2 4-4"></path><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>,
 };
 
-const visibilityOptions = [
-  { value: 'all', label: '全部可见' },
-  { value: 'internal', label: '内部人员' },
-  { value: 'department', label: '部门可见' },
-  { value: 'private', label: '仅自己' },
-];
+const emptyFormData = {
+  name: '',
+  iconUrl: '',
+  url: '',
+  category: 'hr' as BusinessSystemCategory,
+};
+
+/** 「我的申请」状态徽标样式 */
+const requestStatusBadge: Record<BusinessSystemApprovalStatus, string> = {
+  none: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+  pending: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400',
+  approved: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+  rejected: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400',
+};
+
+const requestStatusLabel: Record<BusinessSystemApprovalStatus, string> = {
+  none: '已通过',
+  pending: '待审批',
+  approved: '已通过',
+  rejected: '已驳回',
+};
+
+type ConfirmAction =
+  | { type: 'discard' }
+  | { type: 'withdraw'; id: number; name: string };
 
 export default function Business() {
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showContactPicker, setShowContactPicker] = useState(false);
+  const [showMyRequests, setShowMyRequests] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+  /** 重新提交目标：我的申请里点击「重新提交」后进入申请弹框，预填原内容，提交时复用同 id */
+  const [resubmitTarget, setResubmitTarget] = useState<BusinessSystemRecord | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const contactPickerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    icon: '',
-    iconUrl: '',
-    description: '',
-    url: '',
-    visibility: 'all',
-    domain: 'hr',
-    owner: '',
-    ownerName: '',
-    applicant: MAIN_USER_NAME,
-  });
-  const [localSystems, setLocalSystems] = useState<System[]>(systems);
+  const [formData, setFormData] = useState(emptyFormData);
+  const [systems, setSystems] = useState<BusinessSystemRecord[]>(getBusinessSystems);
+  const [myRequests, setMyRequests] = useState<BusinessSystemRecord[]>(
+    () => getMyBusinessSystemRequests(MAIN_USER_NAME),
+  );
+  const [toast, setToast] = useState('');
+
+  const showToast = (message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(''), 2600);
+  };
+
+  // 数据层订阅：申请提交 / 后台审批后两域实时同步
+  useEffect(() => {
+    const sync = () => {
+      setSystems(getBusinessSystems());
+      setMyRequests(getMyBusinessSystemRequests(MAIN_USER_NAME));
+    };
+    return subscribeBusinessSystems(sync);
+  }, []);
+
   const searchTarget = (location.state as GlobalSearchNavigationState | null)?.globalSearch?.target;
   const highlightedSystemId = searchTarget?.type === 'route' && searchTarget.path === '/pc_client/business'
     ? Number(searchTarget.entityId)
@@ -177,51 +128,51 @@ export default function Business() {
     }, 100);
   }, [highlightedSystemId]);
 
-  const filteredSystems = localSystems.filter(system => {
-    return system.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           system.description.toLowerCase().includes(searchQuery.toLowerCase());
-  });
+  const visibleSystems = systems.filter(isSystemVisible);
+  const filteredSystems = visibleSystems.filter(system =>
+    system.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
   const getCategorySystems = (categoryId: string) => {
     return filteredSystems.filter(s => s.category === categoryId);
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const getCategoryCount = (categoryId: string) => {
+    return visibleSystems.filter(s => s.category === categoryId).length;
+  };
+
+  const handleInputChange = (field: 'name' | 'url' | 'category', value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleIconUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // 图标上传走共享契约（utils/cardIcon）：类型 + 512KB 校验，与后台新增、工作门户卡片申请同一口径
+  const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        setIconPreview(result);
-        setFormData(prev => ({ ...prev, iconUrl: result, icon: '' }));
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    const result = await readCardIconAsDataUrl(file);
+    if (result.error) {
+      showToast(result.error);
+      e.target.value = '';
+      return;
     }
+    setIconPreview(result.dataUrl ?? null);
+    setFormData(prev => ({ ...prev, iconUrl: result.dataUrl ?? '' }));
+    e.target.value = '';
   };
 
   const handleRemoveIcon = () => {
     setIconPreview(null);
-    setFormData(prev => ({ ...prev, iconUrl: '', icon: '' }));
+    setFormData(prev => ({ ...prev, iconUrl: '' }));
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
-  const handleSelectContact = (contact: typeof mockContacts[0]) => {
-    setFormData(prev => ({ 
-      ...prev, 
-      owner: contact.id,
-      ownerName: contact.name
-    }));
-    setShowContactPicker(false);
-  };
-
   const scrollToCategory = (categoryId: string) => {
     setActiveCategory(categoryId);
+    if (categoryId === 'all') {
+      contentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const element = document.getElementById(`section-${categoryId}`);
     if (element && contentRef.current) {
       const headerOffset = 90;
@@ -260,46 +211,114 @@ export default function Business() {
     return () => content.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleSubmit = () => {
-    const randomColor = [
-      'bg-blue-500', 'bg-indigo-500', 'bg-violet-500', 'bg-purple-500',
-      'bg-pink-500', 'bg-rose-500', 'bg-emerald-500', 'bg-teal-500',
-      'bg-cyan-500', 'bg-green-500'
-    ][Math.floor(Math.random() * 10)];
-    
-    const newSystem: System = {
-      id: Date.now(),
-      name: formData.name,
-      category: formData.domain,
-      description: formData.description,
-      icon: formData.icon || 'folder-open',
-      color: randomColor,
-      iconUrl: formData.iconUrl,
-      url: formData.url,
-      visibility: formData.visibility,
-      owner: formData.owner,
-      ownerName: formData.ownerName,
-    };
-    setLocalSystems(prev => [...prev, newSystem]);
-    setShowAddModal(false);
-    setFormData({
-      name: '',
-      icon: '',
-      iconUrl: '',
-      description: '',
-      url: '',
-      visibility: 'all',
-      domain: 'hr',
-      owner: '',
-      ownerName: '',
-      applicant: MAIN_USER_NAME,
-    });
-    setIconPreview(null);
+  // ===== 申请表单：脏数据保护（CLIENT_INTERACTION_SURFACES §3.2） =====
+
+  const isRequestDirty = Boolean(
+    formData.name.trim() || formData.url.trim() || formData.iconUrl || formData.category !== emptyFormData.category,
+  );
+
+  const closeAddModal = () => {
+    if (isRequestDirty) {
+      setConfirmAction({ type: 'discard' });
+      return;
+    }
+    resetAddModal();
   };
+
+  const resetAddModal = () => {
+    setShowAddModal(false);
+    setFormData(emptyFormData);
+    setIconPreview(null);
+    setResubmitTarget(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  useEffect(() => {
+    if (!showAddModal) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // 「我的申请」弹窗叠在申请弹框上层时，Esc 不触发下层脏数据确认
+      if (event.key === 'Escape' && !showMyRequests) closeAddModal();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAddModal, isRequestDirty, showMyRequests]);
+
+  const handleSubmit = () => {
+    if (!formData.iconUrl) {
+      showToast('请上传系统图标');
+      return;
+    }
+    if (!isValidCardAddress(formData.url)) {
+      showToast('跳转地址仅支持站内 /... 路径或合法 http/https 地址');
+      return;
+    }
+    const isResubmit = resubmitTarget != null;
+    const result = isResubmit
+      ? resubmitBusinessSystemRequest(resubmitTarget!.id, {
+        name: formData.name,
+        category: formData.category,
+        iconUrl: formData.iconUrl,
+        url: formData.url,
+      })
+      : submitBusinessSystemRequest({
+        name: formData.name,
+        category: formData.category,
+        iconUrl: formData.iconUrl || undefined,
+        url: formData.url,
+      }, MAIN_USER_NAME);
+    if (!result.ok) {
+      showToast(result.error ?? '提交失败，请稍后重试');
+      return;
+    }
+    resetAddModal();
+    showToast(isResubmit ? '已重新提交，等待管理员审批' : '已提交，等待管理员审批');
+  };
+
+  const handleWithdraw = (record: BusinessSystemRecord) => {
+    setConfirmAction({ type: 'withdraw', id: record.id, name: record.name });
+  };
+
+  /** 重新提交：进入申请弹框并预填原申请内容，用户可修改后再次提交（不再弹二次确认，弹框本身即确认步骤） */
+  const handleResubmit = (record: BusinessSystemRecord) => {
+    setFormData({ name: record.name, iconUrl: record.iconUrl ?? '', url: record.url ?? '', category: record.category });
+    setIconPreview(record.iconUrl ?? null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setResubmitTarget(record);
+    setShowMyRequests(false);
+    setShowAddModal(true);
+  };
+
+  const runConfirmAction = () => {
+    if (!confirmAction) return;
+    if (confirmAction.type === 'discard') {
+      resetAddModal();
+    } else if (confirmAction.type === 'withdraw') {
+      withdrawBusinessSystemRequest(confirmAction.id);
+      showToast('已撤回申请');
+    }
+    setConfirmAction(null);
+  };
+
+  const confirmContent = (() => {
+    if (!confirmAction) return null;
+    if (confirmAction.type === 'discard') {
+      return {
+        title: '放弃填写',
+        message: '当前填写内容尚未提交，放弃后将不会保留本次填写的信息。',
+        confirmLabel: '放弃填写',
+      };
+    }
+    return {
+      title: '撤回申请',
+      message: `确定撤回对「${confirmAction.name}」的申请吗？撤回后该申请记录将被删除。`,
+      confirmLabel: '撤回',
+    };
+  })();
 
   return (
       <div className="h-full flex flex-col bg-slate-50 dark:bg-gray-900">
-        {/* 内联工具栏 — 搜索 + 新增 + 分类筛选 */}
+        {/* 内联工具栏 — 搜索 + 新增/我的申请 + 分类筛选 */}
         <div className="shrink-0 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-b border-gray-200/60 dark:border-gray-700/60">
           <div className="px-6 py-3 flex items-center justify-between gap-4">
             <div className="relative flex-1 max-w-xs">
@@ -314,13 +333,15 @@ export default function Business() {
                 className="w-full pl-9 pr-4 py-2 bg-slate-100 dark:bg-gray-700 border-0 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:bg-white dark:focus:bg-gray-700 transition-all"
               />
             </div>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-600 text-white rounded-xl hover:bg-theme-700 transition-colors shadow-sm whitespace-nowrap"
-            >
-              <Plus size={16} />
-              <span className="text-sm font-medium">新增</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-theme-600 text-white rounded-xl hover:bg-theme-700 transition-colors shadow-sm whitespace-nowrap"
+              >
+                <Plus size={16} />
+                <span className="text-sm font-medium">我要增加业务系统入口</span>
+              </button>
+            </div>
           </div>
           <div className="px-6 pb-3 flex gap-2 overflow-x-auto scrollbar-hide">
             <button
@@ -346,7 +367,7 @@ export default function Business() {
                 <span className={`w-1.5 h-1.5 rounded-full ${activeCategory === cat.id ? 'bg-white/70' : cat.color.replace('from-', 'bg-').split(' ')[0]}`}></span>
                 <span>{cat.name}</span>
                 <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeCategory === cat.id ? 'bg-white/20' : 'bg-slate-200 dark:bg-gray-600'}`}>
-                  {cat.count}
+                  {getCategoryCount(cat.id)}
                 </span>
               </button>
             ))}
@@ -377,8 +398,8 @@ export default function Business() {
                       className={`group relative bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-5 border hover:border-theme-400 hover:shadow-xl hover:shadow-theme-200/50 transition-all duration-300 cursor-pointer overflow-hidden ${highlightedSystemId === system.id ? 'border-amber-400 ring-2 ring-amber-300 ring-offset-2' : 'border-slate-200/60 dark:border-gray-700'}`}
                     >
                       <div className="absolute inset-0 bg-gradient-to-br from-theme-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                      
-                      <div className="relative flex items-start gap-3 sm:gap-4">
+
+                      <div className="relative flex items-center gap-3 sm:gap-4">
                         <div className={`relative w-11 h-11 sm:w-13 sm:h-13 ${system.color} rounded-xl sm:rounded-2xl flex items-center justify-center text-white shadow-md group-hover:scale-105 group-hover:shadow-lg transition-all duration-300 overflow-hidden flex-shrink-0`}>
                           {system.iconUrl ? (
                             <img src={system.iconUrl} alt="" className="w-full h-full object-cover" />
@@ -386,21 +407,10 @@ export default function Business() {
                             iconMap[system.icon] || <Hexagon size={22} />
                           )}
                         </div>
-                        <div className="flex-1 min-w-0 pt-0.5 sm:pt-1">
+                        <div className="flex-1 min-w-0">
                           <h3 className="font-semibold text-slate-900 dark:text-white group-hover:text-theme-600 transition-colors truncate text-sm sm:text-base lg:text-lg">
                             {system.name}
                           </h3>
-                          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 sm:mt-2 line-clamp-2 leading-relaxed hidden sm:block">
-                            {system.description}
-                          </p>
-                        </div>
-                      </div>
-                      
-                      <div className="relative mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100 dark:border-gray-700 flex items-center justify-between">
-                        <span className="text-xs text-slate-400 dark:text-slate-500 font-medium hidden sm:inline">点击访问</span>
-                        <div className="flex items-center gap-1 text-slate-400 dark:text-slate-500 group-hover:text-theme-500 transition-colors ml-auto">
-                          <span className="text-xs font-medium">进入</span>
-                          <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                         </div>
                       </div>
                     </div>
@@ -426,182 +436,111 @@ export default function Business() {
           )}
         </div>
 
+        {/* 申请新增业务系统（样式对齐工作门户申请弹框：max-w-xl 圆角白卡；右上角「我的申请」入口） */}
         {showAddModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4">
-            <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowAddModal(false)} />
-            <div className="relative bg-white dark:bg-gray-800 w-full h-full sm:h-auto sm:w-full sm:max-w-lg sm:max-h-[90vh] sm:rounded-2xl sm:mx-4 shadow-2xl overflow-hidden flex flex-col">
-              <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-gray-700 flex-shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-slate-100 dark:bg-gray-700 rounded-xl flex items-center justify-center">
-                    <Hexagon size={20} className="text-slate-600 dark:text-slate-300" />
-                  </div>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">新增业务系统</h2>
-                </div>
-                <button onClick={() => setShowAddModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
-                  <X size={20} className="text-slate-500 dark:text-slate-400" />
-                </button>
-              </div>
-              
-              <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4 py-6"
+            onClick={(e) => { if (e.target === e.currentTarget) closeAddModal(); }}
+          >
+            <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-gray-800">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-gray-700 px-6 py-4 flex-shrink-0">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">系统名称 <span className="text-red-500">*</span></label>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">申请新增业务系统</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    {resubmitTarget ? `正在重新提交「${resubmitTarget.name}」的申请，可修改内容后再次提交` : '提交后由管理员审批，通过后展示在业务系统页面'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setShowMyRequests(true)}
+                    className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-700 dark:hover:text-slate-200 transition-colors"
+                  >
+                    <ClipboardList size={15} />
+                    我的申请
+                  </button>
+                  <button onClick={closeAddModal} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-700 dark:hover:text-slate-200 transition-colors">
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-4 p-6 sm:grid-cols-2 overflow-y-auto">
+                <label className="sm:col-span-2">
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">系统名称<span className="text-red-500"> *</span></span>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => handleInputChange('name', e.target.value)}
-                    className="w-full px-4 py-2.5 sm:py-3 bg-slate-50 dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 focus:bg-white dark:focus:bg-gray-700 transition-all"
                     placeholder="请输入系统名称"
+                    className="mt-2 w-full rounded-xl border border-slate-200 dark:border-gray-600 bg-slate-50 dark:bg-gray-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 transition-all"
                   />
-                </div>
+                </label>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">系统图标</label>
-                  <div 
-                    className="border-2 border-dashed border-slate-200 dark:border-gray-600 rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center hover:border-slate-300 dark:hover:border-gray-500 hover:bg-slate-50 dark:hover:bg-gray-700/50 transition-all cursor-pointer"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {iconPreview ? (
-                      <div className="relative inline-block">
-                        <img src={iconPreview} alt="预览" className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl object-cover mx-auto shadow-md" />
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleRemoveIcon(); }}
-                          className="absolute -top-2 -right-2 w-5 h-5 sm:w-6 sm:h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 shadow-lg"
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="w-12 h-12 sm:w-16 sm:h-16 bg-slate-100 dark:bg-gray-700 rounded-xl sm:rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-3">
-                          <Upload size={28} className="text-slate-400 dark:text-slate-500" />
-                        </div>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">点击上传图标</p>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">支持 PNG、JPG，最大 2MB</p>
-                      </>
-                    )}
+                <div className="sm:col-span-2">
+                  <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    系统图标<span className="text-red-500"> *</span>
+                    <span className="ml-1 text-xs font-normal text-slate-400 dark:text-slate-500">（PNG / JPEG / WebP，≤512KB，建议尺寸 60px*60px）</span>
                   </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/jpg"
-                    onChange={handleIconUpload}
-                    className="hidden"
-                  />
+                  {iconPreview ? (
+                    <div className="relative mt-2 inline-block">
+                      <img src={iconPreview} alt="图标预览" className="h-16 w-16 rounded-xl border border-slate-200 dark:border-gray-600 object-cover" />
+                      <button
+                        type="button"
+                        onClick={handleRemoveIcon}
+                        className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 dark:border-gray-500 bg-white dark:bg-gray-700 text-slate-500 hover:border-red-400 hover:text-red-500"
+                      ><X size={12} /></button>
+                    </div>
+                  ) : (
+                    <label className="mt-2 flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-gray-600 bg-slate-50 dark:bg-gray-700 hover:border-slate-300 dark:hover:border-gray-500">
+                      <Plus size={16} className="text-slate-400" />
+                      <span className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">上传图片</span>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept={CARD_ICON_ACCEPT_ATTR}
+                        onChange={handleIconUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">系统描述</label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) => handleInputChange('description', e.target.value)}
-                    rows={3}
-                    className="w-full px-4 py-2.5 sm:py-3 bg-slate-50 dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 focus:bg-white dark:focus:bg-gray-700 transition-all resize-none"
-                    placeholder="请输入系统描述"
-                  />
-                </div>
+                <label>
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">所属领域<span className="text-red-500"> *</span></span>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => handleInputChange('category', e.target.value)}
+                    className="mt-2 w-full cursor-pointer appearance-none rounded-xl border border-slate-200 dark:border-gray-600 bg-slate-50 dark:bg-gray-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 transition-all"
+                  >
+                    {BUSINESS_SYSTEM_CATEGORIES.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </label>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">跳转地址</label>
+                <label>
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">跳转地址<span className="text-red-500"> *</span></span>
                   <input
                     type="text"
                     value={formData.url}
                     onChange={(e) => handleInputChange('url', e.target.value)}
-                    className="w-full px-4 py-2.5 sm:py-3 bg-slate-50 dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 focus:bg-white dark:focus:bg-gray-700 transition-all"
                     placeholder="请输入系统访问地址"
+                    className="mt-2 w-full rounded-xl border border-slate-200 dark:border-gray-600 bg-slate-50 dark:bg-gray-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 transition-all"
                   />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">所属领域</label>
-                  <select
-                    value={formData.domain}
-                    onChange={(e) => handleInputChange('domain', e.target.value)}
-                    className="w-full px-4 py-2.5 sm:py-3 bg-slate-50 dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 focus:bg-white dark:focus:bg-gray-700 transition-all appearance-none cursor-pointer"
-                  >
-                    {categoryGroups.map(cat => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">可见范围</label>
-                  <select
-                    value={formData.visibility}
-                    onChange={(e) => handleInputChange('visibility', e.target.value)}
-                    className="w-full px-4 py-2.5 sm:py-3 bg-slate-50 dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-300 dark:focus:border-gray-500 focus:bg-white dark:focus:bg-gray-700 transition-all appearance-none cursor-pointer"
-                  >
-                    {visibilityOptions.map(option => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="relative">
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">系统负责人</label>
-                  <div className="relative" ref={contactPickerRef}>
-                    <div 
-                      className="w-full px-4 py-2.5 sm:py-3 bg-slate-50 dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl cursor-pointer hover:border-slate-300 dark:hover:border-gray-500 hover:bg-white dark:hover:bg-gray-700 transition-all"
-                      onClick={() => setShowContactPicker(!showContactPicker)}
-                    >
-                      {formData.ownerName ? (
-                        <div className="flex items-center gap-3">
-                          <div className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-200 dark:bg-gray-600 rounded-lg flex items-center justify-center">
-                            <User size={16} className="text-slate-600 dark:text-slate-300" />
-                          </div>
-                          <span className="text-slate-700 dark:text-slate-200 font-medium text-sm sm:text-base">{formData.ownerName}</span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 dark:text-slate-500 text-sm sm:text-base">请选择系统负责人</span>
-                      )}
-                    </div>
-                    
-                    {showContactPicker && (
-                      <div className="absolute z-20 w-full mt-2 bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-600 rounded-xl shadow-xl max-h-48 sm:max-h-60 overflow-y-auto">
-                        {mockContacts.map(contact => (
-                          <div
-                            key={contact.id}
-                            className="px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-slate-50 dark:hover:bg-gray-700/50 cursor-pointer border-b border-slate-100 dark:border-gray-700 last:border-b-0 transition-colors"
-                            onClick={() => handleSelectContact(contact)}
-                          >
-                            <div className="flex items-center gap-2 sm:gap-3">
-                              <div className="w-8 h-8 sm:w-9 sm:h-9 bg-slate-100 dark:bg-gray-700 rounded-lg flex items-center justify-center">
-                                <User size={16} className="text-slate-500 dark:text-slate-400" />
-                              </div>
-                              <div>
-                                <p className="text-sm font-medium text-slate-900 dark:text-white">{contact.name}</p>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">{contact.department} · {contact.position}</p>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">申请人</label>
-                  <div className="flex items-center gap-2 sm:gap-3 px-4 py-2.5 sm:py-3 bg-slate-50 dark:bg-gray-700 border border-slate-200 dark:border-gray-600 rounded-xl">
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 bg-slate-200 dark:bg-gray-600 rounded-lg flex items-center justify-center">
-                      <User size={16} className="text-slate-600 dark:text-slate-300" />
-                    </div>
-                    <span className="text-slate-700 dark:text-slate-200 font-medium text-sm sm:text-base">{formData.applicant}</span>
-                  </div>
-                </div>
+                </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-t border-slate-100 dark:border-gray-700 flex-shrink-0 bg-white dark:bg-gray-800">
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-6 py-4 flex-shrink-0">
                 <button
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 sm:px-5 py-2 sm:py-2.5 border border-slate-200 dark:border-gray-600 text-slate-600 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 transition-colors font-medium text-sm sm:text-base"
+                  onClick={closeAddModal}
+                  className="rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-transparent px-5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
                 >
                   取消
                 </button>
                 <button
                   onClick={handleSubmit}
-                  disabled={!formData.name.trim()}
-                  className="px-5 sm:px-6 py-2 sm:py-2.5 bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-colors font-medium shadow-lg shadow-slate-900/20 disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base"
+                  disabled={!formData.name.trim() || !formData.url.trim() || !formData.iconUrl}
+                  className="rounded-lg bg-slate-900 dark:bg-slate-600 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:hover:bg-slate-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   提交申请
                 </button>
@@ -609,9 +548,128 @@ export default function Business() {
             </div>
           </div>
         )}
+
+        {/* 我的申请记录 */}
+        {showMyRequests && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4">
+            <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowMyRequests(false)} />
+            <div className="relative bg-white dark:bg-gray-800 w-full h-full sm:h-auto sm:w-full sm:max-w-lg sm:max-h-[85vh] sm:rounded-2xl sm:mx-4 shadow-2xl overflow-hidden flex flex-col">
+              <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-gray-700 flex-shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-slate-100 dark:bg-gray-700 rounded-xl flex items-center justify-center">
+                    <ClipboardList size={20} className="text-slate-600 dark:text-slate-300" />
+                  </div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">我的申请</h2>
+                </div>
+                <button onClick={() => setShowMyRequests(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                  <X size={20} className="text-slate-500 dark:text-slate-400" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-3">
+                {myRequests.length === 0 && (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="w-14 h-14 bg-slate-100 dark:bg-gray-700 rounded-2xl flex items-center justify-center mb-3">
+                      <ClipboardList size={26} className="text-slate-300 dark:text-slate-500" />
+                    </div>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">暂无申请记录</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">提交新增业务系统申请后，可在这里查看审批进度</p>
+                  </div>
+                )}
+                {myRequests.map(record => (
+                  <div
+                    key={record.id}
+                    className="border border-slate-200 dark:border-gray-700 rounded-xl p-4 bg-white dark:bg-gray-800"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className={`w-9 h-9 ${record.color} rounded-lg flex items-center justify-center text-white flex-shrink-0 overflow-hidden`}>
+                          {record.iconUrl ? (
+                            <img src={record.iconUrl} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            iconMap[record.icon] || <Hexagon size={18} />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{record.name}</p>
+                          <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">提交时间：{record.submittedAt ?? '-'}</p>
+                        </div>
+                      </div>
+                      <span className={`flex-shrink-0 text-xs px-2 py-1 rounded-full font-medium ${requestStatusBadge[record.approvalStatus]}`}>
+                        {requestStatusLabel[record.approvalStatus]}
+                      </span>
+                    </div>
+
+                    {record.approvalStatus === 'rejected' && record.rejectReason && (
+                      <div className="mt-3 px-3 py-2 bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 rounded-lg">
+                        <p className="text-xs text-red-600 dark:text-red-400">驳回原因：{record.rejectReason}</p>
+                      </div>
+                    )}
+                    {record.approvedAt && record.approver && record.approvalStatus !== 'pending' && (
+                      <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">审批人：{record.approver} · {record.approvedAt}</p>
+                    )}
+
+                    {record.approvalStatus === 'pending' && (
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          onClick={() => handleWithdraw(record)}
+                          className="px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-gray-600 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-gray-700 transition-colors"
+                        >
+                          撤回
+                        </button>
+                      </div>
+                    )}
+                    {record.approvalStatus === 'rejected' && (
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          onClick={() => handleResubmit(record)}
+                          className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-700 text-white rounded-lg hover:bg-slate-800 dark:hover:bg-slate-600 transition-colors"
+                        >
+                          重新提交
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 二次确认弹窗（放弃填写 / 撤回 / 重新提交） */}
+        {confirmAction && confirmContent && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-0 sm:p-4">
+            <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setConfirmAction(null)} />
+            <div className="relative bg-white dark:bg-gray-800 w-full sm:w-full sm:max-w-sm sm:rounded-2xl sm:mx-4 shadow-2xl overflow-hidden">
+              <div className="px-5 py-5">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">{confirmContent.title}</h3>
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{confirmContent.message}</p>
+              </div>
+              <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100 dark:border-gray-700">
+                <button
+                  onClick={() => setConfirmAction(null)}
+                  className="px-4 py-2 border border-slate-200 dark:border-gray-600 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-gray-700 transition-colors text-sm font-medium"
+                >
+                  继续编辑
+                </button>
+                <button
+                  onClick={runConfirmAction}
+                  className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-medium"
+                >
+                  {confirmContent.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 轻提示 */}
+        {toast && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 bg-slate-900 dark:bg-gray-700 text-white text-sm rounded-xl shadow-lg">
+            {toast}
+          </div>
+        )}
       </div>
-    
+
   );
 }
-
-

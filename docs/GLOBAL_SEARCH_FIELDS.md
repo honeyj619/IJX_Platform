@@ -77,7 +77,7 @@
 - 可扩展：发起时间、流程编号。
 
 ### 2.7 业务系统（business-systems）
-- **数据源**：`src/pages/Business.tsx` systems 数据（categoryGroups：财务系统/人力系统/综合系统/运行系统/营销系统）
+- **数据源**：`src/data/businessSystems.ts`（原 `src/pages/Business.tsx` 页内 mock 的 66 条种子迁移为唯一事实源，id 保持 1-66 同名同序；类别口径 categoryGroups：财务系统/人力系统/综合系统/运行系统/营销系统；全局搜索仍读 globalSearch mock 种子，跳转 entityId 依赖 id 不变）
 - **可搜索字段**：系统名称 + 关键词（"业务系统"及类别名）
 - **展示字段**：
   - 主行：`系统名称`（title，与 Business 页 systems 数据同名同 id）

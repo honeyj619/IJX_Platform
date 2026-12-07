@@ -166,7 +166,7 @@ export default function DeviceManagement() {
   if (selectedUser) {
     return (
       <div className="min-h-[calc(100vh-9rem)] bg-[#eef1f5] text-sm text-gray-800">
-        {toast && <div className="fixed right-8 top-20 z-[120] rounded bg-gray-900 px-4 py-2 text-white shadow-lg">{toast}</div>}
+        {toast && <div className="fixed left-1/2 top-20 z-[120] -translate-x-1/2 rounded bg-gray-900 px-4 py-2 text-white shadow-lg">{toast}</div>}
         <header className="border-b border-gray-200 bg-white px-6 py-5">
           <button type="button" onClick={closePersonDetail} className="mb-4 inline-flex items-center gap-1 text-gray-500 hover:text-[#337AB7]"><ArrowLeft size={16} />返回设备列表</button>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -326,7 +326,7 @@ export default function DeviceManagement() {
 
   return (
     <div className="min-h-[calc(100vh-9rem)] bg-[#eef1f5] text-sm text-gray-800" data-requirement-id="custom-20261123-002">
-      {toast && <div className="fixed right-8 top-20 z-[120] rounded bg-gray-900 px-4 py-2 text-white shadow-lg">{toast}</div>}
+      {toast && <div className="fixed left-1/2 top-20 z-[120] -translate-x-1/2 rounded bg-gray-900 px-4 py-2 text-white shadow-lg">{toast}</div>}
       <header className="bg-white px-6 py-5"><h2 className="text-2xl font-semibold text-gray-900">设备管理</h2><p className="mt-1 text-gray-500">按人员统一查看移动 APP、PC 客户端与网页浏览器的登录状态和安全风险。</p></header>
 
       <div className="space-y-4 p-5">
@@ -362,5 +362,5 @@ export default function DeviceManagement() {
 }
 
 function ConfirmDialog({ action, onClose }: { action: { title: string; message: string; run: () => void }; onClose: () => void }) {
-  return <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/35 p-4"><div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"><div className="flex items-start justify-between"><h3 className="text-lg font-semibold text-gray-900">{action.title}</h3><button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700"><X size={19} /></button></div><p className="mt-3 text-sm leading-6 text-gray-500">{action.message}</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onClose} className="rounded border border-gray-300 px-4 py-2 text-gray-700">取消</button><button type="button" onClick={() => { action.run(); onClose(); }} className="rounded bg-red-600 px-4 py-2 font-medium text-white">确认执行</button></div></div></div>;
+  return <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/35 p-4"><div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"><div className="flex items-start justify-between"><h3 className="text-lg font-semibold text-gray-900">{action.title}</h3><button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700"><X size={19} /></button></div><p className="mt-3 text-sm leading-6 text-gray-500">{action.message}</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onClose} className="rounded border border-gray-300 px-4 py-2 text-gray-700">取消</button><button type="button" onClick={() => { action.run(); onClose(); }} className="rounded bg-[#337AB7] px-4 py-2 font-medium text-white hover:bg-[#5695C4]">确认执行</button></div></div></div>;
 }

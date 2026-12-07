@@ -18,6 +18,7 @@
 | 系统 › 工作台 | 应用管理 | `/admin/workspace/apps` | `app-management` | `system` / `app-management` |
 | 系统 › 工作台 | 导航栏管理 | `/admin/workspace/navigation` | `system-nav` | `system` / `system-nav` |
 | 系统 › 门户基础管理 | 帮助与反馈 | `/admin/portal/help-feedback` | `help-feedback`、`portal-feedback` | `system` / `portal-feedback` |
+| 系统 › 业务系统管理 | 业务系统配置 | `/admin/business/systems` | `business-admin` | `system` / `business-system-config` |
 | i吉祥初始功能 › 汇报管理 | 模板管理 | `/admin/reports/templates` | `report-template` | `initial` / `report-template` |
 | AI辅助功能 | 公文模板管理 | `/admin/ai/document-templates` | `ai-template` | `ai` / `ai-template` |
 | AI辅助功能 | PPT模板管理 | `/admin/ai/ppt-templates` | `ppt-template` | `ai` / `ppt-template` |
@@ -37,7 +38,6 @@
 | 系统 › 系统管理 | 菜单管理 | `system-menu` | 占位 |
 | 系统 › 系统管理 | 外部人员管理 | `system-external-user` | 占位 |
 | 系统 › 工作台 | 移动应用下载管理 | `mobile-download` | 占位 |
-| 系统 | 业务系统管理 | `business-admin` | 占位（无子菜单） |
 | 系统 | 主题装扮管理 | `theme-admin` | 占位（无子菜单） |
 | 业务功能 | 业务功能 | `business-feature` | 占位（一级菜单，无子菜单） |
 

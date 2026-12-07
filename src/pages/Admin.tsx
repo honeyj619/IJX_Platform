@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   FileArchive,
@@ -24,9 +24,12 @@ import {
 import { contactDirectory, contactGroups, findContactByName } from '../data/contactDirectory';
 import ContactPicker, { type ContactSelection } from '../components/ContactPicker';
 import DeviceManagement from '../components/admin/DeviceManagement';
+import BusinessSystemAdmin from '../components/admin/BusinessSystemAdmin';
+import ThemeAdmin from '../components/admin/ThemeAdmin';
 import PcWorkbenchAdmin from '../components/admin/PcWorkbenchAdmin';
 import FeedbackManagement from '../components/admin/FeedbackManagement';
 import AdminPagination from '../components/admin/AdminPagination';
+import AdminTabs from '../components/admin/AdminTabs';
 import VersionCreateDialog, { versionCreatePlatformConfig, type VersionCreatePayload } from '../components/admin/VersionCreateDialog';
 import {
   TRUSTED_ROUTE_DICTIONARY_NAME,
@@ -101,8 +104,22 @@ const menuItems: MenuItem[] = [
           { id: 'portal-feedback', label: '帮助与反馈', icon: <MessageCircle size={15} /> },
         ],
       },
-      { id: 'business-admin', label: '业务系统管理', icon: <FolderTree size={16} /> },
-      { id: 'theme-admin', label: '主题装扮管理', icon: <Palette size={16} /> },
+      {
+        id: 'business-admin',
+        label: '业务系统管理',
+        icon: <FolderTree size={16} />,
+        children: [
+          { id: 'business-system-config', label: '业务系统配置', icon: <FolderTree size={15} /> },
+        ],
+      },
+      {
+        id: 'theme-admin',
+        label: '主题装扮管理',
+        icon: <Palette size={16} />,
+        children: [
+          { id: 'theme-manage', label: '主题管理', icon: <Palette size={15} /> },
+        ],
+      },
     ]
   },
   {
@@ -165,6 +182,8 @@ const adminPageRoutes: AdminPageRoute[] = [
   { path: '/admin/workspace/apps', menu: 'system', subMenu: 'app-management', label: '应用管理', legacySections: ['app-management'] },
   { path: '/admin/workspace/navigation', menu: 'system', subMenu: 'system-nav', label: '导航栏管理', legacySections: ['system-nav'] },
   { path: '/admin/portal/help-feedback', menu: 'system', subMenu: 'portal-feedback', label: '帮助与反馈', legacySections: ['help-feedback', 'portal-feedback'] },
+  { path: '/admin/business/systems', menu: 'system', subMenu: 'business-system-config', label: '业务系统配置', legacySections: ['business-admin'] },
+  { path: '/admin/theme/themes', menu: 'system', subMenu: 'theme-manage', label: '主题管理', legacySections: ['theme-admin'] },
   { path: '/admin/reports/templates', menu: 'initial', subMenu: 'report-template', label: '模板管理', legacySections: ['report-template'] },
   { path: '/admin/ai/document-templates', menu: 'ai', subMenu: 'ai-template', label: '公文模板管理', legacySections: ['ai-template'] },
   { path: '/admin/ai/ppt-templates', menu: 'ai', subMenu: 'ppt-template', label: 'PPT模板管理', legacySections: ['ppt-template'] },
@@ -1062,7 +1081,7 @@ function UserGroupManagement() {
   return (
     <div className="min-h-[calc(100vh-12rem)] overflow-hidden bg-white text-sm text-gray-800 shadow-sm">
       {toast && (
-        <div className="fixed right-8 top-20 z-50 flex items-center gap-2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
+        <div className="fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
           <CheckCircle2 size={16} className="text-green-300" />
           {toast}
         </div>
@@ -1376,7 +1395,7 @@ function UserGroupManagement() {
                   if (selectedGroupId === deletedId) setSelectedGroupId(groups.find(group => group.id !== deletedId)?.id || '');
                   showToast('用户组已删除');
                 }}
-                className="h-9 rounded bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 rounded bg-[#337AB7] px-4 text-sm font-medium text-white hover:bg-[#5695C4] disabled:cursor-not-allowed disabled:opacity-40"
               >删除用户组</button>
             </div>
           </div>
@@ -2617,9 +2636,9 @@ function ApplicationManagement() {
       showToast('请输入应用名称');
       return;
     }
-    const normalizedRange = normalizeAppRange(appDraft.range);
+    // 可用范围由通讯录组件所选成员派生：未选 = 全员可用，已选 = 部分成员
+    const normalizedRange: ManagedAppRange = rangeTargetsDraft.length > 0 ? '部分成员' : '全员可用';
     if (normalizedRange === '部分成员') {
-      if (rangeTargetsDraft.length === 0) { showToast('请选择可用范围（至少一项）'); return; }
       const invalid = rangeTargetsDraft.filter(item => item.kind === 'user-group' && !userGroupsLive.some(group => group.id === item.id.replace(/^group:/, '')));
       if (invalid.length > 0) { showToast('存在已失效的用户组，请移除或重新选择'); return; }
     }
@@ -2700,7 +2719,7 @@ function ApplicationManagement() {
   return (
     <div className="min-h-[calc(100vh-7rem)] w-full min-w-0 bg-[#eef1f5] pt-3 text-sm text-gray-800">
       {toast && (
-        <div className="fixed right-8 top-20 z-50 flex items-center gap-2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
+        <div className="fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
           <CheckCircle2 size={16} className="text-green-300" />
           {toast}
         </div>
@@ -2965,36 +2984,27 @@ function ApplicationManagement() {
                 </label>
                 <div className="text-sm text-gray-700">
                   <span>可用范围</span>
-                  <select
-                    value={normalizeAppRange(appDraft.range) === '部分成员' ? '部分成员' : '全员可用'}
-                    onChange={(event) => {
-                      const value = event.target.value as ManagedAppRange;
-                      setAppDraft(prev => ({ ...prev, range: value }));
-                      if (value === '全员可用') setRangeTargetsDraft([]);
-                    }}
-                    className="mt-2 h-10 w-full rounded border border-gray-300 px-3 outline-none focus:border-[#337AB7]"
-                  >
-                    <option value="全员可用">全员可用</option>
-                    <option value="部分成员">部分成员</option>
-                  </select>
-                  {normalizeAppRange(appDraft.range) === '部分成员' && (
-                    <div className="mt-2">
-                      <ContactPicker
-                        selections={rangeTargetsDraft}
-                        onSelectionsChange={setRangeTargetsDraft}
-                        tabs={['directory', 'user-groups']}
-                        allowedKinds={['person', 'department', 'user-group']}
-                        defaultTab="directory"
-                        placeholder="点击选择人员、部门或用户组"
-                      />
-                      {(() => {
-                        const invalidGroups = rangeTargetsDraft.filter(item => item.kind === 'user-group' && !userGroupsLive.some(group => group.id === item.id.replace(/^group:/, '')));
-                        return invalidGroups.length > 0 ? (
-                          <p className="mt-1.5 text-xs text-red-600">用户组「{invalidGroups.map(item => item.name).join('、')}」已被删除（已失效），请移除或重新选择后再保存。</p>
-                        ) : null;
-                      })()}
-                    </div>
-                  )}
+                  <div className="mt-2">
+                    {/* 可用范围直接走后台通用通讯录组件：点击打开通讯录选择人员/部门/用户组 */}
+                    <ContactPicker
+                      selections={rangeTargetsDraft}
+                      onSelectionsChange={(next) => {
+                        setRangeTargetsDraft(next);
+                        setAppDraft(prev => ({ ...prev, range: next.length > 0 ? '部分成员' : '全员可用' }));
+                      }}
+                      tabs={['directory', 'user-groups']}
+                      allowedKinds={['person', 'department', 'user-group']}
+                      defaultTab="directory"
+                      placeholder="点击选择人员、部门或用户组"
+                    />
+                  </div>
+                  {(() => {
+                    const invalidGroups = rangeTargetsDraft.filter(item => item.kind === 'user-group' && !userGroupsLive.some(group => group.id === item.id.replace(/^group:/, '')));
+                    return invalidGroups.length > 0 ? (
+                      <p className="mt-1.5 text-xs text-red-600">用户组「{invalidGroups.map(item => item.name).join('、')}」已被删除（已失效），请移除或重新选择后再保存。</p>
+                    ) : null;
+                  })()}
+                  <p className="mt-1.5 text-xs text-gray-400">未选择时默认全员可用；选择后仅所选人员、部门或用户组可见。</p>
                 </div>
               </div>
               <label className="mt-4 block text-sm text-gray-700">描述
@@ -3220,7 +3230,7 @@ function PptTemplateManagement() {
   return (
     <div className="min-h-[calc(100vh-7rem)] w-full min-w-0 bg-[#eef1f5] pt-3 text-sm text-gray-800">
       {toast && (
-        <div className="fixed right-8 top-20 z-50 flex items-center gap-2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
+        <div className="fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
           <CheckCircle2 size={16} className="text-green-300" />
           {toast}
         </div>
@@ -3315,28 +3325,6 @@ function PptTemplateManagement() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function AdminTabs({ active }: { active: string }) {
-  const tabs = ['首页', '系统管理', active];
-  return (
-    <div className="flex h-10 items-end gap-1 border-b border-gray-200 bg-gray-100 px-4">
-      {tabs.map((tab, index) => (
-        <div
-          key={`${tab}-${index}`}
-          className={`flex h-10 items-center gap-2 border border-b-0 px-5 text-sm ${
-            index === tabs.length - 1
-              ? 'bg-white text-[#337AB7]'
-              : 'bg-white/80 text-gray-600'
-          }`}
-        >
-          {index === tabs.length - 1 && <Search size={14} />}
-          <span>{tab}</span>
-          {index > 0 && <X size={13} className="text-gray-400" />}
-        </div>
-      ))}
     </div>
   );
 }
@@ -3868,7 +3856,7 @@ export default function Admin() {
             </div>
           ) : (
             /* 根据选中菜单展示对应内容 */
-            <div className={activeSubMenu === 'ai-template' || activeSubMenu === 'report-template' || activeSubMenu === 'system-user-groups' || activeSubMenu === 'system-nav' || activeSubMenu === 'system-dictionary' || activeSubMenu === 'app-management' || activeSubMenu === 'device-management' || activeSubMenu === 'version-list' || activeSubMenu === 'version-release' || activeSubMenu === 'portal-feedback' ? 'w-full min-w-0' : 'max-w-4xl mx-auto'}>
+            <div className={activeSubMenu === 'ai-template' || activeSubMenu === 'report-template' || activeSubMenu === 'system-user-groups' || activeSubMenu === 'system-nav' || activeSubMenu === 'system-dictionary' || activeSubMenu === 'app-management' || activeSubMenu === 'device-management' || activeSubMenu === 'version-list' || activeSubMenu === 'version-release' || activeSubMenu === 'portal-feedback' || activeSubMenu === 'business-system-config' || activeSubMenu === 'theme-manage' ? 'w-full min-w-0' : 'max-w-4xl mx-auto'}>
               {/* 面包屑导航 */}
               <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
                 <span className="cursor-pointer hover:text-gray-700" onClick={() => navigate('/admin')}>首页</span>
@@ -3937,8 +3925,8 @@ export default function Admin() {
                   {activeSubMenu === 'app-management' && <ApplicationManagement />}
                   {activeSubMenu === 'mobile-download' && <ContentPlaceholder title="移动应用下载管理" icon="📱" />}
                   {activeSubMenu === 'portal-feedback' && <FeedbackManagement />}
-                  {activeSubMenu === 'business-admin' && <ContentPlaceholder title="业务系统管理" icon="📁" />}
-                  {activeSubMenu === 'theme-admin' && <ContentPlaceholder title="主题装扮管理" icon="🎨" />}
+                  {activeSubMenu === 'business-system-config' && <BusinessSystemAdmin />}
+                  {activeSubMenu === 'theme-manage' && <ThemeAdmin />}
                 </div>
               )}
 

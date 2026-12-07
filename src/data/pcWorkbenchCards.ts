@@ -1,5 +1,6 @@
 import type { ContactSelection } from '../components/ContactPicker';
 import { pushAppNotice } from './appNotices';
+import { MAIN_USER_NAME } from './people';
 
 /** 卡片图标（预设兜底） */
 export type CardIconConfig = {
@@ -14,7 +15,8 @@ export type CardApprovalStatus = 'none' | 'pending' | 'approved' | 'rejected';
 /** 审批来源：admin=后台新增/编辑；client=客户端申请 */
 export type CardApprovalSource = 'admin' | 'client';
 /** 原型无后台登录身份，后台动作的操作人固定为该值 */
-export const PC_CARD_ADMIN_NAME = '系统管理员';
+/** 后台录入/审批的操作人：记录当前登录管理员姓名，不使用通用「系统管理员」 */
+export const PC_CARD_ADMIN_NAME = MAIN_USER_NAME;
 
 /** 审批留痕字段（component 卡与 link 卡共用，统一判别联合） */
 export type CardApprovalFields = {
@@ -133,17 +135,20 @@ export const normalizeCard = (card: PcWorkbenchCardConfig): PcWorkbenchCardConfi
   const approvalSource: CardApprovalSource = source.approvalSource === 'client' ? 'client' : 'admin';
   const approvalStatus: CardApprovalStatus = source.approvalStatus ?? 'none';
   const isAdmin = approvalSource === 'admin';
+  // 历史版本把操作人写成通用「系统管理员」，读取时统一改写为当前管理员姓名
+  const legacyAdminName = (value?: string): string | undefined =>
+    !value || value === '系统管理员' ? PC_CARD_ADMIN_NAME : value;
   const normalized = {
     ...card,
     approvalSource,
     approvalStatus,
-    applicant: source.applicant ?? (isAdmin ? PC_CARD_ADMIN_NAME : undefined),
+    applicant: isAdmin ? legacyAdminName(source.applicant) : source.applicant,
     submittedAt: source.submittedAt ?? (isAdmin ? nowText() : undefined),
-    approver: source.approver ?? (isAdmin ? PC_CARD_ADMIN_NAME : undefined),
+    approver: legacyAdminName(source.approver),
     approvedAt: source.approvedAt ?? (isAdmin ? nowText() : undefined),
     rejectReason: source.rejectReason,
     statusChangedAt: source.statusChangedAt,
-    statusChangedBy: source.statusChangedBy,
+    statusChangedBy: legacyAdminName(source.statusChangedBy),
   };
   return normalized as PcWorkbenchCardConfig;
 };
