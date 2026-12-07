@@ -382,7 +382,6 @@ export const addBusinessSystem = (input: BusinessSystemAdminInput, operator = BU
   if (!name) return { ok: false, error: '请填写系统名称' };
   const systems = getBusinessSystems();
   if (systems.some(system => system.name.trim() === name)) return { ok: false, error: '已存在同名系统' };
-  const time = nowText();
   const record: BusinessSystemRecord = normalizeBusinessSystem({
     id: nextSequentialId(systems),
     name,
