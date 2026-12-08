@@ -28,7 +28,8 @@ const DEFAULT_URL = 'https://honeyj619.github.io/IJX_Platform/'
 const CONTENT_PARITY_THRESHOLD = 0.9
 const SAMPLE_LIMIT = 240
 const MAX_LIVE_ASSETS = 80
-const FETCH_TIMEOUT_MS = 15_000
+// 单次 fetch 超时：线上入口 bundle 约 1MB，弱网实测拉取 ~14s，15s 边界抖动会造成内容断言误报
+const FETCH_TIMEOUT_MS = 30_000
 
 const ROUTES = [
   { name: '下载页', path: 'download', expect: ['download'] },
