@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   MessageCircle, HelpCircle, Calendar, Table,
   LayoutGrid,
-  Sparkles, Pencil, Minus, AlignJustify,
+  Sparkles, Pencil, Minus, AlignJustify, Search, Users,
   Plus, ChevronDown, Info, Check, X, CheckCircle2
 } from 'lucide-react';
 import { NAV_ICON_ACCEPT_ATTR, isValidCardAddress, readNavIconAsDataUrl } from '../utils/cardIcon';
@@ -52,6 +53,7 @@ export default function NavigationConfig() {
   const [toastError, setToastError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
+  const navigate = useNavigate();
   // 进入编辑态时的磁贴快照（含所属作用域）：取消/切换作用域时整体还原
   const editSnapshotRef = useRef<EditSnapshot | null>(null);
 
@@ -61,6 +63,10 @@ export default function NavigationConfig() {
   const sortListRef = useRef<HTMLDivElement | null>(null);
   const sortDragRef = useRef<{ pointerId: number; groupId: string; startY: number; moved: boolean; slots: Array<{ center: number }> } | null>(null);
 
+  // 「添加用户组」弹框（左勾选/右已选，反显当前配置）：下一步进入排序弹框
+  const [addGroupModal, setAddGroupModal] = useState<{ selected: string[] } | null>(null);
+  const [addKeyword, setAddKeyword] = useState('');
+
   // 用户组下拉与「用户组管理」同一数据源并订阅变更；顺序同口径：手动组按名称序在前、系统同步组按名称序在后
   const [userGroupsLive, setUserGroupsLive] = useState<UserGroupRecord[]>(getUserGroups);
   useEffect(() => subscribeUserGroups(() => setUserGroupsLive(getUserGroups())), []);
@@ -68,16 +74,14 @@ export default function NavigationConfig() {
     ...userGroupsLive.filter(group => group.source === 'manual').sort(compareUserGroupByName),
     ...userGroupsLive.filter(group => group.source === 'sync').sort(compareUserGroupByName),
   ], [userGroupsLive]);
-  const selectedGroupExists = userGroupOptions.some(group => group.id === selectedGroupId);
-  // 用户组优先级顺序（「编辑用户组」排序弹框维护）：下拉按此顺序展示，初始与「用户组管理」同口径，新组按名称序追加在后
-  const [groupOrder, setGroupOrder] = useState<string[]>([]);
-  const orderedUserGroups = useMemo(() => {
+  // 已设置自定义导航栏的用户组（顺序即优先级）：下拉仅展示这些组；默认仅「决策层」已设置
+  const [configuredGroupIds, setConfiguredGroupIds] = useState<string[]>(['decision-layer']);
+  const configuredGroups = useMemo(() => {
     const byId = new Map(userGroupOptions.map(group => [group.id, group]));
-    const known = groupOrder.map(id => byId.get(id)).filter((group): group is UserGroupRecord => Boolean(group));
-    const appended = userGroupOptions.filter(group => !groupOrder.includes(group.id));
-    return [...known, ...appended];
-  }, [userGroupOptions, groupOrder]);
-  const effectiveSelectedId = selectedGroupExists ? selectedGroupId : (orderedUserGroups[0]?.id ?? '');
+    return configuredGroupIds.map(id => byId.get(id)).filter((group): group is UserGroupRecord => Boolean(group));
+  }, [userGroupOptions, configuredGroupIds]);
+  const selectedConfigured = configuredGroupIds.includes(selectedGroupId);
+  const effectiveSelectedId = selectedConfigured ? selectedGroupId : (configuredGroups[0]?.id ?? '');
   const isDefaultTab = activeTab === 'default';
   const tiles = isDefaultTab ? defaultTiles : (customTilesByGroup[effectiveSelectedId] ?? ALL_APPS);
 
@@ -216,10 +220,53 @@ export default function NavigationConfig() {
     setTileModal(null);
   };
 
-  // 「编辑用户组」：打开排序弹框，初始顺序为当前优先级顺序
+  // 「编辑用户组」：直接打开排序弹框，对已配置组调整优先级
   const openSortModal = () => {
     setDropdownOpen(false);
-    setSortModal({ groups: orderedUserGroups });
+    if (configuredGroups.length === 0) { showToast('请先通过「添加用户组」设置导航栏用户组', true); return; }
+    setSortModal({ groups: configuredGroups });
+  };
+
+  const closeAddGroupModal = () => setAddGroupModal(null);
+
+  // 「添加用户组」弹框：左侧从用户组管理勾选、右侧已选并反显当前配置
+  const openAddGroupModal = () => {
+    setDropdownOpen(false);
+    setAddKeyword('');
+    setAddGroupModal({ selected: [...configuredGroupIds] });
+  };
+
+  const toggleAddGroup = (groupId: string) => {
+    setAddGroupModal(prev => {
+      if (!prev) return prev;
+      return prev.selected.includes(groupId)
+        ? { selected: prev.selected.filter(id => id !== groupId) }
+        : { selected: [...prev.selected, groupId] };
+    });
+  };
+
+  const removeAddGroup = (groupId: string) => {
+    setAddGroupModal(prev => (prev ? { selected: prev.selected.filter(id => id !== groupId) } : prev));
+  };
+
+  const clearAddGroups = () => setAddGroupModal(prev => (prev ? { selected: [] } : prev));
+
+  // 下一步：进入排序弹框——原有已配置组保持相对顺序，本次新选按勾选顺序追加
+  const goAddSortStep = () => {
+    if (!addGroupModal || addGroupModal.selected.length === 0) return;
+    const byId = new Map(userGroupOptions.map(group => [group.id, group]));
+    const kept = configuredGroupIds.filter(id => addGroupModal.selected.includes(id));
+    const added = addGroupModal.selected.filter(id => !configuredGroupIds.includes(id));
+    const groups = [...kept, ...added]
+      .map(id => byId.get(id))
+      .filter((group): group is UserGroupRecord => Boolean(group));
+    setAddGroupModal(null);
+    setSortModal({ groups });
+  };
+
+  const goCreateUserGroup = () => {
+    setAddGroupModal(null);
+    navigate('/admin/system/user-groups');
   };
 
   const closeSortModal = () => {
@@ -284,18 +331,24 @@ export default function NavigationConfig() {
     setSortDraggingId(null);
   };
 
-  // 确定保存优先级顺序；默认选中组因此变化且处于编辑态时，先还原未保存修改（与切换用户组同口径）
+  // 确定保存已配置集合与优先级顺序；选中组因此变化且处于编辑态时，先还原未保存修改（与切换用户组同口径）
   const confirmSort = () => {
     if (!sortModal) return;
     const nextOrder = sortModal.groups.map(group => group.id);
-    const selectionChanged = !selectedGroupExists && (nextOrder[0] ?? '') !== effectiveSelectedId;
-    if (selectionChanged && discardEditing()) showToast('用户组排序已保存，未保存的编辑已放弃');
-    else showToast('用户组排序已保存');
-    setGroupOrder(nextOrder);
+    const selectionChanged = !selectedConfigured && (nextOrder[0] ?? '') !== effectiveSelectedId;
+    if (selectionChanged && discardEditing()) showToast('用户组导航栏配置已保存，未保存的编辑已放弃');
+    else showToast('用户组导航栏配置已保存');
+    setConfiguredGroupIds(nextOrder);
     setSortModal(null);
   };
 
   const selectedGroupName = userGroupOptions.find(group => group.id === effectiveSelectedId)?.name || '';
+
+  // 添加用户组弹框：左侧候选（支持按名称搜索）
+  const addKeywordTrim = addKeyword.trim();
+  const addCandidateGroups = addKeywordTrim
+    ? userGroupOptions.filter(group => group.name.toLowerCase().includes(addKeywordTrim.toLowerCase()))
+    : userGroupOptions;
 
   return (
     <div className="bg-white text-sm text-gray-800">
@@ -338,16 +391,16 @@ export default function NavigationConfig() {
                   onClick={() => setDropdownOpen(!dropdownOpen)}
                   className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded text-sm text-gray-700 hover:border-gray-400 transition-colors min-w-[140px]"
                 >
-                  <span className="flex-1 text-left">{selectedGroupName}</span>
+                  <span className="flex-1 text-left">{selectedGroupName || '暂无已配置用户组'}</span>
                   <ChevronDown size={16} className={`transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {dropdownOpen && (
                   <div className="absolute top-full left-0 mt-1 w-72 bg-white border border-gray-200 rounded shadow-lg z-50 py-2">
                     <div className="px-3 py-2 text-xs text-gray-400 flex items-start gap-1">
                       <Info size={12} className="mt-0.5 flex-none" />
-                      <span>按用户组优先级排序，可通过「编辑用户组」调整；成员属于多个用户组时，使用优先级最高的配置</span>
+                      <span>仅展示已设置导航栏的用户组，按优先级排序；成员属于多个用户组时，使用优先级最高的配置</span>
                     </div>
-                    {orderedUserGroups.map(group => (
+                    {configuredGroups.map(group => (
                       <button
                         key={group.id}
                         onClick={() => handleSelectGroup(group.id)}
@@ -359,9 +412,12 @@ export default function NavigationConfig() {
                         {effectiveSelectedId === group.id && <Check size={16} className="text-[#337AB7]" />}
                       </button>
                     ))}
+                    {configuredGroups.length === 0 && (
+                      <div className="px-3 py-4 text-center text-xs text-gray-400">暂无已配置用户组，请点击「添加用户组」</div>
+                    )}
                     <div className="border-t border-gray-100 mt-1 pt-1 flex items-center gap-4 px-3 py-2">
-                      <button className="text-sm text-[#337AB7] hover:text-[#5695C4] flex items-center gap-1">
-                        <Plus size={14} /> 新建用户组
+                      <button onClick={openAddGroupModal} className="text-sm text-[#337AB7] hover:text-[#5695C4] flex items-center gap-1">
+                        <Plus size={14} /> 添加用户组
                       </button>
                       <button onClick={openSortModal} className="text-sm text-[#337AB7] hover:text-[#5695C4] flex items-center gap-1">
                         <Pencil size={14} /> 编辑用户组
@@ -565,7 +621,137 @@ export default function NavigationConfig() {
         </div>
       )}
 
-      {/* 用户组排序弹框（「编辑用户组」入口，需求 custom-20261208-001）：拖动手柄调整优先级，确定保存 */}
+      {/* 添加用户组弹框：左勾选（用户组管理已有组，支持搜索）/ 右已选（反显当前配置），下一步进排序 */}
+      {addGroupModal && (
+        <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/35 pt-14">
+          <div className="w-[800px] rounded-md bg-white shadow-2xl">
+            <div className="flex items-start justify-between px-6 py-5">
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">添加用户组</h3>
+                <p className="mt-1.5 text-xs text-gray-500">请选择需要自定义导航栏的用户组</p>
+              </div>
+              <button
+                onClick={closeAddGroupModal}
+                className="rounded p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+                aria-label="关闭"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-gray-100 border-y border-gray-100">
+              {/* 左侧：可勾选用户组 */}
+              <div className="flex flex-col px-5 py-4" data-requirement-id="custom-20261208-003">
+                <div className="relative mb-3">
+                  <input
+                    value={addKeyword}
+                    onChange={event => setAddKeyword(event.target.value)}
+                    placeholder="请输入用户组名称"
+                    className="h-9 w-full rounded border border-gray-300 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-gray-400 focus:border-[#337AB7]"
+                  />
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                </div>
+                <div className="max-h-[340px] overflow-y-auto">
+                  {addCandidateGroups.map(group => {
+                    const checked = addGroupModal.selected.includes(group.id);
+                    return (
+                      <button
+                        key={group.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        onClick={() => toggleAddGroup(group.id)}
+                        className="flex w-full items-center gap-3 rounded px-3 py-2.5 text-left transition-colors hover:bg-gray-50"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 flex-none items-center justify-center rounded-sm border transition-colors ${
+                            checked ? 'border-[#337AB7] bg-[#337AB7] text-white' : 'border-gray-300 bg-white'
+                          }`}
+                        >
+                          {checked && <Check size={12} />}
+                        </span>
+                        <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-[#eef4fa] text-[#337AB7]">
+                          <Users size={14} />
+                        </span>
+                        <span className={`truncate text-sm ${checked ? 'font-medium text-gray-900' : 'text-gray-700'}`}>{group.name}</span>
+                      </button>
+                    );
+                  })}
+                  {addCandidateGroups.length === 0 && (
+                    <div className="px-3 py-8 text-center text-sm text-gray-400">未找到匹配的用户组</div>
+                  )}
+                </div>
+              </div>
+
+              {/* 右侧：已选用户组 */}
+              <div className="flex flex-col px-5 py-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-sm text-gray-700">已选：{addGroupModal.selected.length}个用户组</span>
+                  <button
+                    onClick={clearAddGroups}
+                    disabled={addGroupModal.selected.length === 0}
+                    className="text-sm text-[#337AB7] transition-colors hover:underline disabled:cursor-not-allowed disabled:text-gray-300 disabled:no-underline"
+                  >
+                    清空
+                  </button>
+                </div>
+                <div className="max-h-[340px] overflow-y-auto">
+                  {addGroupModal.selected.map(id => {
+                    const group = userGroupOptions.find(item => item.id === id);
+                    if (!group) return null;
+                    return (
+                      <div key={id} className="flex items-center gap-3 rounded px-3 py-2.5 transition-colors hover:bg-gray-50">
+                        <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-[#eef4fa] text-[#337AB7]">
+                          <Users size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-sm text-gray-800">{group.name}</span>
+                        <button
+                          onClick={() => removeAddGroup(id)}
+                          aria-label={`移除「${group.name}」`}
+                          className="flex h-6 w-6 flex-none items-center justify-center rounded text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {addGroupModal.selected.length === 0 && (
+                    <div className="px-3 py-8 text-center text-sm text-gray-400">从左侧勾选需要设置导航栏的用户组</div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between px-6 py-5">
+              <button
+                onClick={goCreateUserGroup}
+                className="h-8 rounded border border-gray-300 bg-white px-4 text-sm text-gray-800 transition-colors hover:bg-gray-50"
+              >
+                去新建用户组
+              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={closeAddGroupModal}
+                  className="h-8 rounded border border-gray-300 px-5 text-sm text-gray-800 transition-colors hover:bg-gray-50"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={goAddSortStep}
+                  disabled={addGroupModal.selected.length === 0}
+                  title={addGroupModal.selected.length === 0 ? '请至少选择一个用户组' : undefined}
+                  className="h-8 rounded bg-[#337AB7] px-5 text-sm text-white transition-colors hover:bg-[#5695C4] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
+                >
+                  下一步
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 用户组排序弹框（「添加用户组」下一步 /「编辑用户组」入口，需求 custom-20261208-001）：拖动手柄调整优先级，确定保存 */}
       {sortModal && (
         <div className={`fixed inset-0 z-[100] flex items-start justify-center bg-black/35 pt-24 ${sortDraggingId ? 'select-none' : ''}`}>
           <div className="w-[440px] rounded-md bg-white shadow-2xl">
