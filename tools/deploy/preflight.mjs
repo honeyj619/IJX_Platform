@@ -15,6 +15,10 @@
  *   node tools/deploy/preflight.mjs
  *   node tools/deploy/preflight.mjs --allow-dirty --browser
  *   node tools/deploy/preflight.mjs --skip-checks --skip-pages-verify
+ *
+ * 退出标记：无论成败，输出末行固定为 `PREFLIGHT_EXIT=0` 或 `PREFLIGHT_EXIT=1`。
+ * 在 pwsh / 管道包装（如 `npm run deploy:preflight 2>&1 | Select-String …`）下，
+ * stderr 重定向产物可能让进程退出码失真（输出全 PASS 却 exit 1），调用方以标记行为准。
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -115,6 +119,7 @@ function summary() {
     '    2) 用户明确批准后手动 git push origin main（Actions 自动部署）；',
     '    3) 部署完成后执行 npm run deploy:verify -- --wait 120 核对线上产物与路由。',
   ].join('\n'))
+  console.log('PREFLIGHT_EXIT=0')
 }
 
 try {
@@ -134,5 +139,6 @@ try {
   summary()
 } catch (error) {
   console.error(`\n[preflight] 失败：${error.message}`)
+  console.error('PREFLIGHT_EXIT=1')
   process.exitCode = 1
 }

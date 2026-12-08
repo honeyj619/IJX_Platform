@@ -10,9 +10,9 @@
 ## 发布流程（与 Agents.md §2.2–§2.3 对齐）
 
 1. 起预览并交用户验收：`npm run preview`（复用已有实例，打印地址 / 归属 / 启动时间）。
-2. 推送前预检：`npm run deploy:preflight`（默认要求 `main` 且工作树干净；本地自测可加 `--allow-dirty`）。
+2. 推送前预检：`npm run deploy:preflight`（默认要求 `main` 且工作树干净；本地自测可加 `--allow-dirty`）。pwsh/管道包装下以输出末行 `PREFLIGHT_EXIT=0/1` 标记为准。
 3. 用户明确批准后手动 `git commit` + `git push origin main`；不要自动提交或推送。
-4. 部署完成后核对线上：`npm run deploy:verify -- --wait 120`（线上入口 hash 必须与本地 `dist/index.html` 一致，并回归六条入口路由）。
+4. 部署完成后核对线上：`npm run deploy:verify -- --wait 120`（默认内容断言：本地 dist 字符串样本在线上 bundle 命中 ≥90%，并回归六条入口路由；`--hash` 才要求线上入口与本地 `dist/index.html` 一致）。
 
 ## CI
 

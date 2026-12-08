@@ -96,4 +96,4 @@ npm run check:pages-base                 # 构建 dist + 产物断言 + 六条�
 npm run check:pages-base -- --browser    # 追加 Chromium 深链回归（本机有 Chrome 时）
 ```
 
-必须验证的六条入口与 `docs/HARNESS_MAP.md §6` 一致：`/IJX_Platform/download`、`/IJX_Platform/app/prototype/`、`/IJX_Platform/app/prototype/message`、`/IJX_Platform/pc_client`、`/IJX_Platform/pc_web`、`/IJX_Platform/admin`，且子路由刷新可恢复、无重复前缀或丢失前缀；线上版本用 `npm run deploy:verify -- --wait 120`。
+必须验证的六条入口与 `docs/HARNESS_MAP.md §6` 一致：`/IJX_Platform/download`、`/IJX_Platform/app/prototype/`、`/IJX_Platform/app/prototype/message`、`/IJX_Platform/pc_client`、`/IJX_Platform/pc_web`、`/IJX_Platform/admin`，且子路由刷新可恢复、无重复前缀或丢失前缀；线上版本用 `npm run deploy:verify -- --wait 120`（默认内容断言）。

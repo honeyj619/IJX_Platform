@@ -10,7 +10,7 @@
 
 ### 2.1 唯一工作路径与多端协作
 
-* **唯一工作路径：`D:\WorkBuddy_Workspace\IJX_Platform`**（2026-11-25 起生效）。所有 agent（Codex/GPT、WorkBuddy、Trae、DSH）都只在这个目录改代码、跑预览、跑验证。
+* **唯一工作路径：`D:\☆honey\VibeCoding\IJX_Platform`**（2026-11-25 起生效）。所有 agent（Codex/GPT、WorkBuddy、Trae、DSH）都只在这个目录改代码、跑预览、跑验证。
 * 以下历史副本一律**只读归档，不得再改代码**：
   * `D:\Codex\github-ijx-platform-im-web\work\push\IJX_Platform`（已冻结，HEAD 停在 `ebad9c5`，其未提交改动已备份到主仓 `.wip-codex-20261125/`）
   * `D:\Codex\github-ijx-platform-im-web\work\preview\IJX_Platform-main`（静态预览产物）
@@ -45,8 +45,8 @@
 * 等待审批时，回复必须包含：改动文件清单、功能路由、改动简述、需要重点验收的点。
 * 用户审批通过并明确要求推送后才提交，不得提前提交或合并。
 * 推送前必须已按 §2.2 起好「指向本次最新代码」的预览，并在对话中给过地址；用户未看过预览即视为未验收，不得推送。
-* 每次推送后的回复必须包含“功能路由 + 简述”清单。
-* 推送前建议执行 `npm run deploy:preflight`（分支/工作树 + hermetic 校验 + Pages base 产物验收）；推送并部署完成后执行 `npm run deploy:verify -- --wait 120` 核对线上入口 hash 与六条路由。
+* 每次推送完成后撰写简述清单，用于向开发团队明确本次原型的修改点：逐条按「功能 + 路径 + 改造简述」组织——功能写用户可感知的功能名称，路径写该功能的页面路由（后台对照 `docs/ADMIN_ROUTES.md`、App 端对照 `docs/APP_ROUTES.md`），改造简述写本次行为变化与验收关注点，不写实现细节。
+* 推送前建议执行 `npm run deploy:preflight`（分支/工作树 + hermetic 校验 + Pages base 产物验收；pwsh/管道包装下进程退出码可能被 stderr 产物污染，以输出末行 `PREFLIGHT_EXIT=0/1` 标记为准）；推送并部署完成后执行 `npm run deploy:verify -- --wait 120` 核对线上产物与六条路由——默认内容断言（本地 dist 字符串样本在线上 bundle 命中 ≥90%），esbuild 本地/CI 产物 hash 差异不再作为失败依据；需要严格 hash 对比时加 `--hash`。
 
 ## 3. 技术栈
 

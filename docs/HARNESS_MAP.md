@@ -55,7 +55,7 @@
 | `npm run check` | 上述 + 类型 + 构建 |
 | `npm run check:pages-base` | Pages base（`/IJX_Platform/`）产物断言 + 六条入口 + 404 深链回退（静态、无浏览器） |
 
-Pages 正式 base（`/IJX_Platform/`）构建验收：`npm run build:pages && npm run check:pages-base`（加 `-- --browser` 追加 Chromium 深链回归）；线上版本用 `npm run deploy:verify -- --wait 120` 核对入口 hash 与六条路由。
+Pages 正式 base（`/IJX_Platform/`）构建验收：`npm run build:pages && npm run check:pages-base`（加 `-- --browser` 追加 Chromium 深链回归）；线上版本用 `npm run deploy:verify -- --wait 120` 核对线上产物（默认内容断言，`--hash` 才比对入口 hash）与六条路由。
 
 ## 7. PC 客户端专项验证入口速查
 
