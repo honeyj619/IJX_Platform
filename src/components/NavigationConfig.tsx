@@ -3,19 +3,25 @@ import {
   MessageCircle, HelpCircle, Calendar, Table,
   LayoutGrid,
   Sparkles, Pencil, Minus,
-  Plus, ChevronDown, Info, Check, X
+  Plus, ChevronDown, Info, Check, X, CheckCircle2
 } from 'lucide-react';
+import { NAV_ICON_ACCEPT_ATTR, isValidCardAddress, readNavIconAsDataUrl } from '../utils/cardIcon';
 
 interface AppItem {
   id: string;
   label: string;
   icon: React.ReactNode;
   color: string;
+  /** 自定义上传的 SVG 图标（Data URL）；存在时优先于内置 icon 展示 */
+  iconUrl?: string;
+  /** 磁贴跳转地址 */
+  link?: string;
 }
 
 interface TileForm {
   link: string;
   name: string;
+  iconUrl: string;
 }
 
 interface UserGroup {
@@ -32,8 +38,6 @@ const ALL_APPS: AppItem[] = [
   { id: 'ruyi', label: '如意空间', icon: <Sparkles size={18} />, color: 'text-[#337AB7]' },
 ];
 
-const DEFAULT_APP_IDS = ['msg', 'portal', 'cal', 'knowledge', 'business', 'ruyi'];
-
 const USER_GROUPS: UserGroup[] = [
   { id: 'admin', name: '管理层' },
 ];
@@ -42,14 +46,16 @@ export default function NavigationConfig() {
   const [activeTab, setActiveTab] = useState<'default' | 'custom'>('custom');
   const [selectedGroup, setSelectedGroup] = useState<string>('admin');
   const [isEditing, setIsEditing] = useState(false);
-  const [selectedAppIds, setSelectedAppIds] = useState<string[]>(DEFAULT_APP_IDS);
-  const [previewMode, setPreviewMode] = useState<'light' | 'dark'>('light');
+  const [tiles, setTiles] = useState<AppItem[]>(ALL_APPS);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [tileModal, setTileModal] = useState<{ mode: 'add' | 'edit'; app?: AppItem } | null>(null);
-  const [tileForm, setTileForm] = useState<TileForm>({ link: '', name: '' });
+  const [tileForm, setTileForm] = useState<TileForm>({ link: '', name: '', iconUrl: '' });
+  const [toast, setToast] = useState('');
+  const [toastError, setToastError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const selectedApps = ALL_APPS.filter(app => selectedAppIds.includes(app.id));
+  const toastTimerRef = useRef<number | undefined>(undefined);
+  // 进入编辑态时的磁贴快照：取消时整体还原
+  const editSnapshotRef = useRef<AppItem[] | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -61,9 +67,19 @@ export default function NavigationConfig() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleRemoveApp = (appId: string) => {
-    if (selectedAppIds.length <= 2) return; // 最小限制
-    setSelectedAppIds(prev => prev.filter(id => id !== appId));
+  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  // 轻提示（ADMIN_UI_GUIDELINES §4.4）：顶部水平居中、错误红底、同屏一条
+  const showToast = (message: string, isError = false) => {
+    setToast(message);
+    setToastError(isError);
+    window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => { setToast(''); setToastError(false); }, 2400);
+  };
+
+  const handleRemoveTile = (tileId: string) => {
+    if (tiles.length <= 2) return; // 最小限制
+    setTiles(prev => prev.filter(tile => tile.id !== tileId));
   };
 
   const getAppLink = (appId: string) => {
@@ -79,13 +95,13 @@ export default function NavigationConfig() {
   };
 
   const openAddTileModal = () => {
-    setTileForm({ link: '', name: '' });
+    setTileForm({ link: '', name: '', iconUrl: '' });
     setTileModal({ mode: 'add' });
   };
 
   const openEditTileModal = (app: AppItem) => {
     if (!isEditing) return;
-    setTileForm({ link: getAppLink(app.id), name: app.label });
+    setTileForm({ link: app.link ?? getAppLink(app.id), name: app.label, iconUrl: app.iconUrl ?? '' });
     setTileModal({ mode: 'edit', app });
   };
 
@@ -94,12 +110,51 @@ export default function NavigationConfig() {
   };
 
   const handleSave = () => {
+    editSnapshotRef.current = null;
     setIsEditing(false);
+    showToast('导航配置已保存');
   };
 
   const handleCancel = () => {
-    setSelectedAppIds(DEFAULT_APP_IDS);
+    if (editSnapshotRef.current) setTiles(editSnapshotRef.current);
+    editSnapshotRef.current = null;
     setIsEditing(false);
+  };
+
+  // 磁贴图标上传：仅 SVG（utils/cardIcon 导航图标契约）
+  const handleIconFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const result = await readNavIconAsDataUrl(file);
+    if (result.error) showToast(result.error, true);
+    else setTileForm(prev => ({ ...prev, iconUrl: result.dataUrl ?? '' }));
+    event.target.value = '';
+  };
+
+  const handleTileSubmit = () => {
+    const link = tileForm.link.trim();
+    const name = tileForm.name.trim();
+    if (!link) { showToast('请填写链接地址', true); return; }
+    if (!(isValidCardAddress(link) && /^https?:/i.test(link))) { showToast('链接地址格式不正确，请填写 HTTP 或 HTTPS 地址', true); return; }
+    if (!name) { showToast('请填写展示名称', true); return; }
+    if (!tileForm.iconUrl) { showToast('请上传 SVG 格式图标', true); return; }
+    if (tileModal.mode === 'add') {
+      if (tiles.length >= 25) { showToast('磁贴数量已达上限（25 个）', true); return; }
+      setTiles(prev => [...prev, {
+        id: `custom-${Date.now()}`,
+        label: name,
+        icon: null,
+        color: 'text-[#337AB7]',
+        iconUrl: tileForm.iconUrl,
+        link,
+      }]);
+      showToast('磁贴已添加');
+    } else if (tileModal.app) {
+      const targetId = tileModal.app.id;
+      setTiles(prev => prev.map(tile => (tile.id === targetId ? { ...tile, label: name, link, iconUrl: tileForm.iconUrl } : tile)));
+      showToast('磁贴已更新');
+    }
+    setTileModal(null);
   };
 
   const selectedGroupName = USER_GROUPS.find(g => g.id === selectedGroup)?.name || '';
@@ -204,7 +259,7 @@ export default function NavigationConfig() {
             </>
           ) : (
             <button
-              onClick={() => setIsEditing(true)}
+              onClick={() => { editSnapshotRef.current = tiles; setIsEditing(true); }}
               className="px-4 py-2 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
             >
               <Pencil size={14} /> 编辑导航
@@ -214,9 +269,9 @@ export default function NavigationConfig() {
       </div>
 
       {/* Main content */}
-      <div className="grid min-w-[900px] grid-cols-[420px_minmax(0,1fr)] items-start gap-5 bg-[#eef1f5] p-5">
-        {/* Left: Operation Area */}
-        <div className="min-w-0 bg-white p-5">
+      <div className="bg-[#eef1f5] p-5">
+        {/* Operation Area */}
+        <div className="bg-white p-5">
           <div className="flex items-center gap-2 mb-4">
             <h3 className="text-sm font-medium text-gray-900">操作区域</h3>
             <span className="text-xs text-gray-400">(数量限制: 2~25个)</span>
@@ -224,7 +279,7 @@ export default function NavigationConfig() {
 
           <div className="w-full border border-gray-200 bg-white p-2">
             <div className="grid grid-cols-[repeat(4,88px)] gap-2">
-              {selectedApps.map((app) => (
+              {tiles.map((app) => (
                 <div
                   key={app.id}
                   role={isEditing ? 'button' : undefined}
@@ -243,17 +298,21 @@ export default function NavigationConfig() {
                     <button
                       onClick={(event) => {
                         event.stopPropagation();
-                        handleRemoveApp(app.id);
+                        handleRemoveTile(app.id);
                       }}
                       className="absolute -top-2 -right-2 w-5 h-5 bg-gray-400 hover:bg-red-500 rounded-full flex items-center justify-center text-white transition-colors z-10"
-                      disabled={selectedAppIds.length <= 2}
+                      disabled={tiles.length <= 2}
                     >
                       <Minus size={12} />
                     </button>
                   )}
-                  <div className={`w-6 h-6 flex items-center justify-center ${app.color}`}>
-                    {app.icon}
-                  </div>
+                  {app.iconUrl ? (
+                    <img src={app.iconUrl} alt="" className="h-6 w-6 object-contain" />
+                  ) : (
+                    <div className={`w-6 h-6 flex items-center justify-center ${app.color}`}>
+                      {app.icon}
+                    </div>
+                  )}
                   <span className="text-[10px] leading-tight text-gray-600 text-center">{app.label}</span>
                 </div>
               ))}
@@ -271,107 +330,6 @@ export default function NavigationConfig() {
                   </span>
                 </button>
               )}
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Preview */}
-        <div className="min-w-0 bg-white p-5">
-          <div className="flex items-center gap-4 mb-4">
-            <button
-              onClick={() => setPreviewMode('light')}
-              className={`text-sm font-medium pb-1 border-b-2 transition-colors ${
-                previewMode === 'light'
-                  ? 'border-[#337AB7] text-[#337AB7]'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              浅色模式
-            </button>
-            <button
-              onClick={() => setPreviewMode('dark')}
-              className={`text-sm font-medium pb-1 border-b-2 transition-colors ${
-                previewMode === 'dark'
-                  ? 'border-[#337AB7] text-[#337AB7]'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              深色模式
-            </button>
-          </div>
-
-          <div className={`rounded border overflow-hidden ${
-            previewMode === 'dark' ? 'bg-slate-900 border-slate-700' : 'bg-white border-gray-200'
-          }`}>
-            {/* Window chrome */}
-            <div className="flex items-center gap-1.5 px-3 py-2 border-b border-gray-100">
-              <div className="w-2.5 h-2.5 rounded-full bg-red-400" />
-              <div className="w-2.5 h-2.5 rounded-full bg-yellow-400" />
-              <div className="w-2.5 h-2.5 rounded-full bg-green-400" />
-            </div>
-
-            {/* Preview sidebar */}
-            <div className={`p-3 ${previewMode === 'dark' ? 'bg-slate-800' : 'bg-gray-50'}`}>
-              {/* User avatar row */}
-              <div className="flex items-center gap-2 mb-3 px-1">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-300 to-purple-400 flex items-center justify-center">
-                  <span className="text-xs text-white font-medium">梁</span>
-                </div>
-                <div className="w-6 h-4 bg-blue-100 rounded-sm" />
-                <div className="ml-auto w-5 h-5 rounded-full border border-gray-300 flex items-center justify-center">
-                  <Plus size={12} className="text-gray-400" />
-                </div>
-              </div>
-
-              {/* Search */}
-              <div className={`flex items-center gap-2 px-2 py-1.5 rounded-md mb-3 text-xs ${
-                previewMode === 'dark' ? 'bg-slate-700 text-slate-400' : 'bg-white text-gray-400 border border-gray-200'
-              }`}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                搜索 (⌘+K)
-              </div>
-
-              {/* App list */}
-              <div className="space-y-0.5">
-                {selectedApps.slice(0, 8).map((app, idx) => (
-                  <div
-                    key={app.id}
-                    className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md text-xs ${
-                      idx === 0
-                        ? (previewMode === 'dark' ? 'bg-[#337AB7]/20 text-[#7ab3dd]' : 'bg-[#eef6fc] text-[#337AB7]')
-                        : (previewMode === 'dark' ? 'text-slate-300 hover:bg-slate-700/50' : 'text-gray-700 hover:bg-gray-100')
-                    }`}
-                  >
-                    <span className={app.color}>{app.icon}</span>
-                    <span className="truncate">{app.label}</span>
-                  </div>
-                ))}
-                {selectedApps.length > 8 && (
-                  <div className={`text-xs px-2 py-1 ${
-                    previewMode === 'dark' ? 'text-slate-500' : 'text-gray-400'
-                  }`}>
-                    ...还有{selectedApps.length - 8}个
-                  </div>
-                )}
-              </div>
-
-              {/* Bottom quick access */}
-              <div className={`mt-3 pt-3 border-t ${
-                previewMode === 'dark' ? 'border-slate-700' : 'border-gray-200'
-              }`}>
-                <div className="grid grid-cols-4 gap-2">
-                  {selectedApps.slice(0, 4).map(app => (
-                    <div key={app.id} className="flex flex-col items-center gap-1">
-                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                        previewMode === 'dark' ? 'bg-slate-700' : 'bg-white border border-gray-200'
-                      }`}>
-                        <span className={`scale-75 ${app.color}`}>{app.icon}</span>
-                      </div>
-                      <span className={`text-[10px] ${previewMode === 'dark' ? 'text-slate-400' : 'text-gray-500'}`}>{app.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -418,15 +376,33 @@ export default function NavigationConfig() {
               <div>
                 <div className="text-sm text-gray-900">展示图标<span className="text-red-500">*</span></div>
                 <div className="mt-2 flex items-center gap-5">
-                  <button className="flex h-[72px] w-[72px] items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 text-gray-800 transition-colors hover:border-[#337AB7] hover:bg-[#eef6fc]">
-                    {tileModal.app ? (
-                      <span className={tileModal.app.color}>{tileModal.app.icon}</span>
-                    ) : (
+                  {tileForm.iconUrl ? (
+                    <div className="relative">
+                      <label
+                        className="block h-[72px] w-[72px] cursor-pointer rounded border border-gray-300 bg-white p-2 transition-colors hover:border-[#337AB7]"
+                        title="点击替换图标"
+                      >
+                        <img src={tileForm.iconUrl} alt="图标预览" className="h-full w-full object-contain" />
+                        <input type="file" accept={NAV_ICON_ACCEPT_ATTR} className="hidden" onChange={handleIconFile} />
+                      </label>
+                      <button
+                        onClick={() => setTileForm(prev => ({ ...prev, iconUrl: '' }))}
+                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 transition-colors hover:border-red-400 hover:text-red-500"
+                        aria-label="移除图标"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex h-[72px] w-[72px] cursor-pointer flex-col items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 text-gray-800 transition-colors hover:border-[#337AB7] hover:bg-[#eef6fc]">
                       <Plus size={24} />
-                    )}
-                  </button>
+                      <span className="mt-1 text-[10px] text-gray-500">点击上传</span>
+                      <input type="file" accept={NAV_ICON_ACCEPT_ATTR} className="hidden" onChange={handleIconFile} />
+                    </label>
+                  )}
                   <div className="text-xs text-gray-700">
-                    <div>JPEG/PNG/SVG/BMP 格式，2 MB 以内，大于 240*240 px，无圆角</div>
+                    <div>仅支持 SVG 格式，512KB 以内，无圆角</div>
+                    <div className="mt-1 text-gray-400">已上传的图标可点击图片重新上传替换</div>
                   </div>
                 </div>
               </div>
@@ -440,13 +416,21 @@ export default function NavigationConfig() {
                 取消
               </button>
               <button
-                className="h-8 rounded bg-gray-300 px-5 text-sm text-white"
-                disabled
+                onClick={handleTileSubmit}
+                className="h-8 rounded bg-[#337AB7] px-5 text-sm text-white transition-colors hover:bg-[#5695C4]"
               >
-                添加
+                {tileModal.mode === 'add' ? '添加' : '保存'}
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 轻提示（§4.4 顶部居中）：层级高于磁贴弹框，保证弹框内校验错误可见 */}
+      {toast && (
+        <div className={`fixed left-1/2 top-20 z-[110] flex -translate-x-1/2 items-center gap-2 rounded px-4 py-2 text-sm text-white shadow-lg ${toastError ? 'bg-red-600' : 'bg-gray-900'}`}>
+          <CheckCircle2 size={16} className={toastError ? 'text-red-100' : 'text-green-300'} />
+          {toast}
         </div>
       )}
     </div>

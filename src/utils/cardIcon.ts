@@ -25,3 +25,18 @@ export const isValidCardAddress = (value: string): boolean => {
     return false;
   }
 };
+
+/** 导航栏磁贴图标上传契约（导航栏管理新增/编辑磁贴共用）：仅 SVG */
+export const NAV_ICON_ACCEPT_ATTR = '.svg,image/svg+xml';
+export const NAV_ICON_MAX_BYTES = 512 * 1024;
+
+/** SVG 图标转 Data URL（格式与大小校验；返回错误信息或 null） */
+export const readNavIconAsDataUrl = (file: File): Promise<{ dataUrl?: string; error?: string }> => new Promise(resolve => {
+  const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+  if (!isSvg) { resolve({ error: '图标仅支持 SVG 格式' }); return; }
+  if (file.size > NAV_ICON_MAX_BYTES) { resolve({ error: '图标文件不能超过 512KB' }); return; }
+  const reader = new FileReader();
+  reader.onload = () => resolve({ dataUrl: String(reader.result) });
+  reader.onerror = () => resolve({ error: '图标读取失败，请重试' });
+  reader.readAsDataURL(file);
+});
