@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RuyiConversation, RuyiCapability } from "../../types/ruyi";
 import type { RuyiAgent } from "../../data/ruyiCapabilities";
 import { FIXED_SYSTEM_CONVERSATION_ID } from "../../data/ruyiDemoScenarios";
@@ -99,6 +98,18 @@ export default function RuyiConversationSidebar({
   // V2：会话搜索与筛选（只影响列表展示，不修改原始数据）
   const [searchKeyword, setSearchKeyword] = useState("");
   const [filter, setFilter] = useState<ConversationFilter>("all");
+
+  // 入口示意：点击仅 toast 提示将前往的目标页面，不实际跳转（目标页面暂未接入，路径以示意为准）
+  const [navToast, setNavToast] = useState<string | null>(null);
+  const navToastTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (navToastTimerRef.current) window.clearTimeout(navToastTimerRef.current);
+  }, []);
+  const showPortalEntryToast = (label: string) => {
+    if (navToastTimerRef.current) window.clearTimeout(navToastTimerRef.current);
+    setNavToast(`将跳转到${label}`);
+    navToastTimerRef.current = window.setTimeout(() => setNavToast(null), 1800);
+  };
 
   const visibleConversations = useMemo(() => {
     let list = conversations;
@@ -216,20 +227,22 @@ export default function RuyiConversationSidebar({
             </div>
           </div>
 
-          {/* V7.2：入口拆分——AI 门户（工作门户）+ 智能体平台；浅色描边按钮（§5.1.7），令牌由 --ui-* 变量承担深色切换 */}
+          {/* V7.2：入口拆分——AI 门户（工作门户）+ 智能体平台；浅色描边按钮（§5.1.7），令牌由 --ui-* 变量承担深色切换；点击仅 toast 示意，不实际跳转 */}
           <div className="grid grid-cols-2 gap-2">
-            <Link
-              to="/pc_client/enterprise"
+            <button
+              type="button"
+              onClick={() => showPortalEntryToast("AI门户")}
               className={`inline-flex items-center justify-center rounded-lg px-2 py-2.5 text-center text-xs font-medium text-[var(--ui-text-title)] transition-colors hover:border-theme-300 hover:bg-theme-50 hover:text-theme-700 ${panelBorderClass}`}
             >
               前往AI门户
-            </Link>
-            <Link
-              to="/pc_client/agent-square"
+            </button>
+            <button
+              type="button"
+              onClick={() => showPortalEntryToast("智能体平台")}
               className={`inline-flex items-center justify-center rounded-lg px-2 py-2.5 text-center text-xs font-medium text-[var(--ui-text-title)] transition-colors hover:border-theme-300 hover:bg-theme-50 hover:text-theme-700 ${panelBorderClass}`}
             >
               前往智能体平台
-            </Link>
+            </button>
           </div>
         </div>
 
@@ -393,6 +406,11 @@ export default function RuyiConversationSidebar({
         onDeleteConfirm={confirmDelete}
         onDeleteCancel={() => setDeleteId(null)}
       />
+
+      {/* 入口示意提示（样式同项目统一轻提示：底部居中深色条） */}
+      {navToast && (
+        <div className="fixed bottom-8 left-1/2 z-[80] -translate-x-1/2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-xl">{navToast}</div>
+      )}
     </>
   );
 }
