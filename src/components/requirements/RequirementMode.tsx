@@ -17,6 +17,7 @@ import {
   ClipboardList,
   Crosshair,
   GripVertical,
+  History,
   ListChecks,
   Pencil,
   Plus,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { prototypeRequirements, type PrototypeRequirement } from '../../data/prototypeRequirements';
+import PrototypeUpdateList from './PrototypeUpdateList';
 
 const STORAGE_KEY = 'ijx-prototype-requirement-mode';
 const OVERRIDES_STORAGE_KEY = 'ijx-prototype-requirement-overrides-v2';
@@ -268,6 +270,10 @@ export function RequirementModeLayer() {
   const canViewRequirements = supportedRoute;
   const [requirements, setRequirements] = useState<ManagedRequirement[]>(prototypeRequirements);
   const [mounted, setMounted] = useState<MountedRequirement[]>([]);
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const [updatesEditing, setUpdatesEditing] = useState(false);
+  const updatesButtonRef = useRef<HTMLButtonElement>(null);
+  const panelCloseRef = useRef<HTMLButtonElement>(null);
   const [formMode, setFormMode] = useState<FormMode>(null);
   const [draft, setDraft] = useState<RequirementDraft | null>(null);
   const [draftLocator, setDraftLocator] = useState<RequirementLocator | null>(null);
@@ -387,10 +393,11 @@ export function RequirementModeLayer() {
         return next;
       });
     };
+    clamp();
     window.addEventListener('resize', clamp);
     return () => window.removeEventListener('resize', clamp);
      
-  }, []);
+  }, [enabled]);
 
   const requirementById = useMemo(
     () => new Map(requirements.map((requirement) => [requirement.id, requirement])),
@@ -469,13 +476,23 @@ export function RequirementModeLayer() {
   }, [enabled, refresh, canViewRequirements]);
 
   useEffect(() => {
-    if (!enabled || !selectedId) return undefined;
+    if (!enabled || (!selectedId && !updatesOpen)) return undefined;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !selectionMode) setSelectedId(null);
+      if (event.key !== 'Escape' || selectionMode || updatesEditing) return;
+      if (updatesOpen) {
+        setUpdatesOpen(false);
+        updatesButtonRef.current?.focus();
+      } else {
+        setSelectedId(null);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [enabled, selectedId, selectionMode, setSelectedId]);
+  }, [enabled, selectedId, selectionMode, setSelectedId, updatesEditing, updatesOpen]);
+
+  useEffect(() => {
+    if (updatesOpen) panelCloseRef.current?.focus();
+  }, [updatesOpen]);
 
   // 需求模式 UI（角标/面板/工具栏）上的 mousedown 不冒泡到 document：
   // 避免触发业务组件的"点击外部关闭"逻辑（如个人卡片菜单），导致锚点元素被卸载、角标点不到
@@ -494,6 +511,8 @@ export function RequirementModeLayer() {
   }, [requirementById, selectedId, setSelectedId]);
 
   useEffect(() => {
+    setUpdatesOpen(false);
+    setUpdatesEditing(false);
     setFormMode(null);
     setDraft(null);
     setDraftLocator(null);
@@ -605,6 +624,7 @@ export function RequirementModeLayer() {
   }, [enabled, inferSurface, rebindRequirement, selectionMode, setSelectedId, surfaces]);
 
   const selectRequirement = (item: MountedRequirement, scroll = false) => {
+    setUpdatesOpen(false);
     setSelectedId(item.requirement.id);
     setFormMode(null);
     setDraft(null);
@@ -616,6 +636,7 @@ export function RequirementModeLayer() {
   };
 
   const beginCreate = () => {
+    setUpdatesOpen(false);
     setFormMode(null);
     setDraft(null);
     setDraftLocator(null);
@@ -779,7 +800,18 @@ export function RequirementModeLayer() {
     .filter((item) => item.surface === selected.surface)
     .sort((a, b) => a.order - b.order) : [];
   const selectedSurfaceIndex = selected ? selectedSurfaceItems.findIndex((item) => item.id === selected.id) : -1;
-  const panelVisible = enabled && Boolean(selected || formMode || legacyImport);
+  const panelVisible = enabled && Boolean(updatesOpen || selected || formMode || legacyImport);
+  const updatesUnavailable = Boolean(formMode || selectionMode || busyAction || updatesEditing);
+
+  const closePanel = () => {
+    if (updatesOpen) {
+      setUpdatesOpen(false);
+      updatesButtonRef.current?.focus();
+      return;
+    }
+    setSelectedId(null);
+    cancelForm();
+  };
 
   if (!canViewRequirements) return null;
 
@@ -811,13 +843,38 @@ export function RequirementModeLayer() {
           <GripVertical size={15} />
         </button>
         {enabled && canMaintainRequirements && (
-          <button type="button" onClick={beginCreate} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-gray-200 bg-white/95 px-2.5 text-xs font-semibold text-gray-600 shadow-lg backdrop-blur-sm hover:border-theme-200 hover:text-theme-700 dark:border-gray-700 dark:bg-gray-900/95 dark:text-gray-200" title="新增原型需求">
+          <button type="button" disabled={updatesEditing} onClick={beginCreate} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-gray-200 bg-white/95 px-2.5 text-xs font-semibold text-gray-600 shadow-lg backdrop-blur-sm hover:border-theme-200 hover:text-theme-700 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900/95 dark:text-gray-200" title="新增原型需求">
             <Plus size={15} /><span>新增</span>
+          </button>
+        )}
+        {enabled && (
+          <button
+            ref={updatesButtonRef}
+            type="button"
+            disabled={updatesUnavailable}
+            onClick={() => {
+              if (updatesOpen) {
+                closePanel();
+              } else {
+                setSelectedId(null);
+                setUpdatesOpen(true);
+              }
+            }}
+            className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-gray-200 bg-white/95 px-2.5 text-xs font-semibold text-gray-600 shadow-lg backdrop-blur-sm hover:border-theme-200 hover:text-theme-700 aria-expanded:border-theme-200 aria-expanded:text-theme-700 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900/95 dark:text-gray-200"
+            title={updatesUnavailable ? '请先保存或取消当前编辑' : '查看原型更新记录'}
+            aria-expanded={updatesOpen}
+            aria-controls={updatesOpen ? 'prototype-update-panel' : undefined}
+          >
+            <History size={15} /><span>更新记录</span>
           </button>
         )}
         <button
           type="button"
-          onClick={() => setEnabled(!enabled)}
+          disabled={updatesEditing}
+          onClick={() => {
+            setUpdatesOpen(false);
+            setEnabled(!enabled);
+          }}
           className={`inline-flex h-9 items-center gap-2 rounded-md border px-3 text-xs font-semibold shadow-lg backdrop-blur-sm transition-colors ${enabled ? 'border-theme-200 bg-theme-600 text-white hover:bg-theme-700' : 'border-gray-200 bg-white/95 text-gray-600 hover:border-theme-200 hover:text-theme-700 dark:border-gray-700 dark:bg-gray-900/95 dark:text-gray-200'}`}
           title={enabled ? '关闭需求模式' : '开启需求模式'}
           aria-pressed={enabled}
@@ -827,7 +884,7 @@ export function RequirementModeLayer() {
         </button>
       </div>
 
-      {enabled && (
+      {enabled && !updatesEditing && (
         <div data-requirement-ui className="pointer-events-none fixed inset-0 z-[10010]">
           {mounted.filter((item) => item.visible).map((item) => (
             <button
@@ -860,16 +917,16 @@ export function RequirementModeLayer() {
       )}
 
       {panelVisible && (
-        <aside data-requirement-ui className="fixed bottom-4 right-4 top-16 z-[10020] flex w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900">
+        <aside data-requirement-ui id={updatesOpen ? 'prototype-update-panel' : undefined} aria-labelledby="requirement-panel-title" className="fixed bottom-4 right-4 top-16 z-[10020] flex w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900">
           <div className="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-800">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-medium text-theme-600 dark:text-theme-300"><ClipboardList size={14} /><span className="truncate">{surfaceLabel}</span><span className="text-gray-400">{mounted.length} 项</span></div>
-              <h2 className="mt-1 text-base font-semibold text-gray-950 dark:text-white">原型需求</h2>
+              {!updatesOpen && <div className="flex items-center gap-2 text-xs font-medium text-theme-600 dark:text-theme-300"><ClipboardList size={14} /><span className="truncate">{surfaceLabel}</span><span className="text-gray-400">{mounted.length} 项</span></div>}
+              <h2 id="requirement-panel-title" className="mt-1 text-base font-semibold text-gray-950 dark:text-white">{updatesOpen ? '原型更新记录' : '原型需求'}</h2>
             </div>
-            <button type="button" onClick={() => { setSelectedId(null); cancelForm(); }} className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200" title="关闭需求面板"><X size={18} /></button>
+            <button type="button" ref={panelCloseRef} disabled={updatesEditing} onClick={closePanel} className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-200" title={updatesOpen ? '关闭更新记录' : '关闭需求面板'}><X size={18} /></button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          {updatesOpen ? <PrototypeUpdateList canEdit={canMaintainRequirements} onEditingChange={setUpdatesEditing} /> : <div className="min-h-0 flex-1 overflow-y-auto">
             {legacyImport && canMaintainRequirements && (
               <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/30">
                 <div className="flex gap-2 text-xs leading-5 text-amber-800 dark:text-amber-200"><Upload size={15} className="mt-0.5 shrink-0" /><span>检测到旧版本的本地需求修改，可以一次性导入到需求服务。</span></div>
@@ -942,7 +999,7 @@ export function RequirementModeLayer() {
                 <div className="flex items-center justify-center py-8 text-sm text-gray-400"><Check size={16} className="mr-2" />请选择页面上的需求标记</div>
               ) : null}
             </div>
-          </div>
+          </div>}
         </aside>
       )}
     </>

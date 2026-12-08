@@ -1,11 +1,15 @@
+import path from 'node:path';
 import { RequirementStore } from './store.mjs';
+import { UpdateHistoryStore } from './update-history.mjs';
 
 const PUBLIC_ID = 'virtual:prototype-requirements';
 const RESOLVED_ID = '\0virtual:prototype-requirements';
 const API_PREFIX = '/__ijx/requirements';
+const UPDATE_HISTORY_API = '/__ijx/prototype-updates';
 
 export function prototypeRequirementsPlugin(rootDir) {
   const store = new RequirementStore(rootDir);
+  const updateHistory = new UpdateHistoryStore(rootDir);
   let server;
   // 保存后的刷新保护窗口：窗口期内由保存链路统一触发一次延迟 full-reload
   let reloadDeferredUntil = 0;
@@ -46,9 +50,15 @@ export function prototypeRequirementsPlugin(rootDir) {
       };
       viteServer.middlewares.use(async (request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://localhost');
-        if (!url.pathname.startsWith(API_PREFIX)) return next();
+        const isUpdateHistory = url.pathname === UPDATE_HISTORY_API || url.pathname.startsWith(`${UPDATE_HISTORY_API}/`);
+        if (!isUpdateHistory && !url.pathname.startsWith(API_PREFIX)) return next();
         try {
           assertLocalRequest(request);
+          if (isUpdateHistory) {
+            const updates = await routeUpdateHistory(updateHistory, request, url.pathname);
+            sendJson(response, 200, { updates });
+            return;
+          }
           const requirements = await routeRequest(store, request, url.pathname);
           sendJson(response, 200, { requirements });
           // 开启保护窗口并延迟触发刷新：确保响应先到达浏览器
@@ -63,6 +73,10 @@ export function prototypeRequirementsPlugin(rootDir) {
       });
     },
     async handleHotUpdate(context) {
+      if (path.resolve(context.file) === updateHistory.filePath) {
+        for (const module of context.modules) context.server.moduleGraph.invalidateModule(module);
+        return [];
+      }
       if (context.file === store.markdownPath) {
         const module = context.server.moduleGraph.getModuleById(RESOLVED_ID);
         if (module) context.server.moduleGraph.invalidateModule(module);
@@ -73,6 +87,15 @@ export function prototypeRequirementsPlugin(rootDir) {
       return undefined;
     },
   };
+}
+
+async function routeUpdateHistory(store, request, pathname) {
+  if (request.method === 'GET' && pathname === UPDATE_HISTORY_API) return store.read();
+  const match = pathname.match(/^\/__ijx\/prototype-updates\/([^/]+)$/);
+  if (request.method === 'PUT' && match) {
+    return store.update(decodeURIComponent(match[1]), await readJsonBody(request));
+  }
+  throw methodNotAllowed();
 }
 
 async function routeRequest(store, request, pathname) {
