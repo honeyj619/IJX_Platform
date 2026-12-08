@@ -25,6 +25,7 @@ import { contactDirectory, contactGroups, findContactByName } from '../data/cont
 import ContactPicker, { type ContactSelection } from '../components/ContactPicker';
 import DeviceManagement from '../components/admin/DeviceManagement';
 import BusinessSystemAdmin from '../components/admin/BusinessSystemAdmin';
+import FeatureEntryAdmin from '../components/admin/FeatureEntryAdmin';
 import ThemeAdmin from '../components/admin/ThemeAdmin';
 import PcWorkbenchAdmin from '../components/admin/PcWorkbenchAdmin';
 import FeedbackManagement from '../components/admin/FeedbackManagement';
@@ -92,6 +93,7 @@ const menuItems: MenuItem[] = [
         icon: <LayoutDashboard size={16} />,
         children: [
           { id: 'app-management', label: '应用管理', icon: <Briefcase size={15} /> },
+          { id: 'feature-requests', label: '功能入口申请', icon: <ClipboardList size={15} /> },
           { id: 'system-nav', label: '导航栏管理', icon: <Route size={15} /> },
           { id: 'mobile-download', label: '移动应用下载管理', icon: <Smartphone size={15} /> },
         ]
@@ -180,6 +182,7 @@ const adminPageRoutes: AdminPageRoute[] = [
   { path: '/admin/versions', menu: 'system', subMenu: 'version-list', label: '版本管理', legacySections: ['version-list'] },
   { path: '/admin/versions/releases', menu: 'system', subMenu: 'version-release', label: '发布记录', legacySections: ['version-release'] },
   { path: '/admin/workspace/apps', menu: 'system', subMenu: 'app-management', label: '应用管理', legacySections: ['app-management'] },
+  { path: '/admin/workspace/feature-requests', menu: 'system', subMenu: 'feature-requests', label: '功能入口申请', legacySections: [] },
   { path: '/admin/workspace/navigation', menu: 'system', subMenu: 'system-nav', label: '导航栏管理', legacySections: ['system-nav'] },
   { path: '/admin/portal/help-feedback', menu: 'system', subMenu: 'portal-feedback', label: '帮助与反馈', legacySections: ['help-feedback', 'portal-feedback'] },
   { path: '/admin/business/systems', menu: 'system', subMenu: 'business-system-config', label: '业务系统配置', legacySections: ['business-admin'] },
@@ -3923,6 +3926,7 @@ export default function Admin() {
                   {activeSubMenu === 'version-list' && <VersionManagement view="list" />}
                   {activeSubMenu === 'version-release' && <VersionManagement view="release" />}
                   {activeSubMenu === 'app-management' && <ApplicationManagement />}
+                  {activeSubMenu === 'feature-requests' && <FeatureEntryAdmin />}
                   {activeSubMenu === 'mobile-download' && <ContentPlaceholder title="移动应用下载管理" icon="📱" />}
                   {activeSubMenu === 'portal-feedback' && <FeedbackManagement />}
                   {activeSubMenu === 'business-system-config' && <BusinessSystemAdmin />}

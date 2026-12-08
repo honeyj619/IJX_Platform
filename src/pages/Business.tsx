@@ -439,7 +439,8 @@ export default function Business() {
         {/* 申请新增业务系统（样式对齐工作门户申请弹框：max-w-xl 圆角白卡；右上角「我的申请」入口） */}
         {showAddModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4 py-6"
+            data-requirement-id="client-business-system-request"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 py-6"
             onClick={(e) => { if (e.target === e.currentTarget) closeAddModal(); }}
           >
             <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-gray-800">
@@ -552,7 +553,7 @@ export default function Business() {
         {/* 我的申请记录 */}
         {showMyRequests && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4">
-            <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowMyRequests(false)} />
+            <div className="absolute inset-0 bg-slate-900/60" onClick={() => setShowMyRequests(false)} />
             <div className="relative bg-white dark:bg-gray-800 w-full h-full sm:h-auto sm:w-full sm:max-w-lg sm:max-h-[85vh] sm:rounded-2xl sm:mx-4 shadow-2xl overflow-hidden flex flex-col">
               <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-gray-700 flex-shrink-0">
                 <div className="flex items-center gap-3">
@@ -639,7 +640,7 @@ export default function Business() {
         {/* 二次确认弹窗（放弃填写 / 撤回 / 重新提交） */}
         {confirmAction && confirmContent && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center p-0 sm:p-4">
-            <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setConfirmAction(null)} />
+            <div className="absolute inset-0 bg-slate-900/50" onClick={() => setConfirmAction(null)} />
             <div className="relative bg-white dark:bg-gray-800 w-full sm:w-full sm:max-w-sm sm:rounded-2xl sm:mx-4 shadow-2xl overflow-hidden">
               <div className="px-5 py-5">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">{confirmContent.title}</h3>

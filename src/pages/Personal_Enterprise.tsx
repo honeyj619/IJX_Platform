@@ -1,4 +1,4 @@
-﻿import { Bell, TrendingUp, LayoutGrid, FileText, Calendar as CalendarIcon, Settings, Edit3, Plus, X, CheckCircle2, EyeOff, Layout, ChevronRight, MoreHorizontal, ClipboardList, Sparkles, Target } from 'lucide-react';
+import { Bell, TrendingUp, LayoutGrid, FileText, Calendar as CalendarIcon, Settings, Edit3, Plus, X, CheckCircle2, EyeOff, Layout, ChevronRight, MoreHorizontal, ClipboardList, Sparkles, Target } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Search, GripVertical, ChevronLeft } from 'lucide-react';
@@ -20,6 +20,20 @@ import {
   type UserAccessContext,
 } from '../data/pcWorkbenchCards';
 import { findContactByName } from '../data/contactDirectory';
+import {
+  getApprovedFeatureEntries,
+  getMyFeatureEntryRequests,
+  resubmitFeatureEntryRequest,
+  submitFeatureEntryRequest,
+  subscribeFeatureEntryRequests,
+  withdrawFeatureEntryRequest,
+  FEATURE_ENTRY_REQUEST_DOMAINS,
+  FEATURE_ENTRY_STATUS_LABEL,
+  type FeatureEntryRequestDomain,
+  type FeatureEntryRequestRecord,
+  type FeatureEntryRequestStatus,
+  type FeatureEntryRequestType,
+} from '../data/featureEntryRequests';
 import { getUserGroups } from '../data/userGroups';
 import { workItems, WorkItem, WorkItemTask, WorkItemType } from '../data/workItems';
 import { buildAdvisorUrl } from '../data/advisor';
@@ -399,6 +413,38 @@ const defaultPinnedFeatureIds = ['flight-status', 'work-report', 'okr', 'discoun
 const systemPickerCategories = ['财务系统', '人力系统', '综合系统', '运行系统', '营销系统'];
 const featurePickerCategories = ['办公协同', '员工服务'];
 
+/** 功能入口申请状态徽标（与卡片申请、业务系统申请同一套语义色） */
+const featureRequestStatusBadge: Record<FeatureEntryRequestStatus, string> = {
+  pending: 'bg-amber-50 text-amber-700',
+  approved: 'bg-emerald-50 text-emerald-700',
+  rejected: 'bg-red-50 text-red-600',
+};
+
+/** 审批通过的功能入口在常用功能中的展示元数据（按所属领域取图标与配色，均复用已导入图标） */
+const featureEntryDomainMeta: Record<FeatureEntryRequestDomain, { icon: React.ReactNode; tone: string }> = {
+  '运行': { icon: <Wrench size={17} />, tone: 'bg-emerald-50 text-emerald-700' },
+  '营销': { icon: <TrendingUp size={17} />, tone: 'bg-pink-50 text-pink-700' },
+  '管理': { icon: <ClipboardList size={17} />, tone: 'bg-indigo-50 text-indigo-700' },
+  '数据': { icon: <Database size={17} />, tone: 'bg-sky-50 text-sky-700' },
+};
+
+/** 审批通过的功能入口 → 常用功能可选条目（暂无跳转地址，点击按客户端原生能力提示，与优惠票等原生入口同口径） */
+const toCommonFeature = (record: FeatureEntryRequestRecord): CommonFeature => ({
+  id: `feature-req-${record.id}`,
+  name: record.name,
+  icon: featureEntryDomainMeta[record.domain].icon,
+  tone: featureEntryDomainMeta[record.domain].tone,
+  category: record.domain,
+  openMode: 'native',
+  destination: record.name,
+});
+
+/** 常用功能全量可选池 = 内置功能 + 审批通过的功能入口申请 */
+const getMergedCommonFeatures = (): CommonFeature[] => [
+  ...commonFeatures,
+  ...getApprovedFeatureEntries().map(toCommonFeature),
+];
+
 const defaultTodoSources: TodoSource[] = [
   { id: 'task', name: '任务', enabled: true },
   { id: 'report', name: '工作汇报', enabled: true },
@@ -747,6 +793,12 @@ export default function Personal_Enterprise() {
     setMyCardRequests(getMyCardRequests(MAIN_USER_NAME));
   }), []);
 
+  // 功能入口申请（常用功能「没有我想要的功能入口」链路）：提交 / 后台审批后实时同步
+  useEffect(() => subscribeFeatureEntryRequests(() => {
+    setMyFeatureRequests(getMyFeatureEntryRequests(MAIN_USER_NAME));
+    setApprovedFeatureEntries(getApprovedFeatureEntries());
+  }), []);
+
   // 当前用户访问上下文（人员 ID + 部门路径 + 用户组展开）
   const buildAccessContext = (): UserAccessContext => {
     const person = findContactByName(MAIN_USER_NAME);
@@ -849,6 +901,16 @@ export default function Personal_Enterprise() {
   const [withdrawRequestId, setWithdrawRequestId] = useState<string | null>(null);
   /** 重新提交二次确认 */
   const [resubmitRequestId, setResubmitRequestId] = useState<string | null>(null);
+  /** 功能入口申请记录（常用功能「没有我想要的功能入口」链路），随申请与审批变更实时刷新 */
+  const [myFeatureRequests, setMyFeatureRequests] = useState(() => getMyFeatureEntryRequests(MAIN_USER_NAME));
+  /** 审批通过的功能入口（全量），进入「常用功能」可选功能列表 */
+  const [approvedFeatureEntries, setApprovedFeatureEntries] = useState(() => getApprovedFeatureEntries());
+  /** 功能入口「我的申请」浮层（叠在申请弹框上层） */
+  const [featureRequestsOpen, setFeatureRequestsOpen] = useState(false);
+  /** 撤回功能入口申请二次确认 */
+  const [withdrawFeatureRequestId, setWithdrawFeatureRequestId] = useState<string | null>(null);
+  /** 重新提交目标：我的申请里点击「重新提交」后进入申请弹框，预填原内容，提交时复用同 id */
+  const [resubmitFeatureTargetId, setResubmitFeatureTargetId] = useState<string | null>(null);
   const [dataCardDisplayCounts, setDataCardDisplayCounts] = useState<Record<StatKey, number>>(() => {
     const saved = localStorage.getItem('dataCardDisplayCounts');
     if (saved) {
@@ -987,7 +1049,7 @@ export default function Personal_Enterprise() {
     if (!saved) return defaultPinnedFeatureIds;
     try {
       const parsed = JSON.parse(saved) as string[];
-      const valid = parsed.filter(id => commonFeatures.some(feature => feature.id === id));
+      const valid = parsed.filter(id => getMergedCommonFeatures().some(feature => feature.id === id));
       if (localStorage.getItem(defaultFeaturePresetKey) === '1') {
         return valid.length > 0 ? valid : defaultPinnedFeatureIds;
       }
@@ -1086,6 +1148,12 @@ export default function Personal_Enterprise() {
   const displayedSystems = sortByFreq(systems.filter(sys => selectedSystems.includes(sys.id)), sys => sys.id, clickFreq);
   const systemPickerSearch = systemPickerKeyword.trim().toLowerCase();
   const featurePickerSearch = featurePickerKeyword.trim().toLowerCase();
+  // 常用功能全量池：内置功能 + 审批通过的功能入口申请（审批通过即在可选列表出现，按所属领域归类）
+  const allCommonFeatures = getMergedCommonFeatures();
+  const allFeaturePickerCategories = [
+    ...featurePickerCategories,
+    ...FEATURE_ENTRY_REQUEST_DOMAINS.filter(domain => approvedFeatureEntries.some(record => record.domain === domain)),
+  ];
   const systemPickerSections = systemPickerCategories
     .map(category => ({
       category,
@@ -1100,10 +1168,10 @@ export default function Personal_Enterprise() {
       }),
     }))
     .filter(section => section.items.length > 0);
-  const featurePickerSections = featurePickerCategories
+  const featurePickerSections = allFeaturePickerCategories
     .map(category => ({
       category,
-      items: commonFeatures.filter(feature => {
+      items: allCommonFeatures.filter(feature => {
         const inCategory = feature.category === category;
         const matchesSearch = !featurePickerSearch
           || feature.name.toLowerCase().includes(featurePickerSearch)
@@ -1176,7 +1244,7 @@ export default function Personal_Enterprise() {
     .filter(item => !hiddenStatKeys.includes(item.key));
   const activeStat = visibleStats.find(item => item.key === activeStatKey) || visibleStats[0] || dashboardStats[0];
   const activeTone = statToneMap[activeStat.color];
-  const pinnedFeatures = sortByFreq(commonFeatures.filter(feature => pinnedFeatureIds.includes(feature.id)), feature => feature.id, clickFreq);
+  const pinnedFeatures = sortByFreq(allCommonFeatures.filter(feature => pinnedFeatureIds.includes(feature.id)), feature => feature.id, clickFreq);
   const activeDuty = dutySchedule[dutyDayOffset];
   const displayedDutyItems = activeDuty.items.filter(item => {
     const keyword = dutyKeyword.trim();
@@ -1680,16 +1748,18 @@ export default function Personal_Enterprise() {
 
   const openRequestDialog = useCallback((type: 'cardRequest' | 'featureRequest') => {
     setRequestDraft(emptyRequestDraft());
+    setResubmitFeatureTargetId(null);
     setActiveDialog(type);
   }, []);
 
-  /** 卡片申请表单是否有内容（脏数据保护判定，§3.2） */
-  const isRequestDirty = activeDialog === 'cardRequest' && Boolean(
+  /** 申请表单是否有内容（脏数据保护判定，§3.2）；功能入口申请含类型/领域偏离默认值 */
+  const isRequestDirty = (activeDialog === 'cardRequest' || activeDialog === 'featureRequest') && Boolean(
     requestDraft.title.trim()
     || requestDraft.description.trim()
     || requestDraft.iconUrl.trim()
     || requestDraft.entryUrl.trim()
-    || requestDraft.detailUrl.trim(),
+    || requestDraft.detailUrl.trim()
+    || (activeDialog === 'featureRequest' && (requestDraft.featureType !== '功能入口' || requestDraft.domain !== '管理')),
   );
 
   /** 关闭申请表单：有内容先二次确认，避免误点丢失已填信息 */
@@ -1701,15 +1771,15 @@ export default function Personal_Enterprise() {
     setActiveDialog(null);
   }, [isRequestDirty]);
 
-  // Esc 关闭申请表单同样走脏数据保护（§3.2）
+  // Esc 关闭申请表单同样走脏数据保护（§3.2）；「我的申请」浮层叠在上层时 Esc 不触发下层
   useEffect(() => {
     if (activeDialog !== 'cardRequest' && activeDialog !== 'featureRequest') return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') requestCloseDialog();
+      if (event.key === 'Escape' && !featureRequestsOpen) requestCloseDialog();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeDialog, requestCloseDialog]);
+  }, [activeDialog, requestCloseDialog, featureRequestsOpen]);
 
   const submitRequest = useCallback(() => {
     if (activeDialog === 'cardRequest') {
@@ -1735,9 +1805,57 @@ export default function Personal_Enterprise() {
       showToast('已提交，等待管理员审批');
       return;
     }
+    if (activeDialog === 'featureRequest') {
+      // 功能入口申请：与卡片/业务系统申请同一审批链路（提交 → 后台审批 → 通知 → 可选列表）
+      const name = requestDraft.title.trim();
+      if (!name) { showToast('请填写功能入口名称'); return; }
+      const input = {
+        name,
+        entryType: requestDraft.featureType as FeatureEntryRequestType,
+        domain: requestDraft.domain as FeatureEntryRequestDomain,
+        description: requestDraft.description,
+      };
+      const isResubmit = resubmitFeatureTargetId != null;
+      const result = isResubmit
+        ? resubmitFeatureEntryRequest(resubmitFeatureTargetId!, input)
+        : submitFeatureEntryRequest(input, MAIN_USER_NAME);
+      if (!result.ok) { showToast(result.error || '提交失败，请稍后重试'); return; }
+      setMyFeatureRequests(getMyFeatureEntryRequests(MAIN_USER_NAME));
+      setApprovedFeatureEntries(getApprovedFeatureEntries());
+      setRequestDraft(emptyRequestDraft());
+      setResubmitFeatureTargetId(null);
+      setActiveDialog(null);
+      showToast(isResubmit ? '已重新提交，等待管理员审批' : '已提交，等待管理员审批');
+      return;
+    }
     setActiveDialog(null);
     showToast('已提交申请流程');
-  }, [activeDialog, requestDraft, showToast]);
+  }, [activeDialog, requestDraft, resubmitFeatureTargetId, showToast]);
+
+  /** 撤回待审批的功能入口申请（删除记录，二次确认，§3.3） */
+  const confirmWithdrawFeatureRequest = useCallback(() => {
+    if (!withdrawFeatureRequestId) return;
+    withdrawFeatureEntryRequest(withdrawFeatureRequestId);
+    setWithdrawFeatureRequestId(null);
+    setMyFeatureRequests(getMyFeatureEntryRequests(MAIN_USER_NAME));
+    showToast('已撤回申请');
+  }, [withdrawFeatureRequestId, showToast]);
+
+  /** 重新提交被驳回的功能入口申请：进入申请弹框并预填原申请内容，可修改后再次提交（弹框本身即确认步骤） */
+  const openResubmitFeatureRequest = useCallback((record: FeatureEntryRequestRecord) => {
+    setRequestDraft({
+      title: record.name,
+      description: record.description,
+      iconUrl: '',
+      entryUrl: '',
+      detailUrl: '',
+      featureType: record.entryType,
+      domain: record.domain,
+    });
+    setResubmitFeatureTargetId(record.id);
+    setFeatureRequestsOpen(false);
+    setActiveDialog('featureRequest');
+  }, []);
 
   /** 撤回待审批申请（删除记录，二次确认，§3.3） */
   const confirmWithdrawRequest = useCallback(() => {
@@ -2372,8 +2490,8 @@ export default function Personal_Enterprise() {
                 />
               </div>
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                {['全部', ...featurePickerCategories].map(category => {
-                  const count = category === '全部' ? commonFeatures.length : commonFeatures.filter(feature => feature.category === category).length;
+                {['全部', ...allFeaturePickerCategories].map(category => {
+                  const count = category === '全部' ? allCommonFeatures.length : allCommonFeatures.filter(feature => feature.category === category).length;
                   const active = activeFeaturePickerCategory === category;
                   return (
                     <button
@@ -2853,12 +2971,25 @@ export default function Personal_Enterprise() {
               <div>
                 <h2 className="text-lg font-bold text-gray-900">{activeDialog === 'cardRequest' ? '申请卡片' : '申请功能入口'}</h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  {activeDialog === 'cardRequest' ? '提交后由管理员审批，通过后直接展示在个人门户' : '提交后将发起需求申请流程'}
+                  {activeDialog === 'cardRequest'
+                    ? '提交后由管理员审批，通过后直接展示在个人门户'
+                    : '提交后由管理员审批，通过后加入「常用功能」可选功能列表'}
                 </p>
               </div>
-              <button onClick={requestCloseDialog} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
-                <X size={20} />
-              </button>
+              <div className="flex items-center gap-1">
+                {activeDialog === 'featureRequest' && (
+                  <button
+                    onClick={() => setFeatureRequestsOpen(true)}
+                    className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors"
+                  >
+                    <ClipboardList size={15} />
+                    我的申请
+                  </button>
+                )}
+                <button onClick={requestCloseDialog} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
+                  <X size={20} />
+                </button>
+              </div>
             </div>
             <div className="grid gap-4 p-6 sm:grid-cols-2">
               {activeDialog === 'cardRequest' ? (
@@ -2991,6 +3122,97 @@ export default function Personal_Enterprise() {
         </div>
       )}
 
+      {/* 功能入口-我的申请（叠在申请功能入口弹框上层，承载申请记录/撤回/重新提交） */}
+      {activeDialog === 'featureRequest' && featureRequestsOpen && (
+        <div
+          data-requirement-id="client-feature-entry-request"
+          className="fixed inset-0 z-[75] flex items-center justify-center p-0 sm:p-4"
+        >
+          <div className="absolute inset-0 bg-black/35" onClick={() => setFeatureRequestsOpen(false)} />
+          <div className="relative flex max-h-[85vh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:mx-4 sm:h-auto sm:max-w-lg sm:rounded-2xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-4 py-4 sm:px-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 sm:h-10 sm:w-10">
+                  <ClipboardList size={20} className="text-gray-600" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-gray-900 sm:text-lg">我的申请</h2>
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    {myFeatureRequests.length === 0
+                      ? '还没有提交过功能入口申请'
+                      : `共 ${myFeatureRequests.length} 条记录 · 待审批 ${myFeatureRequests.filter(item => item.approvalStatus === 'pending').length} 条`}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setFeatureRequestsOpen(false)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+              {myFeatureRequests.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-gray-200 px-6 py-10 text-center">
+                  <p className="text-sm font-medium text-gray-700">暂无申请记录</p>
+                  <p className="mt-1 text-xs text-gray-500">通过「没有我想要的功能入口」提交申请后，可在这里查看审批进度。</p>
+                </div>
+              ) : myFeatureRequests.map(record => (
+                <div key={record.id} className="rounded-xl border border-gray-100 px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-gray-900">{record.name}</p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        {record.entryType} · {record.domain}领域 · 提交时间：{record.submittedAt}
+                      </p>
+                    </div>
+                    <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${featureRequestStatusBadge[record.approvalStatus]}`}>
+                      {FEATURE_ENTRY_STATUS_LABEL[record.approvalStatus]}
+                    </span>
+                  </div>
+                  {record.description && (
+                    <p className="mt-2 line-clamp-2 text-xs text-gray-500">{record.description}</p>
+                  )}
+                  {record.approvalStatus === 'rejected' && record.rejectReason && (
+                    <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs leading-5 text-red-600">驳回原因：{record.rejectReason}</p>
+                  )}
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="truncate text-xs text-gray-400">
+                      {record.approver
+                        ? `审批人：${record.approver}${record.approvedAt ? ` · ${record.approvedAt}` : ''}`
+                        : '等待管理员审批'}
+                    </span>
+                    {record.approvalStatus === 'pending' && (
+                      <button onClick={() => setWithdrawFeatureRequestId(record.id)} className="shrink-0 text-xs font-medium text-red-600 hover:underline">撤回</button>
+                    )}
+                    {record.approvalStatus === 'rejected' && (
+                      <button onClick={() => openResubmitFeatureRequest(record)} className="shrink-0 text-xs font-medium text-theme-600 hover:text-theme-700">重新提交</button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
+              <span className="text-xs text-gray-500">审批通过的功能入口会进入「常用功能」可选功能列表</span>
+              <button onClick={() => setFeatureRequestsOpen(false)} className="rounded-lg bg-theme-600 px-5 py-2 text-sm font-semibold text-white hover:bg-theme-700">
+                返回
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 撤回功能入口申请确认（高风险二次确认，§3.3） */}
+      {withdrawFeatureRequestId && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-gray-900">撤回该功能入口申请？</h3>
+            <p className="mt-2 text-sm leading-6 text-gray-500">撤回后该条申请记录将被删除，如仍需要请重新提交申请。</p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button onClick={() => setWithdrawFeatureRequestId(null)} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">取消</button>
+              <button onClick={confirmWithdrawFeatureRequest} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">确认撤回</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 我的卡片申请（Modal：记录通常少于 10 条，需同时承载「申请卡片」入口与状态/原因） */}
       {activeDialog === 'cardRequests' && (
         <div
@@ -3071,11 +3293,11 @@ export default function Personal_Enterprise() {
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-bold text-gray-900">放弃已填写的内容？</h3>
-            <p className="mt-2 text-sm leading-6 text-gray-500">关闭后当前填写的卡片信息将不会保存。</p>
+            <p className="mt-2 text-sm leading-6 text-gray-500">关闭后当前填写的申请信息将不会保存。</p>
             <div className="mt-5 flex justify-end gap-3">
               <button onClick={() => setDiscardRequestConfirm(false)} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">继续编辑</button>
               <button
-                onClick={() => { setDiscardRequestConfirm(false); setRequestDraft(emptyRequestDraft()); setActiveDialog(null); }}
+                onClick={() => { setDiscardRequestConfirm(false); setRequestDraft(emptyRequestDraft()); setResubmitFeatureTargetId(null); setActiveDialog(null); }}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
               >放弃填写</button>
             </div>

@@ -237,7 +237,7 @@ export default function BusinessSystemAdmin() {
 
   return (
     /* 页面骨架对齐后台列表管理基线（汇报管理-模板管理 Console 范式）：浅灰页底 + 多页签 + 白色页头（面包屑+筛选）+ 白色数据工作面 */
-    <div className="min-h-[calc(100vh-7rem)] w-full min-w-0 bg-[#eef1f5] pt-3 text-sm text-gray-800">
+    <div data-requirement-id="admin-business-system-request" className="min-h-[calc(100vh-7rem)] w-full min-w-0 bg-[#eef1f5] pt-3 text-sm text-gray-800">
       {toast && (
         <div className={`fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-2 rounded px-4 py-2 text-sm text-white shadow-lg ${toastError ? 'bg-red-600' : 'bg-gray-900'}`}>
           <CheckCircle2 size={16} className={toastError ? 'text-red-100' : 'text-green-300'} />

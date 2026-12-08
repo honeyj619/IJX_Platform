@@ -16,6 +16,7 @@
 | 系统 › 版本管理 | 版本管理 | `/admin/versions` | `version-list` | `system` / `version-list` |
 | 系统 › 版本管理 | 发布记录 | `/admin/versions/releases` | `version-release` | `system` / `version-release` |
 | 系统 › 工作台 | 应用管理 | `/admin/workspace/apps` | `app-management` | `system` / `app-management` |
+| 系统 › 工作台 | 功能入口申请 | `/admin/workspace/feature-requests` | — | `system` / `feature-requests` |
 | 系统 › 工作台 | 导航栏管理 | `/admin/workspace/navigation` | `system-nav` | `system` / `system-nav` |
 | 系统 › 门户基础管理 | 帮助与反馈 | `/admin/portal/help-feedback` | `help-feedback`、`portal-feedback` | `system` / `portal-feedback` |
 | 系统 › 业务系统管理 | 业务系统配置 | `/admin/business/systems` | `business-admin` | `system` / `business-system-config` |

@@ -226,3 +226,14 @@
 - `Agents.md` §13 重写判定口径：①原型调整类诉求默认不写入（页面结构、弹框流程、交互细节、样式与视觉调整等一律不落条目，即使含可理解为业务行为的部分也不主动写）；②需求模式只写功能开发需求（业务规则、数据口径、状态流转、边界条件、跨模块联动），仅当用户明确要求写入或指令本身就是功能开发需求时才写入并校验。
 - `docs/REQUIREMENT_EDITING.md`「新增需求的判定标准」同步：默认不写入原型调整类改造，仅用户明确要求时评估写入。
 - 同期用户经需求模式编辑器自行重排了导航栏管理条目（001 收敛为下拉仅展示已配置组 + 多组成员优先级最高；新增 003「添加用户组」承载勾选反显/下一步排序/确定保存，锚点已写回 NavigationConfig.tsx 添加用户组弹框；002 设备绑定与解绑来自并行会话）——均予保留；`RequirementStore` 解析 78 条通过。
+
+## 2026-12-08 工作门户-常用功能「没有我想要的功能入口」申请闭环 + 业务系统申请弹框遮罩统一
+
+- 用户需求：①工作门户-常用功能「没有我想要的功能入口」提交后只弹 toast 无任何后续，要求按当前功能链路（卡片申请 / 业务系统申请同款）完善；②业务系统「我要增加业务系统入口」新增弹框背景模糊值过大，与其他弹框不一致。
+- 新数据层 `src/data/featureEntryRequests.ts`（存储 `ijx-feature-entry-requests-v1`，事件 `ijx-feature-entry-requests-change`）：提交/撤回/重新提交/后台通过/驳回/推送 i吉祥 通知/全量与个人记录读取，同名校验与业务系统申请同口径（pending/approved 拒绝、rejected 引导重提）。
+- 客户端 `Personal_Enterprise.tsx`：申请功能入口弹框接真实链路（提交 → 待审批 → 我的申请跟踪）；弹框头部新增「我的申请」浮层（记录/状态徽标/驳回原因/撤回二次确认/驳回重提预填原内容复用同 id）；脏数据保护扩展到功能入口字段（含类型/领域偏离默认值）；审批通过的功能入口进入「常用功能」配置弹框可选列表（按所属领域归类，图标/配色按领域映射，点击按客户端原生能力提示），固定偏好校验与计数改用合并池。锚点 `data-requirement-id="client-feature-entry-request"`。
+- 后台新增「功能入口申请」页：`src/components/admin/FeatureEntryAdmin.tsx`（待审批置顶、通过/驳回确认弹框、驳回原因必填上限 100 字、分页与筛选对齐 BusinessSystemAdmin 范式）；`Admin.tsx` 登记菜单（系统 › 工作台 › 功能入口申请）、路由 `/admin/workspace/feature-requests` 与渲染分支。锚点 `data-requirement-id="admin-feature-entry-request"`。
+- `src/pages/Business.tsx`：申请弹框/我的申请/二次确认三处遮罩去掉 `backdrop-blur-sm`，遮罩浓度与色调保留，对齐工作门户等弹框的无模糊基线。
+- 文档同步：`docs/ADMIN_ROUTES.md` §1 新增路径行；`docs/PROTOTYPE_REQUIREMENTS.md` 新增 `client-feature-entry-request`（个人门户 · 功能入口申请）与 `admin-feature-entry-request`（工作台 · 功能入口申请）两条需求（MD 与锚点同轮提交），`scan-orders.mjs` 80 条 ALL OK、schema 解析 80 条通过。
+- 验证结果：`npm run check:types` 通过；改动文件 ESLint 0 error（1 条存量 Hook warning 为既有基线）；`npm.cmd run check` 全绿（NPM_EXIT=0：类型 / build / 路由契约 / 23 页冒烟 / 任务窗口契约）；`scan-orders.mjs` 80 条 ALL OK、schema 解析 80 条通过；Playwright 链路回归（临时脚本于 %TEMP%，14/14 ALL PASS、0 页面错误）：提交持久化、我的申请两条待审批、撤回二次确认删除记录、后台通过/驳回（原因落库）、通过入口进常用功能可选列表（含所属领域页签）、固定后门户卡展示、已通过徽标与驳回原因展示、重新提交预填原名称复用同 id 回待审批、业务系统弹框遮罩 class 无 backdrop-blur。
+- 用户追问后补录「业务系统-增加业务系统入口」需求条目（该链路 12-07 已实现但此前未落需求模式）：新增 `client-business-system-request`（业务系统 · 增加业务系统入口，`/pc_client/business`，锚点在申请新增业务系统弹框根节点）与 `admin-business-system-request`（业务系统管理 · 业务系统配置，`/admin/business/systems`，锚点在页面根容器）两条；`scan-orders.mjs` 82 条 ALL OK、schema 解析 82 条通过，需求接口与两处角标浏览器探针验证可见。
