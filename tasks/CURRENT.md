@@ -237,3 +237,22 @@
 - 文档同步：`docs/ADMIN_ROUTES.md` §1 新增路径行；`docs/PROTOTYPE_REQUIREMENTS.md` 新增 `client-feature-entry-request`（个人门户 · 功能入口申请）与 `admin-feature-entry-request`（工作台 · 功能入口申请）两条需求（MD 与锚点同轮提交），`scan-orders.mjs` 80 条 ALL OK、schema 解析 80 条通过。
 - 验证结果：`npm run check:types` 通过；改动文件 ESLint 0 error（1 条存量 Hook warning 为既有基线）；`npm.cmd run check` 全绿（NPM_EXIT=0：类型 / build / 路由契约 / 23 页冒烟 / 任务窗口契约）；`scan-orders.mjs` 80 条 ALL OK、schema 解析 80 条通过；Playwright 链路回归（临时脚本于 %TEMP%，14/14 ALL PASS、0 页面错误）：提交持久化、我的申请两条待审批、撤回二次确认删除记录、后台通过/驳回（原因落库）、通过入口进常用功能可选列表（含所属领域页签）、固定后门户卡展示、已通过徽标与驳回原因展示、重新提交预填原名称复用同 id 回待审批、业务系统弹框遮罩 class 无 backdrop-blur。
 - 用户追问后补录「业务系统-增加业务系统入口」需求条目（该链路 12-07 已实现但此前未落需求模式）：新增 `client-business-system-request`（业务系统 · 增加业务系统入口，`/pc_client/business`，锚点在申请新增业务系统弹框根节点）与 `admin-business-system-request`（业务系统管理 · 业务系统配置，`/admin/business/systems`，锚点在页面根容器）两条；`scan-orders.mjs` 82 条 ALL OK、schema 解析 82 条通过，需求接口与两处角标浏览器探针验证可见。
+
+## 2026-12-09 功能入口申请对齐生产「特定模块配置」：表单六字段 + 后台页迁入业务系统管理
+
+- 用户需求（附生产截图两张）：①工作门户-常用功能「没有我想要的入口」申请表单字段参考生产「添加特定模块」弹框调整为 名称/所属模块/地址/图标(可选,40px建议)/描述/排序；②对应后台为 业务系统管理-特定模块配置，参考其列表结构调整 `admin/workspace/feature-requests` 并把菜单层级挪到 业务系统管理 下。
+- 数据层 `src/data/featureEntryRequests.ts` v2（存储键升 `ijx-feature-entry-requests-v2`）：入口类型/所属领域字段移除，改为 module（首页-快捷入口模块 / 首页-常用业务系统模块 / 首页-数据看板）+ address + iconUrl(可选) + sort(必填整数)；新增 approvalSource（admin/client）与 'none' 状态，后台新增免审批直接上架（发布日期默认当天、updatedBy/updatedAt 留痕）；新增 `addSpecificModuleEntry / updateSpecificModuleEntry / deleteSpecificModuleEntry`；审批通过回填发布日期；可选列表口径 = approved + none。
+- 客户端 `Personal_Enterprise.tsx`：申请功能入口弹框按生产字段重排（名称/所属模块/地址/图标/描述/排序，图标复用 cardIcon 512KB 契约）；脏数据保护覆盖地址/排序/模块；我的申请记录展示所属模块与地址；可选列表落点映射所属模块（图标/配色/页签按模块归类），条目按 sort 升序排列，点击按申请地址打开（站内路径页内跳转、外部地址走客户端打开规则）。
+- 后台页重构：新增 `src/components/admin/SpecificModuleAdmin.tsx`（对齐生产列结构：编号/名称/所属模块/状态/发布日期/更新人/地址/操作；筛选 名称+所属模块+状态；添加/编辑弹框六字段 + 只读申请信息区；待审批行 通过/驳回/编辑，其余 编辑/删除），删除旧 `FeatureEntryAdmin.tsx`。
+- 菜单与路由：菜单从 系统›工作台 移到 系统›业务系统管理（特定模块配置）；路由 `/admin/workspace/feature-requests` → `/admin/business/specific-modules`；旧路径通过 `adminLegacyPaths` 自动跳转规范地址；`docs/ADMIN_ROUTES.md` §1 同步（旧路径兼容登记）。
+- 需求模式同步：`client-feature-entry-request` 字段/规则改写（六字段口径、按模块归类、按地址打开）；`admin-feature-entry-request` 改 surface 业务系统管理 · 特定模块配置、route `/admin/business/specific-modules`、标题「特定模块配置与功能入口申请审批」；`scan-orders.mjs` 82 条 ALL OK、schema 解析 82 条通过。
+- 验证结果：`npm.cmd run check` 全绿（CHECK_EXIT=0：类型 / build / 路由契约 / 23 页冒烟 / 任务窗口契约）；改动文件 ESLint 0 error（1 条存量 Hook warning 为既有基线）；Playwright 链路回归（临时脚本于 %TEMP%，15/15 ALL PASS、0 页面错误）：六字段表单提交落库（module/address/sort）、我的申请展示所属模块与地址、菜单迁入业务系统管理且旧标签消失、新路由列表展示待审批（含所属模块/地址列）、审批通过落库并回填发布日期、后台直增免审批上架 → 编辑排序 → 删除、旧路径自动跳转规范地址、通过入口进常用功能可选列表（快捷入口模块页签）、固定后门户展示、点击入口按申请地址站内跳转、后台需求角标（新标题）可见。
+
+## 2026-12-09 二轮调整：特定模块配置页按后台 harness 修正 + 列表去地址列 + 种子两形态
+
+- 用户需求：①页面按 harness 调整；②列表去掉地址字段；③增加 2 条数据分别展示审批、后台录入的形态。
+- 对照 `docs/ADMIN_UI_GUIDELINES.md` 逐条审计：操作列补「不可执行保留禁用占位」（§6.4/§4.3，非待审批行禁用「通过」+ title 说明，对齐 BusinessSystemAdmin 范式）；地址列移除（§6.5 辅助字段不入目录表格 + 用户指令），表格 min-w 收窄至 880px；§6.3 分页空态由 AdminPagination 内置处理；其余骨架/筛选/状态单节点/表格式表单/确认弹框主色均已在基线内。
+- 种子数据 `seedRecords()`（存储键升 `ijx-feature-entry-requests-v3`，仅键缺失时静默落库）：①SMS上报（客户端申请、待审批、申请人 getDemoPerson(3)、快捷入口模块、sort 1）演示审批形态；②财务数据经营指标(FDS)（后台直增、none 已上架、发布日期 2026-06-09、更新人梁吉力、数据看板、sort 2）演示后台录入形态；已上架条目即时进入客户端常用功能可选列表，待审批条目不出现。
+- 需求条目 `admin-feature-entry-request` 由用户经需求编辑器精简（列表列结构规则移除），无需再改；`scan-orders.mjs` 82 条 ALL OK。
+- 验证结果：`check:types` 通过；改动文件 ESLint 0 error；Playwright 探针 6/6 ALL PASS（无地址列、两种子形态字段/徽标/操作正确、禁用占位存在、已上架条目进可选列表、待审批不进、0 页面错误）。
+- 用户反馈页面边距明显不同：实测定位到 `Admin.tsx` 内容区宽度白名单（三元类名）未登记 `specific-modules`，页面被套进 `max-w-4xl mx-auto`（896px 居中，root 实测 [x=480,w=896]）；登记后与业务系统配置逐像素一致（root [x=288,w=1280]，页头 px-8 py-4、工作面 p-5，Playwright 计算样式比对）。

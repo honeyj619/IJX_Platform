@@ -27,12 +27,11 @@ import {
   submitFeatureEntryRequest,
   subscribeFeatureEntryRequests,
   withdrawFeatureEntryRequest,
-  FEATURE_ENTRY_REQUEST_DOMAINS,
+  FEATURE_ENTRY_MODULES,
   FEATURE_ENTRY_STATUS_LABEL,
-  type FeatureEntryRequestDomain,
+  type FeatureEntryApprovalStatus,
+  type FeatureEntryModule,
   type FeatureEntryRequestRecord,
-  type FeatureEntryRequestStatus,
-  type FeatureEntryRequestType,
 } from '../data/featureEntryRequests';
 import { getUserGroups } from '../data/userGroups';
 import { workItems, WorkItem, WorkItemTask, WorkItemType } from '../data/workItems';
@@ -215,9 +214,10 @@ type RequestDraft = {
   iconUrl: string;
   entryUrl: string;
   detailUrl: string;
-  /** 功能入口申请 */
-  featureType: string;
-  domain: string;
+  /** 功能入口申请：字段与生产「添加特定模块」一致（名称/所属模块/地址/图标/描述/排序） */
+  module: string;
+  address: string;
+  sort: string;
 };
 
 type WorkItemCreateSourceKind = 'manual' | 'okr' | 'project';
@@ -414,35 +414,38 @@ const systemPickerCategories = ['财务系统', '人力系统', '综合系统', 
 const featurePickerCategories = ['办公协同', '员工服务'];
 
 /** 功能入口申请状态徽标（与卡片申请、业务系统申请同一套语义色） */
-const featureRequestStatusBadge: Record<FeatureEntryRequestStatus, string> = {
+const featureRequestStatusBadge: Record<FeatureEntryApprovalStatus, string> = {
+  none: 'bg-emerald-50 text-emerald-700',
   pending: 'bg-amber-50 text-amber-700',
   approved: 'bg-emerald-50 text-emerald-700',
   rejected: 'bg-red-50 text-red-600',
 };
 
-/** 审批通过的功能入口在常用功能中的展示元数据（按所属领域取图标与配色，均复用已导入图标） */
-const featureEntryDomainMeta: Record<FeatureEntryRequestDomain, { icon: React.ReactNode; tone: string }> = {
-  '运行': { icon: <Wrench size={17} />, tone: 'bg-emerald-50 text-emerald-700' },
-  '营销': { icon: <TrendingUp size={17} />, tone: 'bg-pink-50 text-pink-700' },
-  '管理': { icon: <ClipboardList size={17} />, tone: 'bg-indigo-50 text-indigo-700' },
-  '数据': { icon: <Database size={17} />, tone: 'bg-sky-50 text-sky-700' },
+/** 审批通过的功能入口在常用功能中的展示元数据（按所属模块取图标与配色，均复用已导入图标） */
+const featureEntryModuleMeta: Record<FeatureEntryModule, { icon: React.ReactNode; tone: string }> = {
+  '首页-快捷入口模块': { icon: <ClipboardList size={17} />, tone: 'bg-indigo-50 text-indigo-700' },
+  '首页-常用业务系统模块': { icon: <LayoutGrid size={17} />, tone: 'bg-emerald-50 text-emerald-700' },
+  '首页-数据看板': { icon: <BarChart3 size={17} />, tone: 'bg-sky-50 text-sky-700' },
 };
 
-/** 审批通过的功能入口 → 常用功能可选条目（暂无跳转地址，点击按客户端原生能力提示，与优惠票等原生入口同口径） */
+/** 审批通过的功能入口 → 常用功能可选条目（携带申请地址；无地址时按客户端原生能力提示） */
 const toCommonFeature = (record: FeatureEntryRequestRecord): CommonFeature => ({
   id: `feature-req-${record.id}`,
   name: record.name,
-  icon: featureEntryDomainMeta[record.domain].icon,
-  tone: featureEntryDomainMeta[record.domain].tone,
-  category: record.domain,
-  openMode: 'native',
+  icon: featureEntryModuleMeta[record.module].icon,
+  tone: featureEntryModuleMeta[record.module].tone,
+  category: record.module.replace('首页-', ''),
+  openMode: record.address ? 'auto' : undefined,
+  path: record.address || undefined,
   destination: record.name,
 });
 
-/** 常用功能全量可选池 = 内置功能 + 审批通过的功能入口申请 */
+/** 常用功能全量可选池 = 内置功能 + 审批通过的功能入口申请（按申请排序值升序追加） */
 const getMergedCommonFeatures = (): CommonFeature[] => [
   ...commonFeatures,
-  ...getApprovedFeatureEntries().map(toCommonFeature),
+  ...getApprovedFeatureEntries()
+    .sort((a, b) => a.sort - b.sort || a.seq - b.seq)
+    .map(toCommonFeature),
 ];
 
 const defaultTodoSources: TodoSource[] = [
@@ -890,8 +893,9 @@ export default function Personal_Enterprise() {
     iconUrl: '',
     entryUrl: '',
     detailUrl: '',
-    featureType: '功能入口',
-    domain: '管理',
+    module: '首页-快捷入口模块',
+    address: '',
+    sort: '',
   });
   /** 我的卡片申请记录（客户端来源 + 本人提交），随卡片目录变更实时刷新 */
   const [myCardRequests, setMyCardRequests] = useState(() => getMyCardRequests(MAIN_USER_NAME));
@@ -1148,11 +1152,12 @@ export default function Personal_Enterprise() {
   const displayedSystems = sortByFreq(systems.filter(sys => selectedSystems.includes(sys.id)), sys => sys.id, clickFreq);
   const systemPickerSearch = systemPickerKeyword.trim().toLowerCase();
   const featurePickerSearch = featurePickerKeyword.trim().toLowerCase();
-  // 常用功能全量池：内置功能 + 审批通过的功能入口申请（审批通过即在可选列表出现，按所属领域归类）
+  // 常用功能全量池：内置功能 + 审批通过的功能入口申请（通过/后台直增即进入可选列表，按所属模块归类）
   const allCommonFeatures = getMergedCommonFeatures();
+  const approvedModuleCategories = [...new Set(approvedFeatureEntries.map(record => record.module.replace('首页-', '')))];
   const allFeaturePickerCategories = [
     ...featurePickerCategories,
-    ...FEATURE_ENTRY_REQUEST_DOMAINS.filter(domain => approvedFeatureEntries.some(record => record.domain === domain)),
+    ...approvedModuleCategories.filter(category => !featurePickerCategories.includes(category)),
   ];
   const systemPickerSections = systemPickerCategories
     .map(category => ({
@@ -1742,8 +1747,9 @@ export default function Personal_Enterprise() {
     iconUrl: '',
     entryUrl: '',
     detailUrl: '',
-    featureType: '功能入口',
-    domain: '管理',
+    module: '首页-快捷入口模块',
+    address: '',
+    sort: '',
   });
 
   const openRequestDialog = useCallback((type: 'cardRequest' | 'featureRequest') => {
@@ -1752,14 +1758,18 @@ export default function Personal_Enterprise() {
     setActiveDialog(type);
   }, []);
 
-  /** 申请表单是否有内容（脏数据保护判定，§3.2）；功能入口申请含类型/领域偏离默认值 */
+  /** 申请表单是否有内容（脏数据保护判定，§3.2）；功能入口申请含模块偏离默认值或排序已填 */
   const isRequestDirty = (activeDialog === 'cardRequest' || activeDialog === 'featureRequest') && Boolean(
     requestDraft.title.trim()
     || requestDraft.description.trim()
     || requestDraft.iconUrl.trim()
     || requestDraft.entryUrl.trim()
     || requestDraft.detailUrl.trim()
-    || (activeDialog === 'featureRequest' && (requestDraft.featureType !== '功能入口' || requestDraft.domain !== '管理')),
+    || (activeDialog === 'featureRequest' && (
+      requestDraft.address.trim()
+      || requestDraft.sort.trim()
+      || requestDraft.module !== '首页-快捷入口模块'
+    )),
   );
 
   /** 关闭申请表单：有内容先二次确认，避免误点丢失已填信息 */
@@ -1807,13 +1817,21 @@ export default function Personal_Enterprise() {
     }
     if (activeDialog === 'featureRequest') {
       // 功能入口申请：与卡片/业务系统申请同一审批链路（提交 → 后台审批 → 通知 → 可选列表）
+      // 字段口径与生产「添加特定模块」一致：名称/所属模块/地址/图标(可选)/描述/排序
       const name = requestDraft.title.trim();
       if (!name) { showToast('请填写功能入口名称'); return; }
+      if (!requestDraft.address.trim()) { showToast('请填写入口地址'); return; }
+      if (!isValidCardAddress(requestDraft.address)) { showToast('地址仅支持站内 /... 路径或合法 http/https 地址'); return; }
+      if (!requestDraft.description.trim()) { showToast('请填写功能描述'); return; }
+      const sort = Number(requestDraft.sort);
+      if (!requestDraft.sort.trim() || !Number.isInteger(sort) || sort < 0) { showToast('请填写不小于 0 的整数排序'); return; }
       const input = {
         name,
-        entryType: requestDraft.featureType as FeatureEntryRequestType,
-        domain: requestDraft.domain as FeatureEntryRequestDomain,
+        module: requestDraft.module as FeatureEntryModule,
+        address: requestDraft.address,
+        iconUrl: requestDraft.iconUrl || undefined,
         description: requestDraft.description,
+        sort,
       };
       const isResubmit = resubmitFeatureTargetId != null;
       const result = isResubmit
@@ -1846,11 +1864,12 @@ export default function Personal_Enterprise() {
     setRequestDraft({
       title: record.name,
       description: record.description,
-      iconUrl: '',
+      iconUrl: record.iconUrl ?? '',
       entryUrl: '',
       detailUrl: '',
-      featureType: record.entryType,
-      domain: record.domain,
+      module: record.module,
+      address: record.address,
+      sort: String(record.sort),
     });
     setResubmitFeatureTargetId(record.id);
     setFeatureRequestsOpen(false);
@@ -3065,46 +3084,87 @@ export default function Personal_Enterprise() {
               ) : (
                 <>
                   <label className="sm:col-span-2">
-                    <span className="text-sm font-medium text-gray-700">功能入口名称</span>
+                    <span className="text-sm font-medium text-gray-700">名称<span className="text-red-500"> *</span></span>
                     <input
                       value={requestDraft.title}
                       onChange={(event) => setRequestDraft(prev => ({ ...prev, title: event.target.value }))}
-                      placeholder="请输入需要的功能入口名称"
+                      placeholder="请输入名称"
                       className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
                     />
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-gray-700">入口类型</span>
+                    <span className="text-sm font-medium text-gray-700">所属模块<span className="text-red-500"> *</span></span>
                     <select
-                      value={requestDraft.featureType}
-                      onChange={(event) => setRequestDraft(prev => ({ ...prev, featureType: event.target.value }))}
-                      className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-pink-400"
+                      value={requestDraft.module}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, module: event.target.value }))}
+                      className="mt-2 w-full cursor-pointer appearance-none rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-pink-400"
                     >
-                      <option>功能入口</option>
-                      <option>业务系统</option>
-                      <option>外部链接</option>
+                      {FEATURE_ENTRY_MODULES.map(module => (
+                        <option key={module} value={module}>{module}</option>
+                      ))}
                     </select>
                   </label>
                   <label>
-                    <span className="text-sm font-medium text-gray-700">所属领域</span>
-                    <select
-                      value={requestDraft.domain}
-                      onChange={(event) => setRequestDraft(prev => ({ ...prev, domain: event.target.value }))}
-                      className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-pink-400"
-                    >
-                      <option>运行</option>
-                      <option>营销</option>
-                      <option>管理</option>
-                      <option>数据</option>
-                    </select>
+                    <span className="text-sm font-medium text-gray-700">地址<span className="text-red-500"> *</span></span>
+                    <input
+                      value={requestDraft.address}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, address: event.target.value }))}
+                      placeholder="站内 /... 或 http(s)://..."
+                      className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
                   </label>
+                  <div className="sm:col-span-2">
+                    <div className="text-sm font-medium text-gray-700">
+                      图标
+                      <span className="ml-1 text-xs font-normal text-gray-400">（PNG / JPEG / WebP，≤512KB，建议尺寸 40px*40px）</span>
+                    </div>
+                    {requestDraft.iconUrl ? (
+                      <div className="relative mt-2 inline-block">
+                        <img src={requestDraft.iconUrl} alt="入口图标" className="h-16 w-16 rounded-xl border border-gray-200 object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setRequestDraft(prev => ({ ...prev, iconUrl: '' }))}
+                          className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 hover:border-red-400 hover:text-red-500"
+                        ><X size={12} /></button>
+                      </div>
+                    ) : (
+                      <label className="mt-2 flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 hover:border-pink-300 hover:bg-pink-50/40">
+                        <Plus size={16} className="text-gray-400" />
+                        <span className="mt-0.5 text-[10px] text-gray-500">点击上传</span>
+                        <input
+                          type="file"
+                          accept={CARD_ICON_ACCEPT_ATTR}
+                          className="hidden"
+                          onChange={async event => {
+                            const file = event.target.files?.[0];
+                            if (!file) return;
+                            const result = await readCardIconAsDataUrl(file);
+                            if (result.error) showToast(result.error);
+                            else setRequestDraft(prev => ({ ...prev, iconUrl: result.dataUrl ?? '' }));
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
                   <label className="sm:col-span-2">
-                    <span className="text-sm font-medium text-gray-700">功能描述</span>
+                    <span className="text-sm font-medium text-gray-700">描述<span className="text-red-500"> *</span></span>
                     <textarea
                       value={requestDraft.description}
                       onChange={(event) => setRequestDraft(prev => ({ ...prev, description: event.target.value }))}
-                      placeholder="请描述希望展示的信息、来源系统或使用场景"
-                      className="mt-2 min-h-28 w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                      placeholder="请输入描述"
+                      className="mt-2 min-h-24 w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
+                    />
+                  </label>
+                  <label className="sm:col-span-2">
+                    <span className="text-sm font-medium text-gray-700">排序<span className="text-red-500"> *</span></span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={requestDraft.sort}
+                      onChange={(event) => setRequestDraft(prev => ({ ...prev, sort: event.target.value }))}
+                      placeholder="请输入排序"
+                      className="mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-pink-400"
                     />
                   </label>
                 </>
@@ -3160,8 +3220,9 @@ export default function Personal_Enterprise() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-gray-900">{record.name}</p>
                       <p className="mt-1 text-xs text-gray-400">
-                        {record.entryType} · {record.domain}领域 · 提交时间：{record.submittedAt}
+                        {record.module} · 提交时间：{record.submittedAt}
                       </p>
+                      <p className="mt-0.5 truncate text-xs text-gray-400" title={record.address}>地址：{record.address}</p>
                     </div>
                     <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${featureRequestStatusBadge[record.approvalStatus]}`}>
                       {FEATURE_ENTRY_STATUS_LABEL[record.approvalStatus]}
