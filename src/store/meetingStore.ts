@@ -105,6 +105,8 @@ export interface ScheduleMeetingDraft {
   participants: string[];
   onlineMeetingType: OnlineMeetingType;
   externalMeetingUrl?: string;
+  /** 如意会议入会密码（选填，6位数字，仅如意会议方式可设置） */
+  password?: string;
   roomId?: string;
   location?: string;
   repeatRule?: string;
@@ -599,6 +601,7 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
           source: draft.source ?? 'calendar',
           calendarEventId: eventId,
           externalMeetingUrl: draft.onlineMeetingType === 'external' ? draft.externalMeetingUrl : undefined,
+          password: draft.onlineMeetingType === 'ruyi' ? draft.password || undefined : undefined,
           onlineMeetingType: draft.onlineMeetingType,
           roomId: draft.roomId,
           roomBookingId,
@@ -686,6 +689,7 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
       participants: Array.from(new Set([draft.organizer, ...draft.participants])),
       onlineMeetingType: draft.onlineMeetingType,
       externalMeetingUrl: draft.onlineMeetingType === 'external' ? draft.externalMeetingUrl : undefined,
+      password: draft.onlineMeetingType === 'ruyi' ? draft.password || undefined : undefined,
       roomId: draft.roomId,
       location: draft.location,
       reminder: draft.reminder,

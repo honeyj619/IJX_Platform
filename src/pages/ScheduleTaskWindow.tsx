@@ -25,6 +25,8 @@ interface Draft {
   meetingType: string;
   onlineMeetingType: OnlineMeetingType;
   externalMeetingUrl: string;
+  /** 如意会议入会密码（选填，6位数字） */
+  password: string;
   roomId: string;
   location: string;
   description: string;
@@ -73,6 +75,7 @@ const createBaseDraft = (mode: 'calendar' | 'meeting', search: URLSearchParams):
   meetingType: '',
   onlineMeetingType: mode === 'meeting' ? 'ruyi' : 'none',
   externalMeetingUrl: '',
+  password: '',
   roomId: search.get('roomId') || '',
   location: '',
   description: '',
@@ -138,6 +141,7 @@ export default function ScheduleTaskWindow() {
       meetingType: meeting.meetingLevel ?? '',
       onlineMeetingType: meeting.onlineMeetingType ?? 'none',
       externalMeetingUrl: meeting.externalMeetingUrl ?? '',
+      password: meeting.password ?? '',
       roomId: meeting.roomId ?? '',
       location: meeting.roomId ? '' : (meeting.location ?? ''),
       description: meeting.description ?? '',
@@ -258,6 +262,7 @@ export default function ScheduleTaskWindow() {
       participants: expandParticipantNames(draft.participants, organizer),
       onlineMeetingType: draft.onlineMeetingType,
       externalMeetingUrl: draft.externalMeetingUrl.trim() || undefined,
+      password: draft.onlineMeetingType === 'ruyi' ? (draft.password || undefined) : undefined,
       roomId: draft.roomId || undefined,
       location: draft.roomId ? `${selectedRoom?.name ?? `${draft.roomId} 会议室`}` : (draft.location.trim() || undefined),
       repeatRule: repeatMode === 'custom' ? getCustomRepeatLabel() : repeatMode,
@@ -388,8 +393,18 @@ export default function ScheduleTaskWindow() {
                     </Popover>
                   </div>
                   {draft.onlineMeetingType === 'ruyi' && (
-                    <div className="mt-2 flex items-center gap-2 rounded-lg bg-theme-50 px-3 py-2 text-xs text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
-                      <Info size={14} /> {mode === 'meeting' ? '保存后自动生成会议号和入会链接' : '保存日程后自动生成会议号和入会链接'}
+                    <div className="mt-2 space-y-2">
+                      {/* RTC 接口不创建会议地址：不再提示自动生成会议号/入会链接 */}
+                      <div className="flex items-center gap-2 rounded-lg bg-theme-50 px-3 py-2 text-xs text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
+                        <Info size={14} /> {mode === 'meeting' ? '保存后将创建如意会议，参与人通过如意会议入会' : '保存日程后将创建如意会议，参与人通过如意会议入会'}
+                      </div>
+                      <input
+                        value={draft.password}
+                        onChange={(event) => setDraft({ ...draft, password: event.target.value.replace(/\D/g, '').slice(0, 6) })}
+                        inputMode="numeric"
+                        placeholder="会议密码（选填，6位数字）"
+                        className="field-control"
+                      />
                     </div>
                   )}
                   {draft.onlineMeetingType === 'external' && (

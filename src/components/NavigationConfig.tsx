@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  MessageCircle, HelpCircle, Calendar, Table,
-  LayoutGrid,
-  Sparkles, Pencil, Minus, AlignJustify, Search, Users,
+  MessageCircle, Calendar, LayoutGrid, Users, Video,
+  Pencil, Minus, AlignJustify, Search,
   Plus, ChevronDown, Info, Check, X, CheckCircle2
 } from 'lucide-react';
 import { NAV_ICON_ACCEPT_ATTR, isValidCardAddress, readNavIconAsDataUrl } from '../utils/cardIcon';
@@ -18,6 +17,8 @@ interface AppItem {
   iconUrl?: string;
   /** 磁贴跳转地址 */
   link?: string;
+  /** 默认tab（需求 custom-20261209-001）：操作区域内置页签，不支持删除 */
+  locked?: boolean;
 }
 
 interface TileForm {
@@ -26,13 +27,13 @@ interface TileForm {
   iconUrl: string;
 }
 
+// 默认tab（需求 custom-20261209-001）：消息、通讯录、工作台、日历、如意会议，不支持删除；新增用户组的导航栏也从这套默认tab开始
 const ALL_APPS: AppItem[] = [
-  { id: 'msg', label: '消息', icon: <MessageCircle size={18} />, color: 'text-[#337AB7]' },
-  { id: 'portal', label: '工作门户', icon: <LayoutGrid size={18} />, color: 'text-[#337AB7]' },
-  { id: 'cal', label: '日历', icon: <Calendar size={18} />, color: 'text-[#337AB7]' },
-  { id: 'knowledge', label: '知识库', icon: <HelpCircle size={18} />, color: 'text-[#337AB7]' },
-  { id: 'business', label: '业务系统', icon: <Table size={18} />, color: 'text-[#337AB7]' },
-  { id: 'ruyi', label: '如意空间', icon: <Sparkles size={18} />, color: 'text-[#337AB7]' },
+  { id: 'msg', label: '消息', icon: <MessageCircle size={18} />, color: 'text-[#337AB7]', locked: true },
+  { id: 'contacts', label: '通讯录', icon: <Users size={18} />, color: 'text-[#337AB7]', locked: true },
+  { id: 'workbench', label: '工作台', icon: <LayoutGrid size={18} />, color: 'text-[#337AB7]', locked: true },
+  { id: 'cal', label: '日历', icon: <Calendar size={18} />, color: 'text-[#337AB7]', locked: true },
+  { id: 'meeting', label: '如意会议', icon: <Video size={18} />, color: 'text-[#337AB7]', locked: true },
 ];
 
 type EditSnapshot =
@@ -57,11 +58,17 @@ export default function NavigationConfig() {
   // 进入编辑态时的磁贴快照（含所属作用域）：取消/切换作用域时整体还原
   const editSnapshotRef = useRef<EditSnapshot | null>(null);
 
-  // 「编辑用户组」排序弹框（需求 custom-20261208-001）：拖动调整用户组优先级，确定保存
+  // 设置用户组优先级弹框（「添加用户组」下一步 /「编辑用户组」入口，需求 custom-20261209-002）：拖动排序 + 行内删除，确定后统一保存
   const [sortModal, setSortModal] = useState<{ groups: UserGroupRecord[] } | null>(null);
   const [sortDraggingId, setSortDraggingId] = useState<string | null>(null);
   const sortListRef = useRef<HTMLDivElement | null>(null);
   const sortDragRef = useRef<{ pointerId: number; groupId: string; startY: number; moved: boolean; slots: Array<{ center: number }> } | null>(null);
+
+  // 编辑态磁贴拖动排序（需求 custom-20261209-001）：指针拖动实时换位（等宽磁贴槽位几何稳定），未保存修改仍由取消/保存关口控制
+  const [tileDraggingId, setTileDraggingId] = useState<string | null>(null);
+  const tileDragRef = useRef<{ pointerId: number; tileId: string; startX: number; startY: number; moved: boolean; slots: Array<{ x: number; y: number }> } | null>(null);
+  const tileSuppressClickRef = useRef(false);
+  const tilesGridRef = useRef<HTMLDivElement | null>(null);
 
   // 「添加用户组」弹框（左勾选/右已选，反显当前配置）：下一步进入排序弹框
   const [addGroupModal, setAddGroupModal] = useState<{ selected: string[] } | null>(null);
@@ -74,8 +81,8 @@ export default function NavigationConfig() {
     ...userGroupsLive.filter(group => group.source === 'manual').sort(compareUserGroupByName),
     ...userGroupsLive.filter(group => group.source === 'sync').sort(compareUserGroupByName),
   ], [userGroupsLive]);
-  // 已设置自定义导航栏的用户组（顺序即优先级）：下拉仅展示这些组；默认仅「决策层」已设置
-  const [configuredGroupIds, setConfiguredGroupIds] = useState<string[]>(['decision-layer']);
+  // 已设置自定义导航栏的用户组（顺序即优先级）：下拉仅展示这些组；默认空状态——下拉无用户组、不设「编辑导航」（需求 custom-20261208-001）
+  const [configuredGroupIds, setConfiguredGroupIds] = useState<string[]>([]);
   const configuredGroups = useMemo(() => {
     const byId = new Map(userGroupOptions.map(group => [group.id, group]));
     return configuredGroupIds.map(id => byId.get(id)).filter((group): group is UserGroupRecord => Boolean(group));
@@ -131,6 +138,8 @@ export default function NavigationConfig() {
     if (tab === activeTab) return;
     if (discardEditing()) showToast('切换页签，未保存的修改已放弃');
     setActiveTab(tab);
+    // 每次切到「基于用户组自定义配置」页签，默认选中第一个用户组（需求 custom-20261208-001）
+    if (tab === 'custom') setSelectedGroupId(configuredGroups[0]?.id ?? '');
   };
 
   const handleSelectGroup = (groupId: string) => {
@@ -141,6 +150,7 @@ export default function NavigationConfig() {
   };
 
   const handleRemoveTile = (tileId: string) => {
+    if (tiles.find(tile => tile.id === tileId)?.locked) return; // 默认tab不支持删除（需求 custom-20261209-001）
     if (tiles.length <= 2) return; // 最小限制
     updateActiveTiles(prev => prev.filter(tile => tile.id !== tileId));
   };
@@ -148,11 +158,10 @@ export default function NavigationConfig() {
   const getAppLink = (appId: string) => {
     const appLinks: Record<string, string> = {
       msg: 'https://ijx.juneyaoair.com/message',
-      portal: 'https://ijx.juneyaoair.com/enterprise',
+      contacts: 'https://ijx.juneyaoair.com/contacts',
+      workbench: 'https://ijx.juneyaoair.com/workbench',
       cal: 'https://ijx.juneyaoair.com/calendar',
-      knowledge: 'https://ijx.juneyaoair.com/knowledge',
-      business: 'https://ijx.juneyaoair.com/business',
-      ruyi: 'https://ijx.juneyaoair.com/ruyi-zone',
+      meeting: 'https://ijx.juneyaoair.com/meetings',
     };
     return appLinks[appId] || 'https://ijx.juneyaoair.com/';
   };
@@ -331,14 +340,72 @@ export default function NavigationConfig() {
     setSortDraggingId(null);
   };
 
-  // 确定保存已配置集合与优先级顺序；选中组因此变化且处于编辑态时，先还原未保存修改（与切换用户组同口径）
+  // 编辑态磁贴拖动：按下缓存全部磁贴槽位中心，移动超阈值后按就近槽位实时换位
+  const beginTileDrag = (event: React.PointerEvent<HTMLDivElement>, tileId: string) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const tileEls = tilesGridRef.current ? Array.from(tilesGridRef.current.querySelectorAll<HTMLElement>('[data-tile]')) : [];
+    const slots = tileEls.map(tile => {
+      const rect = tile.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    tileSuppressClickRef.current = false;
+    tileDragRef.current = { pointerId: event.pointerId, tileId, startX: event.clientX, startY: event.clientY, moved: false, slots };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const handleTileDragMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = tileDragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < 4 && Math.abs(event.clientY - drag.startY) < 4) return; // 拖动阈值：避免点击误判
+    drag.moved = true;
+    tileSuppressClickRef.current = true;
+    setTileDraggingId(drag.tileId);
+    let slot = 0;
+    let best = Infinity;
+    drag.slots.forEach((s, index) => {
+      const dx = event.clientX - s.x;
+      const dy = event.clientY - s.y;
+      const distance = dx * dx + dy * dy;
+      if (distance < best) { best = distance; slot = index; }
+    });
+    updateActiveTiles(prev => {
+      const from = prev.findIndex(tile => tile.id === drag.tileId);
+      if (from === -1 || slot === from) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(slot, 0, moved);
+      return next;
+    });
+  };
+
+  const endTileDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = tileDragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    tileDragRef.current = null;
+    setTileDraggingId(null);
+  };
+
+  // 弹框内移除用户组：仅更新待保存列表，确定后生效（可删除、可排序）
+  const removeSortGroup = (groupId: string) => {
+    setSortModal(prev => (prev ? { groups: prev.groups.filter(group => group.id !== groupId) } : prev));
+  };
+
+  // 确定保存已配置集合与优先级顺序；当前生效选中的用户组被移除且处于编辑态时，先还原未保存修改（与切换用户组同口径）
   const confirmSort = () => {
     if (!sortModal) return;
     const nextOrder = sortModal.groups.map(group => group.id);
-    const selectionChanged = !selectedConfigured && (nextOrder[0] ?? '') !== effectiveSelectedId;
-    if (selectionChanged && discardEditing()) showToast('用户组导航栏配置已保存，未保存的编辑已放弃');
+    const selectionLeft = !nextOrder.includes(effectiveSelectedId);
+    if (selectionLeft && discardEditing()) showToast('用户组导航栏配置已保存，未保存的编辑已放弃');
     else showToast('用户组导航栏配置已保存');
     setConfiguredGroupIds(nextOrder);
+    // 被移除的用户组同步清掉自定义磁贴，保证再次添加时从默认磁贴开始
+    setCustomTilesByGroup(prev => {
+      const next = { ...prev };
+      Object.keys(next).forEach(id => {
+        if (!nextOrder.includes(id)) delete next[id];
+      });
+      return next;
+    });
     setSortModal(null);
   };
 
@@ -379,14 +446,14 @@ export default function NavigationConfig() {
       </div>
 
       {/* Top bar */}
-      <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4" data-requirement-id="custom-20261208-001">
         <div className="flex items-center gap-4">
           {activeTab === 'default' ? (
             <span className="text-sm text-gray-700">导航栏默认配置</span>
           ) : (
             <>
               {/* User group dropdown */}
-              <div className="relative" ref={dropdownRef} data-requirement-id="custom-20261208-001">
+              <div className="relative" ref={dropdownRef}>
                 <button
                   onClick={() => setDropdownOpen(!dropdownOpen)}
                   className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded text-sm text-gray-700 hover:border-gray-400 transition-colors min-w-[140px]"
@@ -452,12 +519,14 @@ export default function NavigationConfig() {
               </button>
             </>
           ) : (
-            <button
-              onClick={() => { editSnapshotRef.current = isDefaultTab ? { scope: 'default', tiles } : { scope: 'group', groupId: effectiveSelectedId, tiles }; setIsEditing(true); }}
-              className="px-4 py-2 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
-            >
-              <Pencil size={14} /> 编辑导航
-            </button>
+            (isDefaultTab || configuredGroups.length > 0) && (
+              <button
+                onClick={() => { editSnapshotRef.current = isDefaultTab ? { scope: 'default', tiles } : { scope: 'group', groupId: effectiveSelectedId, tiles }; setIsEditing(true); }}
+                className="px-4 py-2 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
+              >
+                <Pencil size={14} /> 编辑导航
+              </button>
+            )
           )}
         </div>
       </div>
@@ -465,7 +534,7 @@ export default function NavigationConfig() {
       {/* Main content */}
       <div className="bg-[#eef1f5] p-5">
         {/* Operation Area */}
-        <div className="bg-white p-5">
+        <div className="bg-white p-5" data-requirement-id="custom-20261209-001">
           <div className="flex items-center gap-2 mb-4">
             <h3 className="text-sm font-medium text-gray-900">操作区域</h3>
             <span className="text-xs text-gray-400">(数量限制: 2~25个)</span>
@@ -473,13 +542,17 @@ export default function NavigationConfig() {
 
           <div className="w-full border border-gray-200 bg-white p-2">
             {/* 磁贴按可用宽度自动排布换行，宽度足够时一行放更多 */}
-            <div className="flex flex-wrap gap-2">
+            <div ref={tilesGridRef} className={`flex flex-wrap gap-2 ${tileDraggingId ? 'select-none' : ''}`}>
               {tiles.map((app) => (
                 <div
                   key={app.id}
+                  data-tile
                   role={isEditing ? 'button' : undefined}
                   tabIndex={isEditing ? 0 : undefined}
-                  onClick={() => openEditTileModal(app)}
+                  onClick={() => {
+                    if (tileSuppressClickRef.current) { tileSuppressClickRef.current = false; return; } // 拖动结束不触发编辑弹框
+                    openEditTileModal(app);
+                  }}
                   onKeyDown={(event) => {
                     if (!isEditing) return;
                     if (event.key === 'Enter' || event.key === ' ') {
@@ -487,16 +560,27 @@ export default function NavigationConfig() {
                       openEditTileModal(app);
                     }
                   }}
-                  className="relative flex h-[74px] w-[88px] flex-none flex-col items-center justify-center gap-1 rounded border border-gray-200 bg-white p-1 transition-colors hover:border-gray-200"
+                  onPointerDown={isEditing ? event => beginTileDrag(event, app.id) : undefined}
+                  onPointerMove={isEditing ? handleTileDragMove : undefined}
+                  onPointerUp={isEditing ? endTileDrag : undefined}
+                  onPointerCancel={isEditing ? endTileDrag : undefined}
+                  style={isEditing ? { touchAction: 'none' } : undefined}
+                  className={`relative flex h-[74px] w-[88px] flex-none flex-col items-center justify-center gap-1 rounded border p-1 transition-colors ${
+                    tileDraggingId === app.id
+                      ? 'z-10 border-[#337AB7] bg-[#eef6fc] shadow-sm'
+                      : 'border-gray-200 bg-white hover:border-gray-200'
+                  } ${isEditing ? (tileDraggingId === app.id ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
                 >
                   {isEditing && (
                     <button
+                      onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => {
                         event.stopPropagation();
                         handleRemoveTile(app.id);
                       }}
                       className="absolute -top-2 -right-2 w-5 h-5 bg-gray-400 hover:bg-red-500 rounded-full flex items-center justify-center text-white transition-colors z-10"
-                      disabled={tiles.length <= 2}
+                      disabled={tiles.length <= 2 || Boolean(app.locked)}
+                      title={app.locked ? '默认tab不支持删除' : undefined}
                     >
                       <Minus size={12} />
                     </button>
@@ -624,7 +708,7 @@ export default function NavigationConfig() {
       {/* 添加用户组弹框：左勾选（用户组管理已有组，支持搜索）/ 右已选（反显当前配置），下一步进排序 */}
       {addGroupModal && (
         <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/35 pt-14">
-          <div className="w-[800px] rounded-md bg-white shadow-2xl">
+          <div className="w-[800px] rounded-md bg-white shadow-2xl" data-requirement-id="custom-20261208-003">
             <div className="flex items-start justify-between px-6 py-5">
               <div>
                 <h3 className="text-base font-semibold text-gray-900">添加用户组</h3>
@@ -641,7 +725,7 @@ export default function NavigationConfig() {
 
             <div className="grid grid-cols-2 divide-x divide-gray-100 border-y border-gray-100">
               {/* 左侧：可勾选用户组 */}
-              <div className="flex flex-col px-5 py-4" data-requirement-id="custom-20261208-003">
+              <div className="flex flex-col px-5 py-4">
                 <div className="relative mb-3">
                   <input
                     value={addKeyword}
@@ -751,12 +835,15 @@ export default function NavigationConfig() {
         </div>
       )}
 
-      {/* 用户组排序弹框（「添加用户组」下一步 /「编辑用户组」入口，需求 custom-20261208-001）：拖动手柄调整优先级，确定保存 */}
+      {/* 设置用户组优先级弹框（「添加用户组」下一步 /「编辑用户组」入口，需求 custom-20261209-002）：行首手柄拖动排序、行内删除，确定后统一保存 */}
       {sortModal && (
         <div className={`fixed inset-0 z-[100] flex items-start justify-center bg-black/35 pt-24 ${sortDraggingId ? 'select-none' : ''}`}>
-          <div className="w-[440px] rounded-md bg-white shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5">
-              <h3 className="text-sm font-medium text-gray-900">排序</h3>
+          <div className="w-[440px] rounded-md bg-white shadow-2xl" data-requirement-id="custom-20261209-002">
+            <div className="flex items-start justify-between px-6 py-5">
+              <div>
+                <h3 className="text-sm font-medium text-gray-900">设置用户组优先级</h3>
+                <p className="mt-1.5 text-xs text-gray-500">靠前的用户组优先级更高。当某一成员同时属于多个用户组时，以优先级最高的用户组配置为准。</p>
+              </div>
               <button
                 onClick={closeSortModal}
                 className="rounded p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
@@ -766,23 +853,22 @@ export default function NavigationConfig() {
               </button>
             </div>
 
-            <div ref={sortListRef} className="space-y-3 px-6 pb-6">
+            <div ref={sortListRef} className="max-h-[420px] space-y-3 overflow-y-auto px-6 pb-6">
               {sortModal.groups.map(group => (
                 <div
                   key={group.id}
                   data-sort-row
-                  className={`flex h-11 items-center justify-between rounded border px-4 transition-colors ${
+                  className={`flex h-11 items-center gap-2 rounded border pl-2 pr-3 transition-colors ${
                     sortDraggingId === group.id
                       ? 'border-[#337AB7] bg-[#eef6fc] shadow-sm'
                       : 'border-gray-200 bg-white'
                   }`}
                 >
-                  <span className="min-w-0 truncate text-sm text-gray-800">{group.name}</span>
                   <button
                     type="button"
                     aria-label={`拖动调整「${group.name}」优先级顺序`}
-                    className={`-mr-1 flex h-8 w-7 flex-none items-center justify-center text-gray-500 transition-colors hover:text-gray-700 ${
-                      sortDraggingId === group.id ? 'cursor-grabbing' : 'cursor-grab'
+                    className={`flex h-8 w-7 flex-none cursor-grab items-center justify-center text-gray-400 transition-colors hover:text-gray-600 ${
+                      sortDraggingId === group.id ? 'cursor-grabbing' : ''
                     }`}
                     style={{ touchAction: 'none' }}
                     onPointerDown={event => beginSortDrag(event, group.id)}
@@ -794,10 +880,25 @@ export default function NavigationConfig() {
                       if (event.key === 'ArrowDown') { event.preventDefault(); moveSortItem(group.id, 1); }
                     }}
                   >
-                    <AlignJustify size={18} />
+                    <AlignJustify size={16} />
+                  </button>
+                  <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-[#eef4fa] text-[#337AB7]">
+                    <Users size={14} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-gray-800">{group.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeSortGroup(group.id)}
+                    aria-label={`移除「${group.name}」`}
+                    className="flex h-6 w-6 flex-none items-center justify-center rounded text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                  >
+                    <X size={14} />
                   </button>
                 </div>
               ))}
+              {sortModal.groups.length === 0 && (
+                <div className="px-3 py-8 text-center text-sm text-gray-400">已移除全部用户组，确定后将清除用户组自定义导航栏配置</div>
+              )}
             </div>
 
             <div className="flex justify-end gap-3 border-t border-gray-100 px-6 py-5">

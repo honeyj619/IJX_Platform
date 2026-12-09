@@ -40,6 +40,7 @@
 
 ### 2.3 审批与发布
 
+* 每轮涉及用户可见的原型改动，提请验收前在 `src/data/prototypeUpdateHistory.json` 登记本轮更新。同一轮的多个 commit 合并成一条，按功能模块列出改动。验收时核对本轮条目，发布时与对应原型改动一并提交和推送。修订历史文案后仍需核对本轮条目是否已登记。登记格式见 [需求模式编辑指南](docs/REQUIREMENT_EDITING.md)。
 * 改动完成后不自动 `git commit` / `git pull` / `git push`，必须等用户在本地验收并明确审批通过后才能发布到 git。
 * 发布一律提交到 `main` 分支；推送 `main` 后，GitHub Actions 会自动触发 GitHub Pages 更新。
 * 等待审批时，回复必须包含：改动文件清单、功能路由、改动简述、需要重点验收的点。
