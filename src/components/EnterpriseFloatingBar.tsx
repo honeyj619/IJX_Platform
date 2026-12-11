@@ -244,13 +244,7 @@ export default function EnterpriseFloatingBar({ pageContext, onFeedbackSubmitted
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-[10px] leading-4 text-gray-400 dark:text-gray-500">安装包下载能力上线前先展示版本信息</p>
             </div>
-          </div>
-          <div className="mt-3 border-t border-gray-100 pt-2 dark:border-gray-700">
-            <button type="button" onClick={() => navigate('/download')} className="text-[11px] font-medium text-theme-600 hover:underline dark:text-theme-400">
-              全部版本与更新说明 ›
-            </button>
           </div>
         </div>
       </div>
