@@ -2,11 +2,11 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRuyiStore, RUYI_MAIN_OWNER_ID } from "../store/ruyiStore";
 import type { RuyiResultReference } from "../types/ruyi";
-import { getRuyiResultDisplayTitle } from "../utils/ruyiResultPresentation";
-import { downloadRuyiResult, RUYI_RESULT_TYPE_LABELS } from "../utils/ruyiResultDownload";
+import { getRuyiResultDisplayTitle, getRuyiResultContentLead } from "../utils/ruyiResultPresentation";
+import { downloadRuyiResult } from "../utils/ruyiResultDownload";
 import RuyiResultPreviewModal from "../components/ruyi/RuyiResultPreviewModal";
 import RuyiModal, { modalCancelBtnClass, modalPrimaryBtnClass } from "../components/ruyi/RuyiModal";
-import { Download, Trash2, FileText, Presentation, BarChart3, Languages, MessageSquare, Inbox, MoreVertical } from "lucide-react";
+import { Download, Trash2, FileText, Presentation, BarChart3, Languages, Inbox, MoreVertical } from "lucide-react";
 
 type TypeFilter = "all" | "document" | "presentation" | "report" | "translation";
 
@@ -44,7 +44,6 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
   const ownerId = useRuyiStore((s) => s.currentOwnerId) ?? RUYI_MAIN_OWNER_ID;
   const getOwnerResults = useRuyiStore((s) => s.getOwnerResults);
   const deleteResult = useRuyiStore((s) => s.deleteResult);
-  const conversations = useRuyiStore((s) => s.conversations);
 
   // V7.2：已删除成果不展示在列表中——查询恒为 completed
   const results = useMemo(
@@ -85,7 +84,6 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
             </button>
           ))}
         </div>
-        <p className="text-xs text-[var(--ui-text-weak)]">如意助手生成的公文、PPT、汇报与翻译统一归档</p>
       </div>
 
       <div className="relative flex-1 overflow-y-auto bg-[var(--ui-surface-card)]">
@@ -120,7 +118,6 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
         ) : (
           <div className="divide-y divide-[var(--ui-border)]">
             {results.map((result) => {
-              const conversationExists = !!result.conversationId && !!conversations[result.conversationId];
               const menuOpen = openMenuId === result.id;
               return (
                 <div
@@ -146,9 +143,6 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
                       <span className="truncate text-sm font-semibold text-[var(--ui-text-title)]">
                         {getRuyiResultDisplayTitle(result)}
                       </span>
-                      <span className="rounded bg-[var(--ui-surface-selected)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ui-text-body)]">
-                        {RUYI_RESULT_TYPE_LABELS[result.type]}
-                      </span>
                       <span className="rounded bg-theme-50 px-1.5 py-0.5 text-[11px] font-semibold text-theme-700 dark:bg-theme-900/20 dark:text-theme-300">
                         已完成
                       </span>
@@ -156,16 +150,9 @@ export default function RuyiResultCenter({ demoId }: RuyiResultCenterProps) {
                     <p className="mt-1 text-[11px] text-[var(--ui-text-weak)]">
                       创建于 {new Date(result.createdAt).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })}
                     </p>
-                    {conversationExists && result.conversationId && (
-                      <Link
-                        to={withDemo(`/pc_client/ruyi-zone/conversations/${result.conversationId}`)}
-                        onClick={(e) => e.stopPropagation()}
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] text-[var(--ui-text-body)] hover:text-theme-600 hover:underline dark:text-[var(--ui-text-body)]"
-                      >
-                        <MessageSquare size={11} />
-                        来源会话
-                      </Link>
-                    )}
+                    <p className="mt-1 truncate text-[11px] text-[var(--ui-text-body)]">
+                      {getRuyiResultContentLead(result)}
+                    </p>
                   </div>
                   {/* 悬浮/键盘聚焦操作按钮：点击展开 下载/删除 下拉菜单 */}
                   <div className="flex-shrink-0">
