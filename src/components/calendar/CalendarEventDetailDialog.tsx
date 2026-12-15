@@ -7,8 +7,13 @@ import ScheduleDetailDialog, {
   formatScheduleTimeText,
   type ScheduleDetailField,
   type ScheduleDetailParticipant,
-  type ScheduleDetailPerson,
 } from '../detail/ScheduleDetailDialog';
+import {
+  ScheduleOnlineMeetingCard,
+  ScheduleRespondFooter,
+  ScheduleStatusNotice,
+  meetingStatusOf,
+} from '../detail/ScheduleMeetingExtras';
 import { useMeetingStore } from '../../store/meetingStore';
 import { detailProfileOf, type CalendarEventRecord } from '../../store/meetingStore';
 import { openScheduleTaskWindow } from '../../utils/taskWindow';
@@ -25,15 +30,21 @@ function detailTitleOf(event: CalendarEventRecord): string {
   return detailProfileOf(event) === 'leave' ? (event.leaveType || event.title) : event.title;
 }
 
+/**
+ * PC 客户端日程详情弹框。
+ * 与 Web 门户日程详情共用同一套骨架与业务区块（ScheduleDetailDialog + ScheduleMeetingExtras）：
+ * 头部 签到/编辑/删除/关闭、休假档、线上会议卡、状态标签/提示条、参与回复 footer 双端一致。
+ */
 export default function CalendarEventDetailDialog({ event, onClose, onDeleted }: Props) {
   const meetings = useMeetingStore((state) => state.meetings);
   const removeCalendarEvent = useMeetingStore((state) => state.removeCalendarEvent);
   const [confirming, setConfirming] = useState(false);
+  const [extrasLocked, setExtrasLocked] = useState(false);
   const [toast, setToast] = useState('');
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(''), 2200);
+    const timer = window.setTimeout(() => setToast(''), 2400);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -49,6 +60,7 @@ export default function CalendarEventDetailDialog({ event, onClose, onDeleted }:
   const meetingLevel = event.meetingLevel ?? linkedMeeting?.meetingLevel;
   const reminder = event.reminder ?? linkedMeeting?.reminder;
   const repeatRule = event.repeatRule ?? linkedMeeting?.repeatRule;
+  const repeatEndDate = linkedMeeting?.repeatEndDate;
   const description = event.description ?? linkedMeeting?.description;
   const participants: ScheduleDetailParticipant[] = event.participants ?? (linkedMeeting
     ? linkedMeeting.participants.map((name) => {
@@ -57,7 +69,7 @@ export default function CalendarEventDetailDialog({ event, onClose, onDeleted }:
       })
     : []);
 
-  const persons: ScheduleDetailPerson[] = [
+  const persons = [
     ...(!isLeave && organizer ? [{ label: '召集人', name: organizer }] : []),
     ...(creator ? [{ label: '创建人', name: creator }] : []),
   ];
@@ -66,7 +78,14 @@ export default function CalendarEventDetailDialog({ event, onClose, onDeleted }:
     { label: '会议类型', value: meetingLevel },
     { label: isLeave ? '提醒' : '会议提醒', value: reminder },
     { label: '周期', value: repeatRule },
+    { label: '周期结束日期', value: repeatEndDate },
   ];
+
+  const timeText = formatScheduleTimeText(event.date, event.startTime, event.endTime, isLeave);
+  const hasOnlineMeeting = Boolean(
+    linkedMeeting
+    && (linkedMeeting.onlineMeetingType === 'ruyi' || linkedMeeting.onlineMeetingType === 'external'),
+  );
 
   /** 签到：原型演示，仅提示已导出，不做真实下载 */
   const handleExportCheckIn = () => setToast('签到明细.xlsx 已导出');
@@ -97,13 +116,28 @@ export default function CalendarEventDetailDialog({ event, onClose, onDeleted }:
       <ScheduleDetailDialog
         requirementId="calendar-event-detail"
         title={title}
-        timeText={formatScheduleTimeText(event.date, event.startTime, event.endTime, isLeave)}
+        status={meetingStatusOf(linkedMeeting)}
+        timeText={timeText}
         persons={persons}
         participants={participants}
+        participantLimit={9}
         fields={fields}
         description={description}
-        closeOnBackdrop={!confirming}
-        escapeDisabled={confirming}
+        leadingSection={linkedMeeting && hasOnlineMeeting ? (
+          <ScheduleOnlineMeetingCard
+            meeting={linkedMeeting}
+            title={title}
+            timeText={timeText}
+            organizer={organizer}
+            event={event}
+            onLockChange={setExtrasLocked}
+            onToast={setToast}
+          />
+        ) : undefined}
+        extraSections={<ScheduleStatusNotice meeting={linkedMeeting} />}
+        footer={<ScheduleRespondFooter meeting={linkedMeeting} onToast={setToast} />}
+        closeOnBackdrop={!confirming && !extrasLocked}
+        escapeDisabled={confirming || extrasLocked}
         onClose={onClose}
         actions={(
           <>
@@ -148,7 +182,7 @@ export default function CalendarEventDetailDialog({ event, onClose, onDeleted }:
       )}
 
       {toast && (
-        <div className="fixed right-8 top-20 z-[130] rounded-lg bg-black/75 px-4 py-2.5 text-sm text-white shadow-lg">
+        <div className="fixed left-1/2 top-16 z-[130] -translate-x-1/2 rounded-lg bg-gray-900 px-5 py-3 text-sm text-white shadow-xl">
           {toast}
         </div>
       )}
