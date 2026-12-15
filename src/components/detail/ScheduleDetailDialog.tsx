@@ -45,6 +45,8 @@ interface Props {
   description?: string;
   /** 描述之后的业务区块（会议状态说明、参会统计、录制文件等） */
   extraSections?: ReactNode;
+  /** 正文顶部的重点区块（如线上会议号/入会操作），先于人员与字段展示 */
+  leadingSection?: ReactNode;
   footer?: ReactNode;
   widthClassName?: string;
   onClose: () => void;
@@ -147,7 +149,7 @@ function ParticipantCell({ participant }: { participant: ScheduleDetailParticipa
 
 export default function ScheduleDetailDialog({
   title, status, timeText, subText, actions, persons = [], participants = [], participantLimit,
-  fields = [], description, extraSections, footer, widthClassName = 'max-w-[640px]',
+  fields = [], description, extraSections, leadingSection, footer, widthClassName = 'max-w-[640px]',
   onClose, closeOnBackdrop = true, escapeDisabled = false, requirementId,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -189,6 +191,7 @@ export default function ScheduleDetailDialog({
         footer={footer}
       >
         <div className="px-6 pb-8 pt-5">
+          {leadingSection && <div className="mb-5">{leadingSection}</div>}
           <dl className="space-y-5">
             {persons.length > 0 && (
               <div className="space-y-2.5">

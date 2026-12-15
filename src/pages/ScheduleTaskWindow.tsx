@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Info, MapPin, Video, X } from 'lucide-react';
 import ParticipantSelector, { type ParticipantSelection } from '../components/ParticipantSelector';
-import RoomPickerDialog, { type RoomPickerItem } from '../components/RoomPickerDialog';
+import RoomPickerDialog from '../components/RoomPickerDialog';
 import Modal from '../components/interaction/Modal';
 import Popover from '../components/interaction/Popover';
 import TaskWindowShell from '../components/interaction/TaskWindowShell';
 import { MAIN_USER_AVATAR, MAIN_USER_NAME } from '../data/people';
+import { scheduleRoomPickerItems } from '../data/scheduleRooms';
 import { useImStore } from '../store/imStore';
 import { type OnlineMeetingType, type ScheduleMeetingDraft, useMeetingStore } from '../store/meetingStore';
 
@@ -35,18 +36,6 @@ interface Draft {
   partySecretary: string;
   attachmentNames: string[];
 }
-
-/** 日历创建入口使用的会议室清单（含需审批的 2210，与历史日历弹窗保持一致） */
-const calendarPickerRooms: RoomPickerItem[] = [
-  { id: '6502', name: '6502 会议室', capacity: 20, equipment: ['桌子', '凳子', '电视'], imageTone: 'from-slate-200 via-stone-100 to-slate-300' },
-  { id: '6407', name: '6407 会议室', capacity: 40, equipment: ['桌子', '凳子', '投影仪', '电视'], imageTone: 'from-stone-200 via-white to-emerald-100' },
-  { id: '6404', name: '6404 会议室', capacity: 6, equipment: ['桌子', '凳子', '电视'], imageTone: 'from-slate-100 via-zinc-200 to-stone-300' },
-  { id: '6401', name: '6401 会议室', capacity: 16, equipment: ['桌子', '凳子', '电视', '白板'], imageTone: 'from-stone-100 via-rose-50 to-slate-200' },
-  { id: '2210', name: '2210 会议室', capacity: 50, equipment: ['桌子', '凳子', '投影仪', '话筒'], approval: true, imageTone: 'from-stone-200 via-stone-100 to-amber-100' },
-  { id: '2203', name: '2203 会议室', capacity: 24, equipment: ['桌子', '凳子', '投影仪'], approval: true, imageTone: 'from-neutral-100 via-white to-slate-200' },
-  { id: '2206', name: '2206 会议室', capacity: 30, equipment: ['桌子', '凳子', '投影仪'], approval: true, imageTone: 'from-stone-300 via-stone-100 to-slate-200' },
-  { id: '2208', name: '2208 会议室', capacity: 18, equipment: ['桌子', '凳子', '投影仪'], approval: true, imageTone: 'from-slate-200 via-white to-blue-100' },
-];
 
 const onlineTypeLabels: Record<OnlineMeetingType, string> = { none: '不使用线上会议', ruyi: '如意会议', external: '其他视频会议' };
 const repeatWeekdayOptions = ['日', '一', '二', '三', '四', '五', '六'];
@@ -181,7 +170,7 @@ export default function ScheduleTaskWindow() {
   const [confirmClose, setConfirmClose] = useState(false);
 
   const isMissingTarget = Boolean(meetingId && !meeting) || Boolean(eventId && !calendarEvent);
-  const selectedRoom = calendarPickerRooms.find((room) => room.id === draft.roomId);
+  const selectedRoom = scheduleRoomPickerItems.find((room) => room.id === draft.roomId);
   const invalidTime = draft.endTime <= draft.startTime;
   const invalidExternalUrl = draft.onlineMeetingType === 'external' && !/^https?:\/\//i.test(draft.externalMeetingUrl.trim());
   const submitDisabled = isMissingTarget || !draft.title.trim() || invalidTime || invalidExternalUrl;
@@ -521,7 +510,7 @@ export default function ScheduleTaskWindow() {
 
       <RoomPickerDialog
         open={roomPickerOpen}
-        rooms={calendarPickerRooms}
+        rooms={scheduleRoomPickerItems}
         date={draft.date}
         startTime={draft.startTime}
         endTime={draft.endTime}

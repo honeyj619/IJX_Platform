@@ -1,10 +1,13 @@
-﻿import { Search, ChevronLeft, ChevronRight, Plus, X, Monitor, Users, DollarSign, Headphones, FileCheck, ShoppingCart, Plane, UserCircle, Kanban } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, X, Monitor, Users, DollarSign, Headphones, FileCheck, ShoppingCart, Plane, UserCircle, Kanban } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Personal_Enterprise from './Personal_Enterprise';
 import EKB from './EKB';
 import { getDemoPerson } from '../data/people';
 import EnterpriseFloatingBar from '../components/EnterpriseFloatingBar';
+import PortalCreateScheduleDialog from '../components/calendar/PortalCreateScheduleDialog';
+import PortalScheduleCard from '../components/portal/PortalScheduleCard';
+import PortalScheduleDetailDialog, { type PortalScheduleTarget } from '../components/portal/PortalScheduleDetailDialog';
 
 // 常用系统数据 - 与导航栏业务系统保持一致
 const ALL_SYSTEMS = [
@@ -57,6 +60,10 @@ export default function Enterprise({ embeddedInPcWeb = false }: { embeddedInPcWe
   const navigate = useNavigate();
   const [portalType, setPortalType] = useState<PortalType>(() => embeddedInPcWeb ? 'enterprise' : getPortalTypeFromSearch(window.location.search));
   const [showSettings, setShowSettings] = useState(false);
+  // PC Web 门户「我的日程」加号：在当前页面打开创建日程弹框；客户端工作门户仍进入独立任务窗口
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [scheduleToast, setScheduleToast] = useState('');
+  const [scheduleDetailTarget, setScheduleDetailTarget] = useState<PortalScheduleTarget | null>(null);
   const [selectedSystems, setSelectedSystems] = useState<string[]>(() => {
     const saved = localStorage.getItem('selectedSystems');
     return saved ? JSON.parse(saved) : ['hr', 'finance', 'it', 'oa'];
@@ -84,6 +91,17 @@ export default function Enterprise({ embeddedInPcWeb = false }: { embeddedInPcWe
         ? prev.filter(s => s !== id) 
         : [...prev, id]
     );
+  };
+
+  useEffect(() => {
+    if (!scheduleToast) return;
+    const timer = window.setTimeout(() => setScheduleToast(''), 2400);
+    return () => window.clearTimeout(timer);
+  }, [scheduleToast]);
+
+  const handleScheduleCreated = (title: string) => {
+    setScheduleDialogOpen(false);
+    setScheduleToast(`日程「${title}」已创建`);
   };
 
   return (
@@ -120,11 +138,6 @@ export default function Enterprise({ embeddedInPcWeb = false }: { embeddedInPcWe
             }`}
           >
             知识门户
-          </button>
-        </div>
-        <div className="flex items-center gap-1">
-          <button className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors text-gray-500 dark:text-gray-400">
-            <Search size={18} />
           </button>
         </div>
       </div>}
@@ -314,74 +327,17 @@ export default function Enterprise({ embeddedInPcWeb = false }: { embeddedInPcWe
               </div>
 
               {/* 我的日程 */}
-              <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                        <CalendarIcon />
-                      </div>
-                      <h2 className="text-xl font-bold text-gray-800 dark:text-white">我的日程</h2>
-                    </div>
-                    <button className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 text-sm">更多日程</button>
-                  </div>
-                </div>
-                
-                <div className="p-5">
-                  {/* 日历头部 */}
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-bold text-gray-800 dark:text-white">2026.05</h3>
-                    <div className="flex items-center gap-1">
-                      <button className="w-7 h-7 flex items-center justify-center border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700">
-                        <Plus size={14} className="dark:text-gray-300" />
-                      </button>
-                      <button className="w-7 h-7 flex items-center justify-center border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700">
-                        <ChevronLeft size={14} className="dark:text-gray-300" />
-                      </button>
-                      <button className="px-2 py-0.5 bg-pink-700 text-white rounded text-xs">今日</button>
-                      <button className="w-7 h-7 flex items-center justify-center border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700">
-                        <ChevronRight size={14} className="dark:text-gray-300" />
-                      </button>
-                    </div>
-                  </div>
-                  
-                  {/* 日历网格 */}
-                  <div className="border border-gray-200 dark:border-gray-600 rounded-lg p-2">
-                    <div className="grid grid-cols-7 gap-0 text-center mb-1">
-                      <div className="text-gray-400 dark:text-gray-500 text-xs py-1">日</div>
-                      <div className="text-gray-400 dark:text-gray-500 text-xs py-1">一</div>
-                      <div className="text-gray-400 dark:text-gray-500 text-xs py-1">二</div>
-                      <div className="text-gray-400 dark:text-gray-500 text-xs py-1">三</div>
-                      <div className="text-gray-400 dark:text-gray-500 text-xs py-1">四</div>
-                      <div className="text-gray-400 dark:text-gray-500 text-xs py-1">五</div>
-                      <div className="text-gray-400 dark:text-gray-500 text-xs py-1">六</div>
-                    </div>
-                    <div className="grid grid-cols-7 gap-0 text-center text-sm">
-                      <div className="py-1.5 text-gray-400 dark:text-gray-600">24</div>
-                      <div className="py-1.5 bg-pink-700 text-white rounded font-medium">25</div>
-                      <div className="py-1.5 text-gray-800 dark:text-gray-200">26</div>
-                      <div className="py-1.5 text-gray-800 dark:text-gray-200 relative">
-                        27
-                        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-red-500 rounded-full" />
-                      </div>
-                      <div className="py-1.5 text-gray-800 dark:text-gray-200 relative">
-                        28
-                        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-red-500 rounded-full" />
-                      </div>
-                      <div className="py-1.5 text-gray-800 dark:text-gray-200">29</div>
-                      <div className="py-1.5 text-gray-800 dark:text-gray-200">30</div>
-                    </div>
-                  </div>
-
-                  {/* 今日无日程提示 */}
-                  <div className="mt-4 text-center py-4">
-                    <div className="text-gray-300 dark:text-gray-600 mb-2">
-                      <Monitor size={32} className="mx-auto" />
-                    </div>
-                    <p className="text-gray-400 dark:text-gray-500 text-sm">当日暂无日程</p>
-                  </div>
-                </div>
-              </div>
+              <PortalScheduleCard
+                onCreate={() => {
+                  setScheduleToast('');
+                  if (embeddedInPcWeb) setScheduleDialogOpen(true);
+                  else navigate('/pc_client/calendar?create=1');
+                }}
+                onOpenDetail={(target) => {
+                  setScheduleToast('');
+                  setScheduleDetailTarget(target);
+                }}
+              />
             </div>
           </div>
         </div>
@@ -497,19 +453,22 @@ export default function Enterprise({ embeddedInPcWeb = false }: { embeddedInPcWe
           </div>
         </div>
       )}
-    </div>
-  );
-}
 
-// 日历图标组件
-function CalendarIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-600">
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
+      <PortalCreateScheduleDialog
+        open={scheduleDialogOpen}
+        onClose={() => setScheduleDialogOpen(false)}
+        onCreated={handleScheduleCreated}
+      />
+      {scheduleDetailTarget && (
+        <PortalScheduleDetailDialog
+          target={scheduleDetailTarget}
+          onClose={() => setScheduleDetailTarget(null)}
+        />
+      )}
+      {scheduleToast && (
+        <div className="fixed left-1/2 top-16 z-[80] -translate-x-1/2 rounded-lg bg-gray-900 px-5 py-3 text-sm text-white shadow-xl">{scheduleToast}</div>
+      )}
+    </div>
   );
 }
 

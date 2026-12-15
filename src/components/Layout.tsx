@@ -1,4 +1,5 @@
 ﻿import { ReactNode, useEffect, useState, useRef, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   MessagesSquare,
@@ -461,11 +462,23 @@ export default function Layout({ children }: LayoutProps) {
                 {showNavigation && <span className="text-xs font-medium">添加</span>}
               </button>
 
-              {/* 添加链接弹框 */}
+              {/* 添加链接弹框：portal 渲染到 body，不受导航栏 overflow-hidden 宽度裁剪 */}
               {showAddLinkPopup && (
                 <>
                   <div className="fixed inset-0 z-[60]" onClick={() => setShowAddLinkPopup(false)} />
-                  <div className="absolute bottom-full left-0 mb-2 w-72 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 p-4 z-[65]">
+                  {createPortal(
+                    (() => {
+                      const rect = addLinkBtnRef.current?.getBoundingClientRect();
+                      const popupWidth = 288;
+                      const left = rect
+                        ? Math.min(rect.left, window.innerWidth - popupWidth - 12)
+                        : 12;
+                      const bottom = rect ? window.innerHeight - rect.top + 8 : 12;
+                      return (
+                        <div
+                          className="fixed w-72 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 p-4 z-[65]"
+                          style={{ left, bottom }}
+                        >
                     <div className="flex items-center justify-between mb-4">
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">添加链接</h3>
                       <button
@@ -517,7 +530,11 @@ export default function Layout({ children }: LayoutProps) {
                         确认添加
                       </button>
                     </div>
-                  </div>
+                        </div>
+                      );
+                    })(),
+                    document.body
+                  )}
                 </>
               )}
             </div>

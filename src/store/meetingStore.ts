@@ -101,6 +101,8 @@ export interface ScheduleMeetingDraft {
   date: string;
   startTime: string;
   endTime: string;
+  /** 全天日程（PC Web 门户创建）：日历不写入具体起止时间，会议按 00:00–23:59 排期 */
+  allDay?: boolean;
   organizer: string;
   participants: string[];
   onlineMeetingType: OnlineMeetingType;
@@ -226,6 +228,17 @@ const demoSummary: MeetingSummary = {
   followUps: ['研发修复阻断问题。', '测试完成回归并输出结果。', '项目经理每日同步风险。'],
 };
 
+/** PC Web 门户日程详情演示：主用户发起的待开始会议 + 受邀人视角的处室周会 */
+const portalOwnerParticipants = [MAIN_USER_NAME, getDemoPerson(3), getDemoPerson(8), getDemoPerson(11)];
+const portalWeeklyParticipants = [getDemoPerson(1), MAIN_USER_NAME, ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((index) => getDemoPerson(index))];
+const buildDemoParticipantStatus = (participants: string[], accepted: string[]) => Object.fromEntries(
+  participants.map((name) => [name, { response: accepted.includes(name) ? 'accepted' as const : 'pending' as const }]),
+);
+const buildDemoEventParticipants = (participants: string[], accepted: string[]): EventParticipant[] => participants.map((name) => ({
+  name,
+  response: accepted.includes(name) ? 'accepted' : 'pending',
+}));
+
 const defaultMeetings: MeetingRecord[] = [
   {
     id: 'meeting-q4-planning', meetingNo: '418 919 635', title: 'Q4 产品规划讨论会', organizer: getDemoPerson(1), meetingLevel: '部门级',
@@ -334,6 +347,26 @@ const defaultMeetings: MeetingRecord[] = [
     participants: [MAIN_USER_NAME, getDemoPerson(3), getDemoPerson(10)], scheduledStart: '2026-10-24 16:00', scheduledEnd: '2026-10-24 16:30',
     status: 'expired', statusChangedAt: '2026-10-24 16:30', source: 'center', recordingIds: [], onlineMeetingType: 'ruyi', creator: getDemoPerson(3),
   },
+  // ===== PC Web 门户演示：本人发起的待开始会议（详情展示发起线上会议与复制）=====
+  {
+    id: 'meeting-demo-portal-owner', meetingNo: '317 845 062', title: '门户项目周会', organizer: MAIN_USER_NAME, meetingLevel: '部门级',
+    participants: portalOwnerParticipants, scheduledStart: '2026-12-14 16:00', scheduledEnd: '2026-12-14 17:00',
+    status: 'scheduled', source: 'calendar', calendarEventId: 'calendar-demo-portal-owner', recordingIds: [],
+    onlineMeetingType: 'ruyi', creator: MAIN_USER_NAME, roomId: '6404', location: '6404 会议室',
+    reminder: '提前15分钟', repeatRule: '不重复', password: '246810',
+    participantStatus: buildDemoParticipantStatus(portalOwnerParticipants, [MAIN_USER_NAME]),
+    onlineStarted: false, roomOpened: false,
+  },
+  // ===== PC Web 门户演示：受邀人视角的处室周会（详情展示接受/拒绝/待定与会议号/密码）=====
+  {
+    id: 'meeting-demo-portal-weekly', meetingNo: '601 892 469', title: '处室周会', organizer: getDemoPerson(1), meetingLevel: '处室级',
+    participants: portalWeeklyParticipants, scheduledStart: '2026-12-15 16:00', scheduledEnd: '2026-12-15 18:00',
+    status: 'scheduled', source: 'calendar', calendarEventId: 'calendar-demo-portal-weekly', recordingIds: [],
+    onlineMeetingType: 'ruyi', creator: getDemoPerson(1), roomId: '6502', location: '6502 会议室',
+    reminder: '提前15分钟', repeatRule: '每周重复', repeatEndDate: '2027-01-13', password: '123456',
+    participantStatus: buildDemoParticipantStatus(portalWeeklyParticipants, [getDemoPerson(1), MAIN_USER_NAME]),
+    onlineStarted: false, roomOpened: false,
+  },
 ];
 
 const defaultRoomBookings: RoomBookingRecord[] = [
@@ -407,6 +440,24 @@ const demoCalendarEvents: CalendarEventRecord[] = [
     meetingId: 'meeting-weekly-sync', location: '6407 会议室',
     organizer: MAIN_USER_NAME, creator: MAIN_USER_NAME,
     room: '6407', reminder: '提前15分钟', repeatRule: '每周',
+  },
+  // ===== PC Web 门户「我的日程」演示：本人发起 / 受邀人视角 =====
+  {
+    id: 'calendar-demo-portal-owner', date: '2026-12-14', title: '门户项目周会', type: 'meeting',
+    category: 'meeting', startTime: '16:00', endTime: '17:00',
+    meetingId: 'meeting-demo-portal-owner', location: '6404 会议室',
+    organizer: MAIN_USER_NAME, creator: MAIN_USER_NAME,
+    participants: buildDemoEventParticipants(portalOwnerParticipants, [MAIN_USER_NAME]),
+    room: '6404', meetingLevel: '部门级', reminder: '提前15分钟', repeatRule: '不重复',
+    description: '同步门户本周迭代进展与上线准备。',
+  },
+  {
+    id: 'calendar-demo-portal-weekly', date: '2026-12-15', title: '处室周会', type: 'meeting',
+    category: 'meeting', startTime: '16:00', endTime: '18:00',
+    meetingId: 'meeting-demo-portal-weekly', location: '6502 会议室',
+    organizer: getDemoPerson(1), creator: getDemoPerson(1),
+    participants: buildDemoEventParticipants(portalWeeklyParticipants, [getDemoPerson(1), MAIN_USER_NAME]),
+    room: '6502', meetingLevel: '处室级', reminder: '提前15分钟', repeatRule: '每周重复',
   },
 ];
 
@@ -502,7 +553,7 @@ const loadState = (): PersistedMeetingState => {
     if (raw) {
       const saved = JSON.parse(raw) as Partial<PersistedMeetingState>;
       const savedMeetings = saved.meetings ?? defaultMeetings;
-      const demosToMerge = defaultMeetings.filter((meeting) => ['pending_approval', 'rejected', 'expired'].includes(meeting.status) || meeting.id === 'meeting-demo-ongoing-mine');
+      const demosToMerge = defaultMeetings.filter((meeting) => ['pending_approval', 'rejected', 'expired'].includes(meeting.status) || meeting.id === 'meeting-demo-ongoing-mine' || ['meeting-demo-portal-owner', 'meeting-demo-portal-weekly'].includes(meeting.id));
       const meetingsWithDemos = [...savedMeetings, ...demosToMerge.filter((demo) => !savedMeetings.some((meeting) => meeting.id === demo.id))];
       const meetings = meetingsWithDemos
         .map(normalizeMeeting)
@@ -566,6 +617,12 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
     let createdMeeting: MeetingRecord | undefined;
     set((state) => {
       const createdAt = Date.now();
+      const allDay = Boolean(draft.allDay);
+      const participants = Array.from(new Set([draft.organizer, ...draft.participants]));
+      const eventParticipants: EventParticipant[] = participants.map((name) => ({
+        name,
+        response: name === draft.organizer ? 'accepted' : 'pending',
+      }));
       const shouldCreateMeeting = draft.createMeeting || draft.onlineMeetingType !== 'none' || Boolean(draft.roomId);
       const meetingId = shouldCreateMeeting ? `meeting-${createdAt}` : undefined;
       const eventId = `calendar-${createdAt}`;
@@ -576,13 +633,18 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
         title: draft.title,
         type: shouldCreateMeeting ? 'meeting' : 'other',
         category: shouldCreateMeeting ? 'meeting' : 'personal',
-        startTime: draft.startTime,
-        endTime: draft.endTime,
+        startTime: allDay ? undefined : draft.startTime,
+        endTime: allDay ? undefined : draft.endTime,
         location: draft.location,
         meetingId,
         meetingLevel: draft.meetingType,
+        room: draft.roomId,
         organizer: draft.organizer,
         creator: draft.organizer,
+        participants: eventParticipants,
+        reminder: draft.reminder,
+        repeatRule: draft.repeatRule,
+        description: draft.description,
       };
       const calendarEvents = [calendarEvent, ...state.calendarEvents];
       let meetings = state.meetings;
@@ -594,9 +656,13 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
           meetingNo: draft.onlineMeetingType === 'ruyi' ? createMeetingNo() : '',
           title: draft.title,
           organizer: draft.organizer,
-          participants: Array.from(new Set([draft.organizer, ...draft.participants])),
-          scheduledStart: `${draft.date} ${draft.startTime}`,
-          scheduledEnd: `${draft.date} ${draft.endTime}`,
+          participants,
+          participantStatus: Object.fromEntries(participants.map((name) => [
+            name,
+            { response: name === draft.organizer ? 'accepted' : 'pending' } as ParticipantStatus,
+          ])),
+          scheduledStart: `${draft.date} ${allDay ? '00:00' : draft.startTime}`,
+          scheduledEnd: `${draft.date} ${allDay ? '23:59' : draft.endTime}`,
           status: 'scheduled',
           source: draft.source ?? 'calendar',
           calendarEventId: eventId,
@@ -607,6 +673,10 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
           roomBookingId,
           location: draft.location,
           meetingLevel: draft.meetingType,
+          reminder: draft.reminder,
+          repeatRule: draft.repeatRule,
+          description: draft.description,
+          creator: draft.organizer,
           recordingIds: [],
         };
         meetings = [createdMeeting, ...meetings];
@@ -620,8 +690,8 @@ export const useMeetingStore = create<MeetingStoreState>((set) => ({
           title: draft.title,
           host: draft.organizer,
           department: '信息管理部',
-          startSlot: timeToSlot(draft.startTime),
-          endSlot: Math.max(timeToSlot(draft.startTime) + 1, timeToSlot(draft.endTime)),
+          startSlot: timeToSlot(allDay ? '00:00' : draft.startTime),
+          endSlot: Math.max(timeToSlot(allDay ? '00:00' : draft.startTime) + 1, timeToSlot(allDay ? '23:59' : draft.endTime)),
           meetingId,
           mine: true,
         };

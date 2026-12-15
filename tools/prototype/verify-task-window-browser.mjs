@@ -90,7 +90,7 @@ try {
   await page.goto(`${BASE}/pc_client/meetings`, { waitUntil: 'domcontentloaded' });
   await page.getByText('预定会议', { exact: true }).click();
   await page.waitForURL((url) => url.pathname.endsWith('/pc_client/meetings/create'), { timeout: 8000 });
-  pass('预定会议复用创建日程窗口', (await page.locator('h1').first().innerText()) === '创建日程');
+  pass('预定会议复用同一任务窗口', (await page.locator('h1').first().innerText()) === '预定会议');
   pass('预定会议不打开浏览器新页', context.pages().length === 1, `pages=${context.pages().length}`);
   pass('运行时无新增控制台错误', errors.length === 0, errors.join(' | '));
 } finally {

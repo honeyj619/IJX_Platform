@@ -27,6 +27,10 @@ interface ParticipantSelectorProps {
   organizerName?: string;
   disabled?: boolean;
   placeholder?: string;
+  /** 传入后批量入口改为输入框右侧文字按钮（门户弹框使用「批量添加」），默认保留图标按钮 */
+  batchTriggerLabel?: string;
+  /** 批量通讯录浮层开关变化：宿主可在浮层打开时禁用外层弹框的 Esc 关闭 */
+  onBatchOpenChange?: (open: boolean) => void;
 }
 
 /** 邮箱格式（原型演示口径）：local@domain.tld，统一小写判重 */
@@ -65,6 +69,8 @@ export default function ParticipantSelector({
   organizerName,
   disabled = false,
   placeholder = '请选择参与人',
+  batchTriggerLabel,
+  onBatchOpenChange,
 }: ParticipantSelectorProps) {
   const groups = useImStore((state) => state.groups);
   const [keyword, setKeyword] = useState('');
@@ -202,6 +208,12 @@ export default function ParticipantSelector({
     if (disabled) return;
     setSuggestOpen(false);
     setBatchOpen(true);
+    onBatchOpenChange?.(true);
+  };
+
+  const handleBatchOpenChange = (next: boolean) => {
+    setBatchOpen(next);
+    onBatchOpenChange?.(next);
   };
 
   const personSelections = useMemo<ContactSelection[]>(
@@ -306,8 +318,8 @@ export default function ParticipantSelector({
   };
 
   return (
-    <div className="relative min-w-0 flex-1" ref={containerRef}>
-      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-[#dcdfe6] bg-white py-1 pl-3 pr-11 focus-within:border-theme-500 dark:border-[#414243] dark:!bg-[#262727] dark:focus-within:border-theme-500">
+    <div className={`relative min-w-0 flex-1 ${batchTriggerLabel ? 'pr-[88px]' : ''}`} ref={containerRef}>
+      <div className={`flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-[#dcdfe6] bg-white py-1 pl-3 ${batchTriggerLabel ? 'pr-3' : 'pr-11'} focus-within:border-theme-500 dark:border-[#414243] dark:!bg-[#262727] dark:focus-within:border-theme-500`}>
         {value.map(item => (
           <span
             key={item.id}
@@ -344,16 +356,29 @@ export default function ParticipantSelector({
           className="h-7 min-w-[120px] flex-1 border-0 bg-transparent text-sm text-[#303133] outline-none placeholder:text-[#909399] dark:text-[#e5eaf3] dark:placeholder:text-[#a3a6ad]"
         />
       </div>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={openBatchPicker}
-        aria-label="批量添加"
-        title="批量添加"
-        className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-r-lg text-[#606266] transition-colors hover:bg-[#f5f7fa] hover:text-theme-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#cfd3dc] dark:hover:bg-[#343434] dark:hover:text-theme-300"
-      >
-        <UserPlus size={16} />
-      </button>
+      {batchTriggerLabel ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={openBatchPicker}
+          aria-label={batchTriggerLabel}
+          title={batchTriggerLabel}
+          className="absolute right-0 top-0 flex h-10 items-center whitespace-nowrap px-1 text-sm font-medium text-theme-600 transition-colors hover:text-theme-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-theme-300 dark:hover:text-theme-200"
+        >
+          +{batchTriggerLabel}
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={openBatchPicker}
+          aria-label="批量添加"
+          title="批量添加"
+          className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-r-lg text-[#606266] transition-colors hover:bg-[#f5f7fa] hover:text-theme-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#cfd3dc] dark:hover:bg-[#343434] dark:hover:text-theme-300"
+        >
+          <UserPlus size={16} />
+        </button>
+      )}
       {suggestOpen && (
         <div
           id="participant-suggest-list"
@@ -377,7 +402,7 @@ export default function ParticipantSelector({
       )}
       <ContactPicker
         open={batchOpen}
-        onOpenChange={setBatchOpen}
+        onOpenChange={handleBatchOpenChange}
         hideTrigger
         tabs={['directory']}
         allowedKinds={['person']}

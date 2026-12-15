@@ -12,6 +12,8 @@ interface ModalProps {
   zIndexClassName?: string;
   /** 自定义顶部区域：传入后替换默认白底标题栏（关闭按钮需由自定义区域提供） */
   header?: ReactNode;
+  /** 内容区容器附加类名：默认纵向滚动；双工作面弹框传 `flex min-h-0 flex-1 overflow-hidden` 关闭外层滚动 */
+  bodyClassName?: string;
   /** 抑制 Esc 关闭（确认弹框叠加时由外层使用，避免 Esc 同时关闭两层） */
   escapeDisabled?: boolean;
 }
@@ -21,7 +23,7 @@ const focusableSelector = [
   'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
-export default function Modal({ open, title, children, onClose, footer, widthClassName = 'max-w-lg', closeOnBackdrop = true, zIndexClassName = 'z-[110]', header, escapeDisabled = false }: ModalProps) {
+export default function Modal({ open, title, children, onClose, footer, widthClassName = 'max-w-lg', closeOnBackdrop = true, zIndexClassName = 'z-[110]', header, bodyClassName, escapeDisabled = false }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function Modal({ open, title, children, onClose, footer, widthCla
             <button type="button" onClick={onClose} title="关闭" className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"><X size={18} /></button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className={`min-h-0 flex-1 ${bodyClassName ?? 'overflow-y-auto'}`}>{children}</div>
         {footer && <div className="shrink-0 border-t border-gray-100 px-6 py-4 dark:border-gray-800">{footer}</div>}
       </div>
     </div>

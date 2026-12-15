@@ -5,6 +5,8 @@ import { Check, Copy, FileVideo, MoreHorizontal, Pencil, Play, X } from 'lucide-
 import { MAIN_USER_NAME } from '../data/people';
 import { formatDuration, type MeetingRecord, useMeetingStore } from '../store/meetingStore';
 import { openScheduleTaskWindow } from '../utils/taskWindow';
+import { copyTextToClipboard } from '../utils/clipboard';
+import { buildMeetingInviteText } from '../utils/meetingInvite';
 import Modal from './interaction/Modal';
 import ScheduleDetailDialog, {
   CheckInHeaderButton,
@@ -63,6 +65,7 @@ export default function MeetingDetailDialog({ meeting: initial, onClose, onEnter
   /** 编辑与日程详情对齐：未开始（待开始 / 审批中）的本人会议均可编辑，不受计划时间是否已过影响 */
   const canEdit = isMine && ['scheduled', 'pending_approval'].includes(meeting.status);
   const canJoin = ['scheduled', 'ongoing'].includes(meeting.status);
+  const canStart = isMine && meeting.status === 'scheduled';
   const isOnline = meeting.onlineMeetingType != null && meeting.onlineMeetingType !== 'none';
   const onlineText = meeting.onlineMeetingType === 'ruyi' ? '如意会议' : meeting.onlineMeetingType === 'external' ? (meeting.externalMeetingUrl ?? '--') : '不使用线上会议';
   const participants: ScheduleDetailParticipant[] = meeting.participants.map((name) => {
@@ -79,7 +82,7 @@ export default function MeetingDetailDialog({ meeting: initial, onClose, onEnter
     ...(isOnline ? [
       { label: '线上会议', value: onlineText },
       { label: '会议号', value: meeting.meetingNo || '--' },
-      { label: '入会密码', value: meeting.password ? '已设置' : '未设置' },
+      { label: '入会密码', value: meeting.password || '未设置' },
     ] : []),
   ];
   const myResponse = meeting.participantStatus?.[MAIN_USER_NAME]?.response ?? 'pending';
@@ -98,7 +101,22 @@ export default function MeetingDetailDialog({ meeting: initial, onClose, onEnter
   const handleExportCheckIn = () => setToast('签到明细.xlsx 已导出');
 
   const copyInvite = async () => {
-    await navigator.clipboard?.writeText(`${meeting.title}\n${meeting.meetingNo ? `会议号：${meeting.meetingNo}` : meeting.externalMeetingUrl ? `会议链接：${meeting.externalMeetingUrl}` : `地点：${meeting.location || '待定'}`}`);
+    const timeText = formatScheduleTimeText(meeting.scheduledStart.slice(0, 10), meeting.scheduledStart.slice(11, 16), meeting.scheduledEnd.slice(11, 16));
+    const text = buildMeetingInviteText({
+      title: meeting.title,
+      timeText,
+      organizer: meeting.organizer,
+      meetingNo: meeting.meetingNo,
+      password: meeting.password,
+      location: meeting.roomId ? `${meeting.roomId} 会议室` : meeting.location,
+      onlineType: meeting.onlineMeetingType,
+      externalUrl: meeting.externalMeetingUrl,
+    });
+    const ok = await copyTextToClipboard(text);
+    if (!ok) {
+      setToast('复制失败，请手动选择会议信息');
+      return;
+    }
     setCopied(true); window.setTimeout(() => setCopied(false), 1200);
   };
 
@@ -182,7 +200,7 @@ export default function MeetingDetailDialog({ meeting: initial, onClose, onEnter
                   data-requirement-id="ruyi-meetings-rtc-bridge"
                   onClick={() => { if (meeting.roomOpened) setToast('已在会议中'); else { updateMeeting(meeting.id, { onlineStarted: true, roomOpened: true }); checkInOnline(meeting.id, MAIN_USER_NAME); onEnterRtc?.(meeting); } }}
                   className="h-9 rounded bg-theme-600 px-4 text-sm font-medium text-white hover:bg-theme-700"
-                >{meeting.status === 'ongoing' ? '进入会议' : '加入会议'}</button>
+                >{meeting.status === 'ongoing' ? '进入会议' : canStart ? '发起会议' : '加入会议'}</button>
               )}
               {canJoin && meeting.onlineMeetingType === 'external' && meeting.externalMeetingUrl && <button type="button" onClick={() => window.open(meeting.externalMeetingUrl, '_blank', 'noopener,noreferrer')} className="h-9 rounded bg-theme-600 px-4 text-sm font-medium text-white hover:bg-theme-700">打开会议链接</button>}
             </div>
