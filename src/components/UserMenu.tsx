@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { User, Settings, LogOut, Shield, Download, CircleHelp, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MAIN_USER_AVATAR, MAIN_USER_NAME } from "../data/people";
 import { createFeedbackPageContext, saveFeedbackPageContext } from "../utils/feedbackPageContext";
 import { usePrototypeSessionStore } from "../store/prototypeSessionStore";
+import { CLIENT_INSTALLER_NAME, CLIENT_LATEST_VERSION } from "../constants/clientVersion";
 
 interface MenuItem {
   id: string;
@@ -23,10 +25,52 @@ interface UserMenuProps {
 export function UserMenu({ collapsed = false, feedbackPageTitle = '' }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [toast, setToast] = useState('');
+  const [rowWidth, setRowWidth] = useState<number | null>(null);
+  const [pillHover, setPillHover] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const logoutChannel = usePrototypeSessionStore(state => state.logoutChannel);
+
+  /* 侧栏拖拽缩放适配：宽度不足以完整展示名字时隐藏名字，头像始终等比缩小（保持正方形，不压缩变形） */
+  const AVATAR_MAX = 40;
+  const AVATAR_MIN = 24;
+  const PILL_TEXT_WIDTH = 58;   // 「新版本」胶囊按钮近似宽度
+  const PILL_ICON_WIDTH = 28;   // 收窄后图标态按钮宽度
+  const ROW_GAP_WIDTH = 6;      // 行内 gap-1.5
+  const AVATAR_BUTTON_PAD = 8;  // 头像按钮 p-1 左右内边距合计
+  const showName = !collapsed && (rowWidth === null || rowWidth >= 176);
+  const showPill = collapsed || rowWidth === null || rowWidth >= AVATAR_BUTTON_PAD + AVATAR_MIN + ROW_GAP_WIDTH + PILL_ICON_WIDTH;
+  const pillIconMode = collapsed || (!!rowWidth && rowWidth < 120);
+  const pillWidth = pillIconMode ? PILL_ICON_WIDTH : PILL_TEXT_WIDTH;
+  const avatarSize = collapsed
+    ? 36
+    : showName
+      ? AVATAR_MAX
+      : Math.max(
+          AVATAR_MIN,
+          Math.min(AVATAR_MAX, (rowWidth ?? AVATAR_MAX) - AVATAR_BUTTON_PAD - (showPill ? ROW_GAP_WIDTH + pillWidth : 0))
+        );
+  const tightLayout = !collapsed && !showName;
+
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) setRowWidth(entry.contentRect.width);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // 「新版本」入口：悬浮展示最新版本号，点击开始下载安装包（原型以 toast 提示模拟下载）
+  const handleNewVersionDownload = () => {
+    setToast(`开始下载新版本安装包 ${CLIENT_INSTALLER_NAME}`);
+    window.setTimeout(() => setToast(''), 2200);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -106,18 +150,60 @@ export function UserMenu({ collapsed = false, feedbackPageTitle = '' }: UserMenu
 
   return (
     <div className="relative" ref={menuRef}>
-      {/* 头像按钮 */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center rounded-lg hover:bg-white/10 transition-colors ${collapsed ? 'justify-center p-1' : 'gap-2 p-2 w-full'}`}
-      >
-        <img
-          src={MAIN_USER_AVATAR}
-          alt="用户头像"
-          className={`flex-shrink-0 cursor-pointer rounded-lg border-0 transition-opacity hover:opacity-90 ${collapsed ? 'w-9 h-9' : 'w-10 h-10'}`}
-        />
-        {!collapsed && <span className="hidden truncate text-lg font-bold text-black md:block dark:text-white">{MAIN_USER_NAME}</span>}
-      </button>
+      <div ref={rowRef} className={collapsed ? 'flex flex-col items-center gap-2' : 'flex items-center gap-1.5'}>
+        {/* 头像按钮 */}
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className={`flex items-center rounded-lg hover:bg-white/10 transition-colors ${collapsed ? 'justify-center p-1' : tightLayout ? 'flex-shrink-0 justify-center p-1' : 'min-w-0 flex-1 gap-2 p-2'}`}
+        >
+          <img
+            src={MAIN_USER_AVATAR}
+            alt="用户头像"
+            style={{ width: avatarSize, height: avatarSize }}
+            className="flex-shrink-0 cursor-pointer rounded-lg border-0 object-cover transition-opacity hover:opacity-90"
+          />
+          {showName && <span className="hidden truncate text-lg font-bold text-black md:block dark:text-white">{MAIN_USER_NAME}</span>}
+        </button>
+
+        {/* 新版本入口：悬浮展示版本号，点击开始下载安装包；空间不足时收缩为图标，再不足时隐藏 */}
+        {showPill && (
+          <div
+            ref={pillRef}
+            className="relative flex-shrink-0"
+            onMouseEnter={() => setPillHover(true)}
+            onMouseLeave={() => setPillHover(false)}
+          >
+            <button
+              type="button"
+              onClick={handleNewVersionDownload}
+              aria-label={`下载新版本安装包，最新版本 ${CLIENT_LATEST_VERSION}`}
+              style={pillIconMode ? { width: PILL_ICON_WIDTH, height: PILL_ICON_WIDTH } : undefined}
+              className={`flex shrink-0 items-center justify-center rounded-full bg-theme-600 text-white shadow-sm transition-colors hover:bg-theme-700 ${pillIconMode ? '' : 'h-7 px-2.5'}`}
+            >
+              {pillIconMode ? <Download size={14} /> : <span className="text-xs font-medium leading-none">新版本</span>}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 版本号气泡：portal 渲染到 body，不受导航栏 overflow-hidden 宽度裁剪 */}
+      {pillHover && showPill && pillRef.current && createPortal(
+        (() => {
+          const rect = pillRef.current!.getBoundingClientRect();
+          const style = pillIconMode
+            ? { left: rect.right + 8, top: rect.top + rect.height / 2, transform: 'translateY(-50%)' }
+            : { left: rect.left + rect.width / 2, top: rect.bottom + 6, transform: 'translateX(-50%)' };
+          return (
+            <div
+              className="pointer-events-none fixed z-[70] whitespace-nowrap rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs text-white shadow-lg"
+              style={style}
+            >
+              最新版本 v{CLIENT_LATEST_VERSION}
+            </div>
+          );
+        })(),
+        document.body
+      )}
 
       {/* 下拉菜单 */}
       {isOpen && (
@@ -154,12 +240,22 @@ export function UserMenu({ collapsed = false, feedbackPageTitle = '' }: UserMenu
                 >
                   <span className="text-gray-500 dark:text-gray-400">{item.icon}</span>
                   <span className="flex-1 text-left">{item.label}</span>
+                  {item.id === 'settings' && (
+                    <span
+                      title={`有新版本可更新：v${CLIENT_LATEST_VERSION}`}
+                      aria-label={`有新版本可更新：v${CLIENT_LATEST_VERSION}`}
+                      className="h-2 w-2 flex-shrink-0 rounded-full bg-red-500"
+                    />
+                  )}
                 </button>
               )
             ))}
           </div>
         </div>
       )}
+
+      {/* 下载提示 */}
+      {toast && <div className="fixed left-1/2 top-20 z-[90] -translate-x-1/2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white shadow-xl">{toast}</div>}
 
       {/* 退出登录确认弹窗：确认后清除客户端登录态并回到客户端未登录页 */}
       {confirmLogout && (

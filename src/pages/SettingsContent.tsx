@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useThemeStore, Skin } from '../store/themeStore';
 import {
   Sun, Moon, Bell, Lock, Globe, Database, Info, Settings as SettingsIcon,
-  Smartphone, Monitor, Trash2, RefreshCw, ExternalLink, Check, X
+  Smartphone, Monitor, Trash2, RefreshCw, ExternalLink, Check, X, Download
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
+import { CLIENT_INSTALLER_NAME, CLIENT_LATEST_VERSION } from '../constants/clientVersion';
 
 /* ── Toggle Switch ── */
 function Toggle({ enabled, onChange }: { enabled: boolean; onChange: (v: boolean) => void }) {
@@ -103,6 +104,13 @@ export default function Settings() {
 
   /* storage */
   const [autoClean, setAutoClean] = useState('never');
+
+  /* 新版本下载提示 */
+  const [versionToast, setVersionToast] = useState('');
+  const handleDownloadNewVersion = () => {
+    setVersionToast(`开始下载新版本安装包 ${CLIENT_INSTALLER_NAME}`);
+    window.setTimeout(() => setVersionToast(''), 2200);
+  };
 
   /* privacy */
   const [showPwdForm, setShowPwdForm] = useState(false);
@@ -482,10 +490,20 @@ export default function Settings() {
                   <span className="text-sm font-medium text-gray-900 dark:text-white">2026-05-01</span>
                 </div>
                 <div className="pt-3 border-t border-gray-100 dark:border-gray-700">
-                  <button className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-theme-500 hover:bg-theme-600 rounded-lg transition-colors">
-                    <RefreshCw size={14} />
-                    检查更新
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-theme-500 hover:bg-theme-600 rounded-lg transition-colors">
+                      <RefreshCw size={14} />
+                      检查更新
+                    </button>
+                    <button
+                      onClick={handleDownloadNewVersion}
+                      title={`可更新到 v${CLIENT_LATEST_VERSION}`}
+                      className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-theme-600 hover:bg-theme-700 rounded-lg transition-colors"
+                    >
+                      <Download size={14} />
+                      下载新版
+                    </button>
+                  </div>
                 </div>
               </div>
             </SectionCard>
@@ -534,7 +552,14 @@ export default function Settings() {
                 <span className={activeTab === tab.id ? 'text-theme-600' : 'text-gray-400'}>
                   {tab.icon}
                 </span>
-                <span className="font-medium">{tab.label}</span>
+                <span className="flex-1 font-medium">{tab.label}</span>
+                {tab.id === 'about' && (
+                  <span
+                    title={`有新版本可更新：v${CLIENT_LATEST_VERSION}`}
+                    aria-label={`有新版本可更新：v${CLIENT_LATEST_VERSION}`}
+                    className="h-2 w-2 flex-shrink-0 rounded-full bg-red-500"
+                  />
+                )}
               </button>
             ))}
           </nav>
@@ -545,6 +570,9 @@ export default function Settings() {
           {renderContent()}
         </div>
       </div>
+
+      {/* 新版本下载提示 */}
+      {versionToast && <div className="fixed left-1/2 top-20 z-[90] -translate-x-1/2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white shadow-xl">{versionToast}</div>}
     </div>
   );
 }
