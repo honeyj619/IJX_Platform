@@ -8,7 +8,7 @@
       :class="{ active: currentName === tab.name }"
       :aria-current="currentName === tab.name ? 'page' : undefined"
     >
-      <img class="tab-icon" :src="currentName === tab.name ? tab.iconActive : tab.icon" :alt="tab.label" draggable="false">
+      <img class="tab-icon" :src="currentName === tab.name ? tab.iconActive : tab.icon" alt="" aria-hidden="true" draggable="false">
       <span class="tab-label">{{ tab.label }}</span>
     </router-link>
   </nav>
@@ -33,10 +33,10 @@ const route = useRoute()
 const currentName = computed(() => route.name)
 
 const tabs = [
-  { name: 'Home', to: '/', label: '首页', icon: homeIcon, iconActive: homeActiveIcon },
+  { name: 'Message', to: '/message', label: '消息', icon: messageIcon, iconActive: messageActiveIcon },
+  { name: 'Home', to: '/', label: '门户', icon: homeIcon, iconActive: homeActiveIcon },
   { name: 'Schedule', to: '/schedule', label: '日程', icon: scheduleIcon, iconActive: scheduleActiveIcon },
   { name: 'Workspace', to: '/workspace', label: '工作台', icon: workspaceIcon, iconActive: workspaceActiveIcon },
-  { name: 'Message', to: '/message', label: '消息', icon: messageIcon, iconActive: messageActiveIcon },
   { name: 'Profile', to: '/profile', label: '我的', icon: profileIcon, iconActive: profileActiveIcon }
 ]
 </script>

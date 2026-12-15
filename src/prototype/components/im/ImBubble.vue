@@ -9,7 +9,7 @@
   </div>
 
   <div v-else class="im-msg-row" :class="{ mine }">
-    <ImAvatar :name="displayName(state, msg.from)" :icon="senderIcon" :size="36" />
+    <ImAvatar :name="displayName(state, msg.from)" :src="getPersonAvatar(displayName(state, msg.from))" :size="40" />
     <div class="im-msg-wrap">
       <div v-if="isGroup && !mine" class="im-msg-sender im-truncate">{{ displayName(state, msg.from) }}</div>
       <div
@@ -110,15 +110,15 @@
         <!-- 话题入口 -->
         <button v-if="msg.topicId" type="button" class="im-link im-small" style="margin-top: 6px" @click.stop="emit('openTopic', msg.topicId)">查看话题讨论 ›</button>
 
-        <div class="im-bubble__meta">
-          <span v-if="msg.scheduled">定时{{ msg.scheduleAt ? ' ' + msg.scheduleAt : '' }}</span>
-          <span v-if="msg.burn">阅后即焚</span>
-          <span v-if="msg.edited">已编辑</span>
-          <span v-if="msg.status === 'sending'">发送中</span>
-          <span v-if="msg.status === 'failed'">发送失败</span>
-          <span v-if="msg.status === 'read'">已读</span>
-          <span>{{ msg.time }}</span>
-        </div>
+      </div>
+      <div class="im-bubble__meta">
+        <span v-if="msg.scheduled">定时{{ msg.scheduleAt ? ' ' + msg.scheduleAt : '' }}</span>
+        <span v-if="msg.burn">阅后即焚</span>
+        <span v-if="msg.edited">已编辑</span>
+        <span v-if="msg.status === 'sending'">发送中</span>
+        <span v-if="msg.status === 'failed'">发送失败</span>
+        <span v-if="msg.status === 'read'">已读</span>
+        <span>{{ msg.time }}</span>
       </div>
 
       <div v-if="reactionList.length" class="im-bubble__reactions" :style="mine ? 'justify-content: flex-end' : ''">
@@ -135,6 +135,7 @@
 </template>
 
 <script setup>
+import { getPersonAvatar } from '../../im/data/people'
 import ImIcon from './ImIcon.vue'
 import { computed, reactive } from 'vue'
 import ImAvatar from './ImAvatar.vue'
@@ -156,7 +157,7 @@ const emit = defineEmits(['menu', 'open', 'reedit', 'chain', 'openTopic'])
 
 const CARD_TYPES = ['file', 'card', 'article', 'merge', 'call']
 const isCard = computed(() => CARD_TYPES.includes(props.msg.type) || ['vote', 'chain'].includes(props.msg.type))
-const senderIcon = computed(() => props.msg.from === 'me' ? '梁' : '')
+
 const cardName = computed(() => props.msg.card?.id ? displayName(props.state, props.msg.card.id) : (props.msg.title || '联系人'))
 const callLabel = computed(() => {
   const m = props.msg

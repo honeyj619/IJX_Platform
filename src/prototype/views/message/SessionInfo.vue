@@ -1,20 +1,19 @@
 <template>
-  <div class="im-page">
+  <div class="im-page im-settings">
     <ImNavBar title="会话设置" />
     <div class="im-scroll">
       <div class="im-card" style="display: flex; align-items: center; gap: 12px; padding: 16px">
-        <ImAvatar :name="session ? sessionTitle(state, session) : ''" :icon="session ? sessionIcon(state, session) : ''" :size="52" />
+        <ImAvatar :name="session ? sessionTitle(state, session) : ''" :icon="session ? sessionIcon(state, session) : ''" :session="session" :state="state" :size="48" />
         <div class="im-flex-1">
-          <div>{{ session ? sessionTitle(state, session) : '' }}</div>
+          <div class="im-truncate im-info-name">{{ session ? sessionTitle(state, session) : '' }}</div>
           <div class="im-small im-muted">{{ typeLabel }} · 未读 {{ session?.unread || 0 }}</div>
         </div>
       </div>
 
       <div class="im-card">
-        <button v-for="sw in SWITCHES" :key="sw.key" type="button" class="im-row" @click="onSwitch(sw.key)">
+        <button v-for="sw in SWITCHES" :key="sw.key" type="button" class="im-row" role="switch" :aria-checked="sw.get()" @click="onSwitch(sw.key)">
           <span class="im-row__main"><span class="im-row__title">{{ sw.label }}</span></span>
-          <span class="im-row__value">{{ sw.get() ? '已开启' : '未开启' }}</span>
-          <span class="im-chevron"><ImIcon name="chevron" :size="16" /></span>
+          <span class="im-switch" aria-hidden="true" />
         </button>
       </div>
 
@@ -44,7 +43,7 @@
       </div>
 
       <div class="im-card">
-        <button type="button" class="im-row" @click="doClear"><span class="im-row__main"><span class="im-row__title im-btn--danger">清空聊天记录</span></span></button>
+        <button type="button" class="im-row" @click="doClear"><span class="im-row__main"><span class="im-row__title im-btn--danger">清空聊天记录</span></span><span class="im-chevron"><ImIcon name="chevron" :size="16" /></span></button>
         <button type="button" class="im-row" @click="doRemove"><span class="im-row__main"><span class="im-row__title im-btn--danger">删除会话</span></span></button>
       </div>
 
@@ -86,7 +85,7 @@ const GROUP_TABS = [
   { key: 'requests', label: '加群审批' }
 ]
 const SWITCHES = [
-  { key: 'pin', label: '置顶会话', get: () => !!session.value?.pinned },
+  { key: 'pin', label: '置顶聊天', get: () => !!session.value?.pinned },
   { key: 'star', label: '星标会话', get: () => !!session.value?.starred },
   { key: 'mute', label: '消息免打扰', get: () => !!session.value?.mute },
   { key: 'hidden', label: '隐藏会话', get: () => !!session.value?.hidden },

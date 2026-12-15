@@ -16,7 +16,7 @@ const router = useRouter()
 
 /* App 端业务页面标题映射（与 TabBar 五入口一致） */
 const PAGE_TITLES = {
-  '/': '首页',
+  '/': '门户',
   '/schedule': '日程',
   '/workspace': '工作台',
   '/message': '消息',
@@ -28,7 +28,7 @@ const PAGE_TITLES = {
  * 路由切换时保存「最近访问的业务页面」，供「我的—帮助与反馈」默认关联。
  * 排除：/profile、/profile/feedback*（反馈页自身）、登录页。
  * 等 router.isReady() 后再记录——直接深链进入时初始 fullPath 为 '/'，
- * 未就绪的 immediate 触发会把浏览器实际路径误记录成首页。
+ * 未就绪的 immediate 触发会把浏览器实际路径误记录成门户。
  */
 const BUSINESS_PAGE_EXCLUDE = [/^\/profile(\/|$)/, /^\/login/]
 const isBusinessPage = (path) =>

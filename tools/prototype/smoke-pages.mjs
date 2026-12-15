@@ -17,13 +17,13 @@ const viteEntry = path.join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.
 const outputDir = path.join(process.cwd(), 'node_modules', '.prototype-check-dist')
 
 const routes = [
-  { name: 'Home', path: '/', marker: 'Home' },
+  { name: 'Message', path: '/message', marker: 'Message' },
+  { name: 'Portal', path: '/', marker: 'Home' },
   { name: 'Schedule', path: '/schedule', marker: 'Schedule' },
   { name: 'Workspace', path: '/workspace', marker: 'Workspace' },
   { name: 'Profile', path: '/profile', marker: 'Profile' },
   { name: 'ProfileFeedback', path: '/profile/feedback', marker: '/profile/feedback' },
   { name: 'ProfileFeedbackDetail', path: '/profile/feedback/feedback-seed-1', marker: '/profile/feedback/:feedbackId' },
-  { name: 'Message', path: '/message', marker: 'Message' },
   { name: 'MessageSearch', path: '/message/search', marker: '/message/search' },
   { name: 'MessageChat', path: '/message/chat/' + 's-g-fe', marker: '/message/chat/:sessionId' },
   { name: 'MessageInfo', path: '/message/info/' + 's-g-fe', marker: '/message/info/:sessionId' },

@@ -1,28 +1,31 @@
 <template>
-  <div class="im-page">
-    <ImNavBar title="消息" :back="false">
-      <template #right>
-        <button type="button" class="im-nav__btn" aria-label="搜索" @click="router.push('/message/search')"><ImIcon name="search" :size="20" /></button>
-        <button type="button" class="im-nav__btn" aria-label="新建" @click="menuOpen = true"><ImIcon name="plus" :size="22" /></button>
+  <div class="im-page im-inbox" @keydown.esc="closeMenu">
+    <div class="im-message-hero">
+      <img class="im-message-hero__bg" :src="messageHeaderBg" :srcset="`${messageHeaderBg2x} 2x, ${messageHeaderBg} 3x`" alt="">
+      <div class="im-filters">
+        <button v-for="f in FILTERS" :key="f.key" type="button" class="im-filter"
+          :class="{ active: filter === f.key }" :aria-pressed="filter === f.key"
+          @click="filter = f.key">
+          <span>{{ f.label }}<i v-if="f.key === 'all' && (unreadTotal || appUnread)" class="im-unread-dot" aria-label="有未读消息" /></span>
+          <img v-if="filter === f.key" :src="indicator" alt="">
+        </button>
+      </div>
+      <button type="button" class="im-nav__btn" aria-label="搜索" @click="router.push('/message/search')"><ImIcon name="search" :size="20" /></button>
+      <button ref="trigger" type="button" class="im-nav__btn" aria-label="新建" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen"><img :src="addIcon" width="20" alt=""></button>
+      <template v-if="menuOpen">
+        <div class="im-dismiss" @click="closeMenu" />
+        <div class="im-quick" @focusout="leaveMenu">
+          <button v-for="item in quick" :key="item.label" type="button" @click="go(item)">
+            <ImIcon v-if="item.svg" :name="item.svg" :size="16" /><img v-else :src="item.icon" alt="">{{ item.label }}
+          </button>
+        </div>
       </template>
-    </ImNavBar>
-
-    <div class="im-filters">
-      <button
-        v-for="f in FILTERS"
-        :key="f.key"
-        type="button"
-        class="im-filter"
-        :class="{ active: filter === f.key }"
-        :aria-selected="filter === f.key"
-        @click="filter = f.key"
-      >{{ f.label }}<span v-if="f.key === 'all' && unreadTotal" class="im-filter__count">{{ unreadTotal }}</span></button>
     </div>
 
     <div class="im-scroll">
       <!-- 「i吉祥」应用消息（与管理后台审批动作共享同一份数据；点击进通知列表） -->
       <button type="button" class="im-session" @click="router.push('/message/app-notice')">
-        <ImAvatar :name="IJX_APP_NAME" :src="IJX_APP_AVATAR" :icon="IJX_APP_ICON" :badge="appUnread" :size="46" color="#fff" framed />
+        <ImAvatar :name="IJX_APP_NAME" :src="IJX_APP_AVATAR" :icon="IJX_APP_ICON" :badge="appUnread" :size="45" color="#fff" framed />
         <span class="im-session__main">
           <span class="im-session__top">
             <span class="im-session__name">{{ IJX_APP_NAME }}</span>
@@ -41,7 +44,7 @@
         class="im-session"
         @click="router.push(`/profile/feedback/${fc.feedbackId}`)"
       >
-        <ImAvatar name="反馈" icon="馈" :size="46" />
+        <ImAvatar name="反馈" icon="馈" :size="45" />
         <span class="im-session__main">
           <span class="im-session__top">
             <span class="im-session__name">{{ fc.title }}</span>
@@ -61,7 +64,7 @@
           :class="{ pinned: s.pinned }"
           @click="router.push('/message/chat/' + s.id)"
         >
-          <ImAvatar :name="sessionAvatarLabel(state, s)" :icon="sessionIcon(state, s)" :badge="s.unread || 0" :size="46" />
+          <ImAvatar :name="sessionAvatarLabel(state, s)" :icon="sessionIcon(state, s)" :session="s" :state="state" :badge="s.unread || 0" :size="45" />
           <span class="im-session__main">
             <span class="im-session__top">
               <span class="im-session__name">{{ sessionTitle(state, s) }}</span>
@@ -77,16 +80,11 @@
         </button>
       </template>
       <ImEmpty v-else :title="emptyTitle" desc="切换筛选条件或发起新会话" :action-text="emptyActionText" @action="onEmptyAction" />
+      <div class="im-extra-links">
+        <button v-for="item in MENU" :key="item.label" type="button" @click="go(item)">{{ item.label }}</button>
+      </div>
       <div class="im-tabbar-space" />
     </div>
-
-    <ImSheet :open="menuOpen" title="消息" @close="menuOpen = false">
-      <div class="im-sheet__grid">
-        <button v-for="item in MENU" :key="item.label" type="button" class="im-sheet__cell" @click="go(item)">
-          <ImIcon :name="item.icon" :size="24" class="im-sheet__icon" /><span>{{ item.label }}</span>
-        </button>
-      </div>
-    </ImSheet>
   </div>
 </template>
 
@@ -94,16 +92,22 @@
 import ImIcon from '../components/im/ImIcon.vue'
 import { computed, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import ImNavBar from '../components/im/ImNavBar.vue'
+import indicator from '../assets/message/indicator.png'
+import addIcon from '../assets/message/add.png'
+import startGroup from '../assets/message/start-group.png'
+import groups from '../assets/message/groups.png'
+import scan from '../assets/message/scan.png'
 import ImAvatar from '../components/im/ImAvatar.vue'
-import ImSheet from '../components/im/ImSheet.vue'
+
 import ImEmpty from '../components/im/ImEmpty.vue'
+import messageHeaderBg2x from '../assets/message/pic-performance-bg@2x.png'
+import messageHeaderBg from '../assets/message/header.png'
 import { useImState, imStore, sessionLastLabel } from '../im/store'
 import {
   filterSessions, hasUnreadMention, sessionAvatarLabel, sessionIcon, sessionPreview, sessionTitle
 } from '../im/selectors'
 import { totalUnread } from '../im/data/utils'
-import { confirmBox } from '../im/ui'
+import { confirmBox, toast } from '../im/ui'
 import { useImTask } from '../im/task'
 import { getFeedbackConversations, subscribeFeedbackConversations } from '../../data/feedbackConversations'
 import {
@@ -135,19 +139,31 @@ function refreshAppNotices() {
 refreshAppNotices()
 const unsubscribeAppNotices = subscribeAppNotices(refreshAppNotices)
 onUnmounted(() => unsubscribeAppNotices())
+const trigger = ref(null)
+function closeMenu() {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  trigger.value?.focus()
+}
+function leaveMenu(event) {
+  if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger.value) menuOpen.value = false
+}
 const FILTERS = [
-  { key: 'all', label: '全部' },
+  { key: 'all', label: '消息' },
   { key: 'unread', label: '未读' },
-  { key: 'mention', label: '@消息' }
+  { key: 'mention', label: '@我' }
+]
+const quick = [
+  { icon: startGroup, label: '发起群聊', path: '/message/group/create' },
+  { icon: groups, label: '我的群聊', path: '/message/contacts?scope=groups' },
+  { svg: 'contacts', label: '通讯录', path: '/message/contacts', toast: '已进入通讯录（原型演示）' },
+  { icon: scan, label: '扫一扫', path: '/message/scan' }
 ]
 const MENU = [
-  { icon: 'scan', label: '扫一扫', path: '/message/scan' },
-  { icon: 'group', label: '创建群聊', path: '/message/group/create' },
-  { icon: 'contacts', label: '通讯录', path: '/message/contacts' },
-  { icon: 'chat', label: '我的群聊', path: '/message/contacts?scope=groups' },
-  { icon: 'service', label: '员工服务', path: '/message/contacts?scope=service' },
-  { icon: 'apps', label: '消息应用', path: '/message/contacts?scope=apps' },
-  { icon: 'tools', label: '恢复演示数据', action: 'reset' }
+  { label: '通讯录', path: '/message/contacts' },
+  { label: '员工服务', path: '/message/contacts?scope=service' },
+  { label: '消息应用', path: '/message/contacts?scope=apps' },
+  { label: '恢复演示数据', action: 'reset' }
 ]
 const list = computed(() => filterSessions(state.value, filter.value))
 const unreadTotal = computed(() => totalUnread(state.value.sessions))
@@ -169,6 +185,7 @@ async function resetDemo() {
 function go(item) {
   menuOpen.value = false
   if (item.action === 'reset') { resetDemo(); return }
+  if (item.toast) toast(item.toast)
   router.push(item.path)
 }
 </script>

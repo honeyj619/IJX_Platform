@@ -10,31 +10,31 @@
     </div>
 
     <div class="im-composer__line">
+      <button type="button" class="im-composer__tool" aria-label="语音" @click="togglePanel('voice')"><ImIcon name="voice" :size="21" /></button>
       <textarea
         v-model="text"
         class="im-composer__input"
         rows="1"
-        :placeholder="disabled ? '当前不可发送消息' : '输入消息…'"
+        :placeholder="disabled ? '当前不可发送消息' : '输入消息'"
         :disabled="disabled"
         @keydown.enter.exact.prevent="send"
         @input="saveDraft"
       />
-      <button type="button" class="im-composer__send" :disabled="!text.trim() || disabled || sending" :aria-busy="sending ? 'true' : null" @click="send">{{ sending ? '发送中…' : '发送' }}</button>
+      <button type="button" class="im-composer__tool" aria-label="表情" @click="togglePanel('emoji')"><ImIcon name="smile" :size="24" /></button>
+      <button v-if="text.trim() || sending" type="button" class="im-composer__send" :disabled="disabled || sending" @click="send">{{ sending ? '发送中…' : '发送' }}</button>
+      <button type="button" class="im-composer__tool" aria-label="更多" @click="togglePanel('more')"><ImIcon name="plus" :size="21" /></button>
     </div>
 
-    <div class="im-composer__tools">
-      <button v-if="isGroup" type="button" class="im-composer__tool" title="@成员" aria-label="提及成员" @click="emit('mention')"><ImIcon name="at" :size="20" /></button>
-      <button type="button" class="im-composer__tool" title="表情" aria-label="表情" @click="togglePanel('emoji')"><ImIcon name="smile" :size="20" /></button>
-      <button type="button" class="im-composer__tool" title="更多" aria-label="更多" @click="togglePanel('more')"><ImIcon name="plus" :size="20" /></button>
-      <span class="im-flex-1" />
-      <button type="button" class="im-composer__tool" title="语音通话" aria-label="语音通话" @click="emit('extra', { type: 'call', mode: 'voice' })"><ImIcon name="phone" :size="20" /></button>
-      <button type="button" class="im-composer__tool" title="视频通话" aria-label="视频通话" @click="emit('extra', { type: 'call', mode: 'video' })"><ImIcon name="video" :size="20" /></button>
+    <div v-if="panel === 'voice'" class="im-composer__tools">
+      <button type="button" class="im-composer__tool" @click="onMore({ key: 'voice', label: '语音' })">发送示例语音</button>
     </div>
 
     <div v-if="panel === 'emoji'" class="im-emoji-grid">
       <button v-for="e in EMOJIS" :key="e" type="button" @click="text += e; saveDraft()">{{ e }}</button>
     </div>
     <div v-else-if="panel === 'more'" class="im-composer__panel">
+      <button v-if="isGroup" type="button" class="im-composer__cell" @click="emit('mention')"><ImIcon name="at" />提及成员</button>
+      <button v-for="mode in ['voice','video']" :key="mode" type="button" class="im-composer__cell" @click="emit('extra', { type: 'call', mode })"><ImIcon :name="mode === 'voice' ? 'phone' : 'video'" />{{ mode === 'voice' ? '语音通话' : '视频通话' }}</button>
       <button v-for="item in MORE" :key="item.key" type="button" class="im-composer__cell" @click="onMore(item)">
         <ImIcon :name="item.icon" :size="22" /><span>{{ item.label }}</span>
       </button>

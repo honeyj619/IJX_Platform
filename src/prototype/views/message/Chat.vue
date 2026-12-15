@@ -1,8 +1,8 @@
 <template>
-  <div class="im-page">
+  <div class="im-page im-thread">
     <ImNavBar :title="session ? sessionTitle(state, session) : '会话'">
       <template #right>
-        <button type="button" class="im-nav__btn" aria-label="搜索" @click="router.push('/message/history/' + sessionId)"><ImIcon name="search" :size="20" /></button>
+        <!-- 查找聊天记录沿用会话设置中的入口 -->
         <button type="button" class="im-nav__btn" aria-label="会话设置" @click="router.push('/message/info/' + sessionId)"><ImIcon name="more" :size="20" /></button>
       </template>
     </ImNavBar>

@@ -1,7 +1,7 @@
 // 下载链路全链路回归（check:app-chain）
 // 覆盖 docs/APP_ROUTES.md 的下载入口合同：
 //   /download → iOS → /app/prototype/?platform=ios → 消息 → 会话 → 返回列表
-//   /download → Android → /app/prototype/?platform=android → 工作台 → 返回首页
+//   /download → Android → /app/prototype/?platform=android → 工作台 → 返回门户
 //   /download → PC客户端 → /pc_client；/download → PC Web → /pc_web
 //   历史兼容路由重定向 + 无 console 错误 + 图片资源加载
 // 运行前置：dev server 已在 BASE 上运行（默认取 .preview-state.json，未启动时回退 http://127.0.0.1:5173）。
@@ -80,6 +80,12 @@ try {
   ok('2 iOS下载 → /app/prototype/?platform=ios',
     (await url(page)).includes('/app/prototype/?platform=ios') && (await body(page)).includes('未读公文'), await url(page))
 
+  const primaryTabs = await page.evaluate(() =>
+    [...document.querySelectorAll('.ijx-prototype .tab-bar .tab-label')].map((el) => el.textContent.trim())
+  )
+  ok('2A App 一级导航固定顺序',
+    JSON.stringify(primaryTabs) === JSON.stringify(['消息', '门户', '日程', '工作台', '我的']), primaryTabs.join(' / '))
+
   await clickText(page, '消息'); await wait(page, 1000)
   ok('3 iOS 链路「消息」→ 消息列表',
     (await url(page)).includes('/app/prototype/message') && (await body(page)).includes('前端组项目群'), await url(page))
@@ -102,7 +108,7 @@ try {
     ok('5 会话详情 → 返回消息列表', false, '未找到会话入口')
   }
 
-  // ===== Android 链路：下载 → App → 工作台 → 返回首页 =====
+  // ===== Android 链路：下载 → App → 工作台 → 返回门户 =====
   await goto(page, '/download')
   await clickText(page, '安卓下载'); await wait(page, 1200)
   ok('6 安卓下载 → /app/prototype/?platform=android',
@@ -112,8 +118,8 @@ try {
   ok('7 Android 链路「工作台」→ /app/prototype/workspace',
     (await url(page)).includes('/app/prototype/workspace'), await url(page))
 
-  await clickText(page, '首页'); await wait(page, 1000)
-  ok('8 工作台 → 返回首页',
+  await clickText(page, '门户'); await wait(page, 1000)
+  ok('8 工作台 → 返回门户',
     /\/app\/prototype\/($|\?)/.test(await url(page)) && (await body(page)).includes('未读公文'), await url(page))
 
   // ===== PC 两端（统一登录门禁链路；桌面视口执行，/login 为桌面原型页）=====

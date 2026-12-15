@@ -6,13 +6,13 @@
  * Vue 子应用内部（src/prototype/router/index.ts）继续使用相对路径，不引用 React 部署前缀。
  */
 
-/** App 统一入口（兼容入口，实际重定向到 Vue App 首页） */
+/** App 统一入口（兼容入口，实际重定向到 Vue App 门户） */
 export const APP_ENTRY = '/app';
 
 /** Vue App 挂载前缀（宿主路由） */
 export const APP_PROTOTYPE_BASE = '/app/prototype';
 
-/** Vue App 首页（规范入口） */
+/** Vue App 门户（规范入口；保留 HOME 常量名兼容现有调用） */
 export const APP_PROTOTYPE_HOME = '/app/prototype/';
 
 /** Vue App 消息页 */
@@ -20,10 +20,10 @@ export const APP_PROTOTYPE_MESSAGE = '/app/prototype/message';
 
 /** 五个一级入口的规范 URL */
 export const appPrototypeRoute = {
+  message: '/app/prototype/message',
   home: '/app/prototype/',
   schedule: '/app/prototype/schedule',
   workspace: '/app/prototype/workspace',
-  message: '/app/prototype/message',
   profile: '/app/prototype/profile',
 } as const;
 

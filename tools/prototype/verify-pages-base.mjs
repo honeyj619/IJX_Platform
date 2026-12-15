@@ -21,7 +21,7 @@ const DEFAULT_BASE = '/IJX_Platform/'
 
 const ROUTES = [
   { name: '下载页', path: 'download', expect: ['download'] },
-  { name: 'App 首页', path: 'app/prototype/', expect: ['app/prototype'] },
+  { name: 'App 门户', path: 'app/prototype/', expect: ['app/prototype'] },
   { name: 'App 消息', path: 'app/prototype/message', expect: ['app/prototype/message'] },
   { name: 'PC 客户端', path: 'pc_client', expect: ['pc_client', '/login'] },
   { name: 'PC Web', path: 'pc_web', expect: ['pc_web', '/login'] },
