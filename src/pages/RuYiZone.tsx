@@ -49,6 +49,7 @@ const capabilitySamples: Record<RuyiCapability["id"], string> = {
   advisor: "帮我生成本周项目周报",
   iknow: "差旅报销标准是什么？",
   "hr-xiaofu": "我今年还有几天年假？",
+  "security-xiaoji": "动火作业的审批流程是什么？",
 };
 
 export default function RuYiZone() {
@@ -166,6 +167,12 @@ export default function RuYiZone() {
     setPanelDrafts((prev) => ({ ...prev, ...patch }));
   // V4：成果预览弹框（会话内成果卡）
   const [previewResultId, setPreviewResultId] = useState<string | null>(null);
+  // 安全小吉：外部链接点击 toast（小吉工作台暂未开放，不实际跳转）
+  const [externalLinkToast, setExternalLinkToast] = useState<string | null>(null);
+  const externalToastTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (externalToastTimerRef.current) window.clearTimeout(externalToastTimerRef.current);
+  }, []);
 
   // 工作台状态（保留以维持 /document、/presentation、/advisor 可渲染）
   const [showEditor, setShowEditor] = useState(false);
@@ -244,10 +251,10 @@ export default function RuYiZone() {
     ? getRuyiCapability(conversation.activeCapabilityId) ?? null
     : null;
 
-  // 智能体调用：首页取本地选择态，会话页取会话已持久化的能力
+  // 智能体调用：首页取本地选择态，会话页取会话已持久化的能力（激活插件优先，其次回落到该会话最近使用的智能体能力）
   const homeAgent = getRuyiAgentByCapabilityId(activeCapabilityId);
   const conversationAgent = getRuyiAgentByCapabilityId(
-    conversation?.activeCapabilityId ?? activeCapabilityId,
+    conversation?.activeCapabilityId ?? conversation?.lastCapabilityId ?? activeCapabilityId,
   );
 
   const handleConversationSend = (conversationId: string, text?: string) => {
@@ -547,6 +554,13 @@ export default function RuYiZone() {
         // V3.5：普通内部路由跳转（知识库/流程中心等）；契约校验由渲染层保证
         const href = typeof (payload as { href?: string } | undefined)?.href === 'string' ? (payload as { href: string }).href : '';
         if (href) navigate(href);
+        break;
+      }
+      case "open-external-link": {
+        // 安全小吉：小吉工作台等外部系统暂无页面，点击仅 toast 示意
+        setExternalLinkToast("将前往小吉工作台（暂未开放）");
+        if (externalToastTimerRef.current) window.clearTimeout(externalToastTimerRef.current);
+        externalToastTimerRef.current = window.setTimeout(() => setExternalLinkToast(null), 1800);
         break;
       }
       case "open-workbench": {
@@ -874,6 +888,13 @@ export default function RuYiZone() {
         >
           {mobileMenuOpen ? <span>✕</span> : <span>☰</span>}
         </button>
+      )}
+
+      {/* 安全小吉：外部链接点击 toast（示意跳转目标，不实际离开当前页面） */}
+      {externalLinkToast && (
+        <div className="fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-gray-700">
+          {externalLinkToast}
+        </div>
       )}
 
       {/* V7.2：视图切换工具栏——tab 独立于内容区之外（工作门户 Enterprise 工具栏同款构成）；

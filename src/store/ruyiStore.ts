@@ -102,7 +102,7 @@ function createUserState(ownerId: string): RuyiUserState {
 }
 
 /** V6：showcase 预置对话版本（内容升级时 +1 触发保留式重合并；v2=对齐成果预览/下载、工具锁定、创作快照链路） */
-const SHOWCASE_SEED_VERSION = 2;
+const SHOWCASE_SEED_VERSION = 3;
 
 /** V7：如意工具能力集合——与智能体调用（iKnow/人力小福/IT服务助手）区分；只有工具产生的成果进入 AI 成果中心 */
 const RUYI_TOOL_CAPABILITY_IDS = new Set<string>(['document', 'presentation', 'advisor', 'translation']);

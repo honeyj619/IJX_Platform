@@ -1761,6 +1761,36 @@ businessRules:
 - 面板内提交后生成新的会话消息。
 
 ---
+id: ruyi-security-xiaoji-routing
+surface: 如意空间会话
+route: /pc_client/ruyi-zone/conversations/:conversationId
+order: 11
+title: 安全小吉智能体意图路由
+functionalRequirement: 安全小吉通过 Supervisor 意图路由选定子智能体（知识问答/智能填报/报告分析/报告处理）处理用户请求，未识别意图时兜底知识问答（knowledge_agent）。
+businessRules:
+  - 意图识别为知识问答时，在当前会话直接返回响应结果并附「安全小吉 · 知识问答」来源署名。
+  - 意图识别为智能填报、报告分析或报告处理时，返回确认话术并提供前往小吉工作台的入口（本期原型点击仅 toast 示意，不实际跳转）。
+  - 未识别或兜底意图统一按知识问答（knowledge_agent）作答。
+---
+<!-- 此文件由原型需求服务自动维护，请勿手工调整生成格式。 -->
+
+# 安全小吉智能体意图路由
+
+- **功能模块**：如意空间会话
+- **适用路由**：`/pc_client/ruyi-zone/conversations/:conversationId`
+- **模块内序号**：11
+
+## 功能需求
+
+安全小吉通过 Supervisor 意图路由选定子智能体（知识问答/智能填报/报告分析/报告处理）处理用户请求，未识别意图时兜底知识问答（knowledge_agent）。
+
+## 业务规则
+
+- 意图识别为知识问答时，在当前会话直接返回响应结果并附「安全小吉 · 知识问答」来源署名。
+- 意图识别为智能填报、报告分析或报告处理时，返回确认话术并提供前往小吉工作台的入口（本期原型点击仅 toast 示意，不实际跳转）。
+- 未识别或兜底意图统一按知识问答（knowledge_agent）作答。
+
+---
 id: ruyi-multi-task-resolution
 surface: 如意空间多任务交互
 route: /pc_client/ruyi-zone/conversations/:conversationId

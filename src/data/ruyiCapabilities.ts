@@ -1,4 +1,5 @@
 import type { RuyiCapability } from '../types/ruyi';
+import safetyXiaojiAvatar from '../assets/safety-xiaoji-avatar.png';
 
 export const ruyiCapabilities: RuyiCapability[] = [
   {
@@ -72,6 +73,15 @@ export const ruyiCapabilities: RuyiCapability[] = [
     sourceLabel: '人力小福 · 人力服务',
     sourceHref: '/pc_client/enterprise',
   },
+  {
+    id: 'security-xiaoji',
+    name: '安全小吉',
+    shortDescription: '安全知识问答、智能填报、报告分析与报告处理',
+    promptPlaceholder: '例如：动火作业的审批流程是什么？',
+    mode: 'agent',
+    producesResult: false,
+    sourceLabel: '安全小吉 · 知识问答',
+  },
 ];
 
 /** 内置专业能力（不含可调用智能体），用于首页/侧栏的「快捷能力」分区 */
@@ -91,10 +101,12 @@ export function getRuyiCapability(id: string): RuyiCapability | undefined {
 export type RuyiAgentIconKey = 'sparkles' | 'book-open' | 'users' | 'monitor-cog';
 
 export interface RuyiAgent {
-  id: 'ruyi-assistant' | 'iknow' | 'hr-xiaofu' | 'it-service';
+  id: 'ruyi-assistant' | 'iknow' | 'hr-xiaofu' | 'it-service' | 'security-xiaoji';
   name: string;
   description: string;
   iconKey: RuyiAgentIconKey;
+  /** 可选形象图（如安全小吉的 3D 形象）；有图时优先于 iconKey 渲染 */
+  avatarSrc?: string;
   /** null 表示回到如意助手普通问答（不激活任何专业能力） */
   capabilityId: RuyiCapability['id'] | null;
   promptPlaceholder: string;
@@ -162,6 +174,22 @@ export const ruyiAgents: RuyiAgent[] = [
       '如何申请安装办公软件？',
       '电脑连不上打印机怎么办？',
       '帮我重置OA密码',
+    ],
+  },
+  {
+    id: 'security-xiaoji',
+    name: '安全小吉',
+    description: '安全知识问答、智能填报、报告分析与报告处理',
+    iconKey: 'sparkles',
+    avatarSrc: safetyXiaojiAvatar,
+    capabilityId: 'security-xiaoji',
+    promptPlaceholder: '例如：动火作业的审批流程是什么？',
+    greeting: '我是安全小吉，可以解答安全制度与规程问题；智能填报、报告分析、报告处理类任务会引导你前往小吉工作台完成。',
+    samplePrompts: [
+      '动火作业的审批流程是什么？',
+      '有限空间作业需要办理哪些手续？',
+      '帮我填报本周的安全检查记录',
+      '帮我分析上季度的安全隐患报告',
     ],
   },
 ];

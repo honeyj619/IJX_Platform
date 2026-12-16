@@ -649,7 +649,59 @@ function buildResultStatesScenario(): RuyiShowcaseConversationDefinition {
   };
 }
 
-/** 全部空间场景（13 条），按 displayOrder 排序 */
+/** 安全小吉智能体演示：点入即展示 Supervisor 意图路由两种结果（知识问答直答 / 智能填报引导前往小吉工作台），无需交互触发 */
+function buildSecurityXiaojiScenario(): RuyiShowcaseConversationDefinition {
+  const id = 'showcase-security-xiaoji';
+  return {
+    id,
+    title: '安全小吉智能体演示',
+    summary: '知识问答回答安全制度问题；智能填报类请求引导前往小吉工作台。',
+    displayOrder: 14,
+    build: (ownerId): RuyiShowcaseConversationBundle => {
+      const messages: RuyiMessage[] = [
+        mkMessage('showcase-security-m1', id, 'user', '动火作业的审批流程是什么？', demoClock(200)),
+        mkMessage(
+          'showcase-security-m2',
+          id,
+          'assistant',
+          '已识别意图：知识问答 → 由知识问答智能体作答。\n根据《动火作业安全管理规定 v2.1》：\n1. 作业前须办理动火作业许可证，按风险划分特级/一级/二级；\n2. 特级、一级动火由安全管理部门现场审核，二级由属地车间审批；\n3. 作业全程须指定监护人，结束后现场留守 30 分钟确认无火种。',
+          demoClock(201),
+          {
+            capabilityId: 'security-xiaoji',
+            sourceLabel: '安全小吉 · 知识问答',
+            actions: [
+              { type: 'copy', label: '复制' },
+              { type: 'feedback-useful', label: '有用' },
+              { type: 'feedback-useless', label: '没用' },
+              { type: 'regenerate', label: '重新生成' },
+            ],
+          },
+        ),
+        mkMessage('showcase-security-m3', id, 'user', '帮我填报本周的安全检查记录', demoClock(205)),
+        mkMessage(
+          'showcase-security-m4',
+          id,
+          'assistant',
+          '好的，已识别为「智能填报」意图，可点击链接前往小吉工作台完成填报处理。',
+          demoClock(206),
+          {
+            capabilityId: 'security-xiaoji',
+            actions: [{ type: 'open-external-link', label: '前往小吉工作台' }],
+          },
+        ),
+      ];
+      return {
+        conversation: mkConversation(id, ownerId, '安全小吉智能体演示', messages.map((m) => m.id), {
+          lastCapabilityId: 'security-xiaoji',
+          updatedAt: demoClock(206),
+        }),
+        messages,
+      };
+    },
+  };
+}
+
+/** 全部空间场景（14 条），按 displayOrder 排序 */
 export const ruyiShowcaseDefinitions: RuyiShowcaseConversationDefinition[] = [
   ...queryScenarios.slice(0, 5),
   buildTranslationScenario(),
@@ -658,6 +710,7 @@ export const ruyiShowcaseDefinitions: RuyiShowcaseConversationDefinition[] = [
   ...creationScenarios,
   buildTaskRecoveryScenario(),
   buildResultStatesScenario(),
+  buildSecurityXiaojiScenario(),
 ].sort((a, b) => a.displayOrder - b.displayOrder);
 
 /* ================= Seed 组装 ================= */

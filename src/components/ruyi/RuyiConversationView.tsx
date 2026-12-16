@@ -126,8 +126,12 @@ export default function RuyiConversationView({
         </div>
       </div>
 
-      {/* 统一输入容器（输入 + 插件入口 + 插件配置一体化；与首页共用） */}
-      <div className="flex-shrink-0 px-6 py-4 md:px-8" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+      {/* 统一输入容器（输入 + 插件入口 + 插件配置一体化；与首页共用）；安全小吉会话在此挂意图路由需求锚点 */}
+      <div
+        className="flex-shrink-0 px-6 py-4 md:px-8"
+        style={{ maxHeight: '60vh', overflowY: 'auto' }}
+        data-requirement-id={agent.id === "security-xiaoji" ? "ruyi-security-xiaoji-routing" : undefined}
+      >
         <div className="mx-auto max-w-4xl">
           <RuyiConversationComposer
             activePlugin={activeCapability}

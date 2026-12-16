@@ -218,7 +218,7 @@ export default function RuyiConversationSidebar({
                     }`}
                   >
                     <span className={`flex h-6 w-6 items-center justify-center rounded-md ${active ? "bg-theme-600 text-white" : "bg-[var(--ui-surface-page)] text-[var(--ui-text-body)]"}`}>
-                      <RuyiAgentIcon iconKey={agent.iconKey} size={12} />
+                      <RuyiAgentIcon agent={agent} size={12} />
                     </span>
                     <span className="w-full truncate text-[11px] font-semibold">{agent.name}</span>
                   </button>
@@ -350,7 +350,7 @@ export default function RuyiConversationSidebar({
                             className="inline-flex items-center gap-0.5 rounded bg-[#D49A73]/15 px-1 py-px text-[11px] font-medium text-[var(--ui-text-body)] dark:bg-[#D49A73]/25"
                             title={`由 ${conversationAgent.name} 智能体处理`}
                           >
-                            <RuyiAgentIcon iconKey={conversationAgent.iconKey} size={11} />
+                            <RuyiAgentIcon agent={conversationAgent} size={11} />
                             {conversationAgent.name}
                           </span>
                         )}

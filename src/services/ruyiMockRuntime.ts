@@ -795,6 +795,61 @@ function handleActiveCapability(
     };
   }
 
+  // 安全小吉：Supervisor 意图路由 → 选定子智能体（知识问答/智能填报/报告分析/报告处理），兜底知识问答
+  if (capability.id === 'security-xiaoji') {
+    const agentSource = {
+      capabilityId: capability.id,
+      sourceLabel: capability.sourceLabel,
+    };
+    const feedbackActions = [
+      { type: 'feedback-useful' as const, label: '有用' },
+      { type: 'feedback-useless' as const, label: '没用' },
+      { type: 'regenerate' as const, label: '重新生成' },
+    ];
+    // 非知识问答意图：引导前往小吉工作台（本期原型内不实际跳转，点击 toast 示意）
+    const routedIntent =
+      (t.includes('填报') || t.includes('填写') || t.includes('上报') || t.includes('录入')) ? '智能填报'
+        : (t.includes('分析')) ? '报告分析'
+          : (t.includes('处理') || t.includes('整改')) ? '报告处理'
+            : null;
+    if (routedIntent) {
+      return {
+        messages: [
+          createMessage(
+            conversationId,
+            'assistant',
+            'text',
+            `好的，已识别为「${routedIntent}」意图，可点击链接前往小吉工作台完成${routedIntent}处理。`,
+            {
+              ...agentSource,
+              actions: [{ type: 'open-external-link', label: '前往小吉工作台' }],
+            },
+          ),
+        ],
+      };
+    }
+    // 知识问答意图（含未识别兜底 knowledge_agent）：会话内直接返回响应结果
+    if (t.includes('动火') || t.includes('审批流程')) {
+      return {
+        messages: [
+          createMessage(conversationId, 'assistant', 'text', '已识别意图：知识问答 → 由知识问答智能体作答。\n根据《动火作业安全管理规定 v2.1》：\n1. 作业前须办理动火作业许可证，按风险划分特级/一级/二级；\n2. 特级、一级动火由安全管理部门现场审核，二级由属地车间审批；\n3. 作业全程须指定监护人，结束后现场留守 30 分钟确认无火种。', { ...agentSource, actions: feedbackActions }),
+        ],
+      };
+    }
+    if (t.includes('有限空间') || t.includes('手续')) {
+      return {
+        messages: [
+          createMessage(conversationId, 'assistant', 'text', '已识别意图：知识问答 → 由知识问答智能体作答。\n有限空间作业须办理：作业审批票 → 先通风、再检测、后作业 → 现场设监护人并配备应急救援装备。具体规程见《有限空间作业安全规程》。', { ...agentSource, actions: feedbackActions }),
+        ],
+      };
+    }
+    return {
+      messages: [
+        createMessage(conversationId, 'assistant', 'text', '您好，我是安全小吉，可以解答安全制度、规程类问题；也可以处理智能填报、报告分析、报告处理类任务。请描述您的需求。', { ...agentSource, actions: feedbackActions }),
+      ],
+    };
+  }
+
   if (capability.producesResult) {
     return {
       messages: [

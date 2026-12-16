@@ -87,8 +87,11 @@ export default function RuyiAssistantHome({
     <div ref={scrollContainerRef} className="flex flex-1 flex-col overflow-y-auto px-6 pb-8 md:px-8" data-requirement-id="ruyi-unified-entry">
       {/* V7.2 固定骨架：顶锚定，所有智能体结构/间距完全一致 */}
       <div className="mx-auto flex w-full max-w-4xl flex-col pt-24">
-        {/* 简洁欢迎区（固定位置） */}
-        <div className="mb-8 flex flex-col items-center text-center">
+        {/* 简洁欢迎区（固定位置）；安全小吉意图路由需求锚定于此 */}
+        <div
+          className="mb-8 flex flex-col items-center text-center"
+          data-requirement-id={activeAgent.id === "security-xiaoji" ? "ruyi-security-xiaoji-routing" : undefined}
+        >
           {/* V7.2：问候区全智能体同构——头像按智能体区分（如意助手照片，其余品牌底智能体图标），问候语随智能体 */}
           <div className="relative mb-5">
             <div className="absolute -inset-2 rounded-full bg-gradient-to-r from-theme-200 to-theme-100 opacity-60 blur-md" />
@@ -98,9 +101,15 @@ export default function RuyiAssistantHome({
                 alt={activeAgent.name}
                 className="relative h-20 w-20 rounded-full border-4 border-white object-cover shadow-xl dark:border-[var(--ui-border)]"
               />
+            ) : activeAgent.avatarSrc ? (
+              <img
+                src={activeAgent.avatarSrc}
+                alt={activeAgent.name}
+                className="relative h-20 w-auto max-w-none object-contain"
+              />
             ) : (
               <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-theme-500 to-theme-700 shadow-xl dark:border-[var(--ui-border)]">
-                <RuyiAgentIcon iconKey={activeAgent.iconKey} size={34} />
+                <RuyiAgentIcon agent={activeAgent} size={34} />
               </div>
             )}
           </div>

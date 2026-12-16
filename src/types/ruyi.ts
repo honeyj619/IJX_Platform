@@ -8,7 +8,7 @@ import type { BusinessMessageCardData } from './businessMessageCard';
 export type RuyiCapabilityMode = 'qa' | 'instant' | 'creative' | 'transaction' | 'agent';
 
 export interface RuyiCapability {
-  id: 'work-query' | 'document' | 'presentation' | 'advisor' | 'translation' | 'it-service' | 'iknow' | 'hr-xiaofu';
+  id: 'work-query' | 'document' | 'presentation' | 'advisor' | 'translation' | 'it-service' | 'iknow' | 'hr-xiaofu' | 'security-xiaoji';
   name: string;
   shortDescription: string;
   promptPlaceholder: string;
@@ -71,7 +71,9 @@ export type RuyiMessageActionType =
   | 'open-task-center'
   | 'select-task'
   /** V3.5：普通内部路由跳转（知识库/流程中心/运营看板/服务台等；payload.href 必须为已登记 /pc_client 路由） */
-  | 'open-route';
+  | 'open-route'
+  /** 安全小吉：外部系统（小吉工作台）暂无页面，点击仅 toast 示意，不实际跳转 */
+  | 'open-external-link';
 
 export interface RuyiMessageAction {
   type: RuyiMessageActionType;

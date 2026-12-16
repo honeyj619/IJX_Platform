@@ -215,9 +215,15 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
   return (
     <div className="flex gap-4">
       {externalAgent ? (
-        <div className="mt-1 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-theme-50 text-theme-600 dark:bg-theme-900/30 dark:text-theme-300">
-          {externalAgent.iconKey === "book-open" ? <BookOpen size={18} /> : <Users size={18} />}
-        </div>
+        externalAgent.avatarSrc ? (
+          <div className="mt-1 flex h-10 w-10 flex-shrink-0 items-center justify-center">
+            <img src={externalAgent.avatarSrc} alt={externalAgent.name} className="h-full w-auto max-w-none object-contain" />
+          </div>
+        ) : (
+          <div className="mt-1 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-theme-50 text-theme-600 dark:bg-theme-900/30 dark:text-theme-300">
+            {externalAgent.iconKey === "book-open" ? <BookOpen size={18} /> : <Users size={18} />}
+          </div>
+        )
       ) : (
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
           <img
@@ -242,6 +248,9 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
               {message.sourceLabel}
             </Link>
           </div>
+        )}
+        {message.sourceLabel && !message.sourceHref && (
+          <div className="mt-2 text-sm text-gray-500 dark:text-gray-400">来源：{message.sourceLabel}</div>
         )}
         {renderActions()}
       </div>
