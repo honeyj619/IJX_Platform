@@ -1,5 +1,32 @@
 # 当前任务
 
+## 2026-12-17：移动端进入 App 默认落在第一个 tab「消息」
+
+- **目标**：移动端进入（iOS、安卓）默认进入第一个 tab「消息」，不再先落到门户。
+- **范围**：`src/constants/appRoutes.ts`（`appPrototypeHomeWithPlatform` 更名 `appPrototypeEntryWithPlatform`，返回 `/app/prototype/message?platform=...`）；`src/pages/Download.tsx` iOS/安卓按钮；`src/App.tsx` `/app`、`/app/home`、未登记 `/app/*` 兼容重定向统一指向 `APP_PROTOTYPE_MESSAGE`；`docs/APP_ROUTES.md` 升 v2.2（§1/§2/§3/§4 同步）；`tools/prototype/check-route-contract.mjs` 与 `tools/prototype/verify-download-chain.mjs` 断言同步（新增 2B「落地 tab 为消息且激活」）。
+- **不变量**：门户规范 URL `/app/prototype/` 不变（仍是第二个 tab）；五个一级路由、TabBar 顺序与图标不变；`platform` 参数仅表示演示平台上下文。
+- **非目标**：不改消息页内容、TabBar 组件与 Vue 内部路由表。
+- **验证**：`npm run build` / `tsc` 通过；`npm run check:routes`、`npm run check:app-chain` 全过；浏览器实测 iOS/安卓下载按钮与 `/app` 直达均落在 `/app/prototype/message` 且消息 tab 激活。
+
+## 2026-12-17 邀请卡片操作核对
+
+- NoticeFeed 和 noticeTemplates 统一邀请响应提示、详情及其他模板操作。Schedule 按提醒展示事项详情，meetingStore 补充受邀日程。核对三档宽度、提示不跳转、详情返回、开始提醒和摘要。
+
+## 2026-12-17 六类消息应用与邀请回复
+
+- 消息、应用目录与搜索共用流程审批、日程与会议、考勤、邮件、i吉祥通知、员工服务六个入口；保留原工单、聊天和旧通知链接。普通日程、会议分别增加接受与拒绝结果。
+- 按 MESSAGE_DESIGN 和消息结构基线核对 360/375/480px 入口、内容、跳转和未读。影响 Message、AppNotice、Contacts、Search、IM 列表筛选、共享数据、PC 消息与全局搜索及通知说明。不变更实际审批或参会操作。
+
+## 2026-12-17 日程与会议通知合并
+
+- 在日程会话统一展示日程及会议的邀请、变更、取消、开始提醒和明日摘要。复用现有消息结构、头像和卡片规范，不在消息内执行业务。
+- 涉及共享通知数据、NoticeFeed、Home、AppNotice、Schedule、路由说明、需求模式与更新记录。验证三档宽度、旧会议地址、内容及目标跳转，保留其他应用和平台推送。
+
+## 2026-12-16 应用提醒分会话
+
+- 在上一轮消息文件和 Schedule.vue、APP_ROUTES.md 中按提醒来源拆分会话。保留原通知和已读机制，应用头像与卡片靠左，按消息结构和 MESSAGE_DESIGN 验收。
+- 检查 360/375/480px 的入口、头像、置底与跳转。日程和会议定位到日程页，其他操作只提示，不写入业务状态，不新增独立应用页面。
+
 ## 2026-12-15 消息设计稿复核
 
 - 用户交付六张切图和三张页面稿。按 spec-im-list-more、spec-im-chat、spec-im-settings 调整 Message、Chat、SessionInfo、ImAvatar、ImBubble、ImComposer、消息样式及对应规范和更新记录。保留导航顺序、数据、路由、计数与消息操作。
