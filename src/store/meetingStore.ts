@@ -388,7 +388,9 @@ const defaultCalendarEvents: CalendarEventRecord[] = [
 // ===== 本轮演示数据：日程详情弹框（个人日程 / 休假·因公外出 / 会议），姓名合规（主用户 + 演示人）=====
 const calendarDemoScheduleParticipants: EventParticipant[] = [
   { name: MAIN_USER_NAME, response: 'accepted' },
-  ...[1, 2, 3, 4, 5].map((i) => ({ name: getDemoPerson(i), response: 'pending' as const })),
+  { name: getDemoPerson(1), response: 'accepted' },
+  { name: getDemoPerson(2), response: 'declined' },
+  ...[3, 4, 5].map((i) => ({ name: getDemoPerson(i), response: 'pending' as const })),
 ];
 const calendarDemoMeetingParticipants: EventParticipant[] = [
   { name: MAIN_USER_NAME, response: 'accepted' },
@@ -396,6 +398,13 @@ const calendarDemoMeetingParticipants: EventParticipant[] = [
 ];
 
 const demoCalendarEvents: CalendarEventRecord[] = [
+  {
+    id: 'calendar-demo-invitation', date: '2026-11-25', title: '员工服务体验走访', type: 'other',
+    category: 'personal', startTime: '09:30', endTime: '10:30',
+    organizer: getDemoPerson(4), creator: getDemoPerson(4), room: '6404',
+    participants: [{ name: getDemoPerson(4), response: 'accepted' }, { name: MAIN_USER_NAME, response: 'pending' }],
+    reminder: '提前15分钟', repeatRule: '不重复',
+  },
   {
     id: 'calendar-demo-schedule', date: '2026-11-25', title: 'ijx开发沟通', type: 'other',
     category: 'personal', startTime: '13:30', endTime: '15:30',

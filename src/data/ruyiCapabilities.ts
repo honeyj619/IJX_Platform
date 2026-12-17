@@ -1,5 +1,7 @@
 import type { RuyiCapability } from '../types/ruyi';
 import safetyXiaojiAvatar from '../assets/safety-xiaoji-avatar.png';
+// V8.2：如意助手头像（图二圆底素材）——智能体调用处（宫格/徽标）随 avatarSrc 优先渲染
+import ruyiAssistantAvatar from '../assets/ruyi-assistant-avatar.png';
 
 export const ruyiCapabilities: RuyiCapability[] = [
   {
@@ -121,6 +123,7 @@ export const ruyiAgents: RuyiAgent[] = [
     name: '如意助手',
     description: '企业级协同办公助手，统筹调度各类能力',
     iconKey: 'sparkles',
+    avatarSrc: ruyiAssistantAvatar,
     capabilityId: null,
     promptPlaceholder: '你想问我什么呢？',
     greeting: '我是如意助手，可以直接描述工作需求，或在下方选择公文、PPT、参谋、翻译插件配置参数后一起发送。',

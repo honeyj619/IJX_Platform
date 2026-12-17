@@ -24,11 +24,11 @@
 
     <div class="im-scroll">
       <!-- 「i吉祥」应用消息（与管理后台审批动作共享同一份数据；点击进通知列表） -->
-      <button type="button" class="im-session" @click="router.push('/message/app-notice')">
-        <ImAvatar :name="IJX_APP_NAME" :src="IJX_APP_AVATAR" :icon="IJX_APP_ICON" :badge="appUnread" :size="45" color="#fff" framed />
+      <button type="button" class="im-session" v-if="filter === 'all' || (filter === 'unread' && appUnread)" @click="router.push('/message/app-notice')">
+        <ImAvatar :name="noticeApps.ijx.name" :src="IJX_APP_AVATAR" :icon="IJX_APP_ICON" :badge="appUnread" :size="45" color="#fff" framed />
         <span class="im-session__main">
           <span class="im-session__top">
-            <span class="im-session__name">{{ IJX_APP_NAME }}</span>
+            <span class="im-session__name">{{ noticeApps.ijx.name }}</span>
             <span class="im-session__time">{{ appTime }}</span>
           </span>
           <span class="im-session__bottom">
@@ -36,6 +36,16 @@
           </span>
         </span>
       </button>
+      <template v-if="filter === 'all'">
+        <button v-for="key in otherApps" :key="key" type="button" class="im-session"
+          @click="router.push({ path: '/message/app-notice', query: { app: key } })">
+          <ImAvatar :name="noticeApps[key].name" :src="noticeApps[key].avatar" :size="45" color="#fff" />
+          <span class="im-session__main">
+            <span class="im-session__top"><span class="im-session__name">{{ noticeApps[key].name }}</span></span>
+            <span class="im-session__bottom"><span class="im-session__preview">{{ noticePreview(key) }}</span></span>
+          </span>
+        </button>
+      </template>
       <!-- 反馈沟通会话（与管理后台/PC 客户端共享同一份模拟数据；点击进反馈详情） -->
       <button
         v-for="fc in feedbackConversations"
@@ -79,7 +89,7 @@
           </span>
         </button>
       </template>
-      <ImEmpty v-else :title="emptyTitle" desc="切换筛选条件或发起新会话" :action-text="emptyActionText" @action="onEmptyAction" />
+      <ImEmpty v-else-if="filter !== 'all' && !(filter === 'unread' && appUnread)" :title="emptyTitle" desc="切换筛选条件或发起新会话" :action-text="emptyActionText" @action="onEmptyAction" />
       <div class="im-extra-links">
         <button v-for="item in MENU" :key="item.label" type="button" @click="go(item)">{{ item.label }}</button>
       </div>
@@ -109,9 +119,10 @@ import {
 import { totalUnread } from '../im/data/utils'
 import { confirmBox, toast } from '../im/ui'
 import { useImTask } from '../im/task'
+import { noticePreview, noticeApps, noticeAppKeys } from '../../data/noticeTemplates'
 import { getFeedbackConversations, subscribeFeedbackConversations } from '../../data/feedbackConversations'
 import {
-  IJX_APP_AVATAR, IJX_APP_DESC, IJX_APP_ICON, IJX_APP_NAME,
+  IJX_APP_AVATAR, IJX_APP_ICON,
   getAppNotices, subscribeAppNotices
 } from '../../data/appNotices'
 
@@ -129,9 +140,10 @@ refreshFeedbackConversations()
 subscribeFeedbackConversations(refreshFeedbackConversations)
 
 /* 「i吉祥」应用消息：与管理后台审批动作共享同一份数据，未读数由同一份记录派生 */
+const otherApps = noticeAppKeys.filter(key => key !== 'ijx')
 const appNotices = ref([])
 const appUnread = computed(() => appNotices.value.filter(notice => !notice.read).length)
-const appPreview = computed(() => appNotices.value[0]?.text || `${IJX_APP_DESC}，暂无新通知`)
+const appPreview = computed(() => noticePreview('ijx', appNotices.value))
 const appTime = computed(() => appNotices.value[0]?.time?.slice(11, 16) || '')
 function refreshAppNotices() {
   appNotices.value = getAppNotices()
@@ -166,7 +178,7 @@ const MENU = [
   { label: '恢复演示数据', action: 'reset' }
 ]
 const list = computed(() => filterSessions(state.value, filter.value))
-const unreadTotal = computed(() => totalUnread(state.value.sessions))
+const unreadTotal = computed(() => totalUnread(state.value.sessions.filter(s => s.type !== 'im-app')))
 const emptyTitle = computed(() => filter.value === 'mention' ? '暂无未读的 @消息' : filter.value === 'unread' ? '暂无未读会话' : '暂无会话')
 const emptyActionText = computed(() => filter.value === 'all' ? '发起新会话' : '查看全部会话')
 

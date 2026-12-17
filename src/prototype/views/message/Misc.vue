@@ -97,16 +97,6 @@
           <div class="im-card-title">{{ account?.name }}</div>
           <div class="im-small im-muted">{{ account?.desc }}</div>
         </div>
-        <div class="im-section-title">服务咨询（{{ tickets.length }}）</div>
-        <button v-for="t in tickets" :key="t.id" type="button" class="im-row" @click="openTicket(t.id)">
-          <ImAvatar :name="t.fromName" :icon="account?.icon" :badge="t.unread" :size="42" />
-          <span class="im-row__main"><span class="im-row__title">{{ t.subject }}</span><span class="im-row__desc">{{ t.lastText }}</span></span>
-          <span class="im-row__value">{{ t.lastTime }}</span>
-        </button>
-        <div class="im-card">
-          <button type="button" class="im-row" @click="newTicket"><span class="im-row__main"><span class="im-row__title"><ImIcon name="plus" :size="16" /> 发起新的服务咨询 <span class="im-soon">暂未开放</span></span></span><span class="im-chevron"><ImIcon name="chevron" :size="16" /></span></button>
-        </div>
-        <ImEmpty v-if="!tickets.length" title="暂无服务咨询" />
         <div class="im-tabbar-space" />
       </div>
     </template>
@@ -124,7 +114,7 @@ import ImAvatar from '../../components/im/ImAvatar.vue'
 import ImEmpty from '../../components/im/ImEmpty.vue'
 import ImPicker from '../../components/im/ImPicker.vue'
 import { useImState, imStore } from '../../im/store'
-import { displayName, groupReceipt, pinnedMessages, sessionMessages, ticketsOf } from '../../im/selectors'
+import { displayName, groupReceipt, pinnedMessages, sessionMessages } from '../../im/selectors'
 import { confirmBox, preview, toast } from '../../im/ui'
 import { runTask } from '../../im/task'
 
@@ -185,10 +175,4 @@ const targetMsg = computed(() => sessionMessages(state.value, sessionId.value).f
 const receipt = computed(() => targetMsg.value ? groupReceipt(state.value, sessionId.value, targetMsg.value) : { read: [], unread: [], total: 0 })
 
 const account = computed(() => state.value.serviceAccounts.find((a) => a.id === accountId.value))
-const tickets = computed(() => ticketsOf(state.value, accountId.value))
-function openTicket(id) {
-  const sid = imStore.getState().openServiceTicket(accountId.value, id)
-  router.push('/message/chat/' + sid)
-}
-function newTicket() { toast('发起服务咨询暂未开放') }
 </script>

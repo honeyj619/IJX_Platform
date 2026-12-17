@@ -97,8 +97,9 @@ export function sessionPreview(state: ImSnapshot, sessionId: string): string {
   const msg = lastMessage(state, sessionId);
   if (!msg) {
     if (session?.type === 'service-inbox') {
-      const tickets = ticketsOf(state, session.targetId);
-      return tickets.length ? `${tickets.length} 条服务咨询 · ${tickets[0].lastText}` : '暂无服务咨询';
+      // 服务咨询已下线：员工服务收件箱仅展示服务号简介
+      const account = state.serviceAccounts.find((a) => a.id === session.targetId);
+      return account?.desc ?? '员工服务';
     }
     return '';
   }
@@ -114,7 +115,8 @@ export function sessionPreview(state: ImSnapshot, sessionId: string): string {
 
 /** 列表可见会话：隐藏会话、服务咨询子会话、文件传输助手不展示 */
 export function isListable(state: ImSnapshot, session: Session): boolean {
-  if (session.hidden) return false;
+  // 应用提醒统一由 noticeDirectory 提供，避免历史缓存的旧应用重复出现在列表和搜索。
+  if (session.hidden || session.type === 'im-app') return false;
   if (session.type === 'service-ticket') return false;
   if (session.targetId === FILE_HELPER_ID) return false;
   return true;

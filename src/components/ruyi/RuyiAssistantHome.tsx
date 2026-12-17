@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { RUYI_ASSISTANT_AVATAR } from '../../data/people';
+// V8.2：如意空间右侧主页使用切图33（透明底对话形象）
+import chatIcon from '../../assets/ruyi-assistant-chat-icon.png';
 import type { RuyiCapability, RuyiCapabilitySubmission } from "../../types/ruyi";
 import type { RuyiAgent } from "../../data/ruyiCapabilities";
 import { Sparkles } from "lucide-react";
@@ -92,14 +93,14 @@ export default function RuyiAssistantHome({
           className="mb-8 flex flex-col items-center text-center"
           data-requirement-id={activeAgent.id === "security-xiaoji" ? "ruyi-security-xiaoji-routing" : undefined}
         >
-          {/* V7.2：问候区全智能体同构——头像按智能体区分（如意助手照片，其余品牌底智能体图标），问候语随智能体 */}
+          {/* V8.2：问候区头像——如意助手用切图33（透明底形象），其余智能体按 avatarSrc 形象图或品牌底图标 */}
           <div className="relative mb-5">
             <div className="absolute -inset-2 rounded-full bg-gradient-to-r from-theme-200 to-theme-100 opacity-60 blur-md" />
             {activeAgent.id === "ruyi-assistant" ? (
               <img
-                src={RUYI_ASSISTANT_AVATAR}
+                src={chatIcon}
                 alt={activeAgent.name}
-                className="relative h-20 w-20 rounded-full border-4 border-white object-cover shadow-xl dark:border-[var(--ui-border)]"
+                className="relative h-20 w-auto max-w-none object-contain drop-shadow-xl"
               />
             ) : activeAgent.avatarSrc ? (
               <img

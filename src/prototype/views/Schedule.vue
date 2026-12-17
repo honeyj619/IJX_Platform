@@ -1,7 +1,8 @@
 <template>
   <div class="schedule-page">
+    <ImNavBar v-if="isDetail" :title="notice.target === 'meeting' ? '会议详情' : '日程详情'" />
     <!-- 顶部一级标签：日程 / 任务 -->
-    <div class="main-tabs" role="tablist">
+    <div v-if="!isDetail" class="main-tabs" role="tablist">
       <button
         v-for="t in mainTabs"
         :key="t.key"
@@ -19,7 +20,7 @@
 
     <!-- ============ 日程视图 ============ -->
     <section v-if="activeView === 'schedule'" class="schedule-view">
-      <div class="cal-card">
+      <div v-if="!isDetail" class="cal-card">
         <header class="cal-head">
           <h1 class="cal-title">{{ viewYear }}年{{ viewMonth }}月</h1>
           <button type="button" class="today-btn" @click="goToday">今天</button>
@@ -50,9 +51,19 @@
         </div>
       </div>
 
+      <section v-if="notice && selectedKey === noticeKey" class="day-list">
+        <h2 class="day-list__title">{{ notice.content || notice.fields.会议 }}</h2>
+        <p v-if="notice.summary">{{ notice.summary }}</p>
+        <p v-else-if="isDetail">{{ notice.title }}</p>
+        <template v-for="(value, label) in notice.fields" :key="label">
+          <div v-if="label !== '会议'" class="day-list__item">
+            <span class="day-list__time">{{ label }}</span><span>{{ value }}</span>
+          </div>
+        </template>
+      </section>
       <div class="cal-spacer"></div>
 
-      <div class="deco-block">
+      <div v-if="!notice || selectedKey !== noticeKey" class="deco-block">
         <img :src="decoImg" alt="" draggable="false">
       </div>
     </section>
@@ -117,7 +128,7 @@
     </section>
 
     <!-- 悬浮新增按钮 -->
-    <button type="button" class="fab" aria-label="新增日程或任务" @click="openCreateForm">
+    <button v-if="!isDetail" type="button" class="fab" aria-label="新增日程或任务" @click="openCreateForm">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
         <path d="M12 5v14M5 12h14" fill="none" stroke="#fff" stroke-width="2.2"
               stroke-linecap="round"/>
@@ -125,7 +136,7 @@
     </button>
 
     <!-- 选中日日程列表（新建日程的可见反馈） -->
-    <section v-if="activeView === 'schedule' && dayScheduleList.length > 0" class="day-list">
+    <section v-if="activeView === 'schedule' && !isDetail && dayScheduleList.length > 0" class="day-list">
       <h2 class="day-list__title">{{ selectedKeyLabel }} 日程</h2>
       <ul>
         <li v-for="item in dayScheduleList" :key="item.id" class="day-list__item">
@@ -227,7 +238,10 @@
 </template>
 
 <script setup>
+import ImNavBar from '../components/im/ImNavBar.vue'
 import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { noticeTemplates } from '../../data/noticeTemplates'
 import decoImg from '../assets/empty/schedule-deco.png'
 
 /* ---------------- 一级标签 ---------------- */
@@ -245,9 +259,14 @@ const PROTO_YEAR = 2026
 const PROTO_MONTH = 11
 const PROTO_DAY = 5
 
-const viewYear = ref(PROTO_YEAR)
-const viewMonth = ref(PROTO_MONTH)
-const selectedKey = ref(`${PROTO_YEAR}-${PROTO_MONTH}-${PROTO_DAY}`)
+const route = useRoute()
+const notice = noticeTemplates.find(item => item.date && item.messageId === route.query.notice)
+const isDetail = notice && notice.eventType !== 'digest'
+const [year, month, day] = notice ? notice.date.split('-').map(Number) : [PROTO_YEAR, PROTO_MONTH, PROTO_DAY]
+const noticeKey = `${year}-${month}-${day}`
+const viewYear = ref(year)
+const viewMonth = ref(month)
+const selectedKey = ref(noticeKey)
 
 // 当月农历日名
 const lunarNames = {

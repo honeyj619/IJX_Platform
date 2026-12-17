@@ -1,14 +1,14 @@
-import { MAIN_USER_AVATAR, MAIN_USER_NAME, MAIN_USER_TITLE, RUYI_ASSISTANT_AVATAR, getDemoPerson, getInitialsAvatar } from '../data/people';
+import { createApp, h, shallowRef } from 'vue';
+import NoticeFeed from '../components/messages/NoticeFeed.vue';
+import { noticeApps, noticeAppKeys, noticePreview, type NoticeApp, type NoticeCard } from '../data/noticeTemplates';
+import assistantAvatar from '../assets/ruyi-assistant-avatar.png';
+import ChatMessageRow from '../components/messages/ChatMessageRow';
+import { MAIN_USER_TITLE, getDemoPerson, getInitialsAvatar } from '../data/people';
 import {
   MessageSquare,
-  Lock,
   Calendar as CalendarIcon,
-  CheckCircle,
   Clock,
   XCircle,
-  Hexagon,
-  FileText,
-  ChevronRight,
   ThumbsUp,
   Quote,
   Copy,
@@ -54,31 +54,13 @@ import { resolveFeedbackIntent, type FeedbackIntentResult } from '../utils/feedb
 import type { FeedbackRecord } from '../data/feedback';
 import { getFeedbackConversations, subscribeFeedbackConversations, type FeedbackConversation } from '../data/feedbackConversations';
 import {
-  IJX_APP_AVATAR, IJX_APP_DESC, IJX_APP_NAME,
+  IJX_APP_AVATAR,
   getAppNotices, getUnreadAppNoticeCount, markAppNoticesRead, subscribeAppNotices,
   type AppNotice,
 } from '../data/appNotices';
 import { createFeedbackPageContext } from '../utils/feedbackPageContext';
 import { consumeMessageTarget } from '../utils/contactMessaging';
 import { useMeetingStore } from '../store/meetingStore';
-import BusinessMessageCard from '../components/messages/BusinessMessageCard';
-import {
-  approvalMessageCard,
-  attendanceMessageCard,
-  knowledgeMessageCard,
-  projectMessageCard,
-  scheduleMessageCard,
-} from '../data/businessMessageCards';
-import type { BusinessMessageCardData } from '../types/businessMessageCard';
-
-interface CardContent {
-  title: string;
-  content: string;
-  actions: {
-    label: string;
-    type: 'primary' | 'secondary';
-  }[];
-}
 
 type ChatContentType = 'text' | 'image' | 'video' | 'location' | 'videoMeeting' | 'link' | 'file' | 'form' | 'dataCard' | 'quickAction' | 'schedule' | 'approval' | 'approvalList' | 'knowledge';
 
@@ -197,9 +179,8 @@ interface Message {
   unread?: number;
   count?: number;
   icon?: React.ReactNode;
-  type: 'normal' | 'process' | 'assistant' | 'system' | 'card' | 'feedback' | 'appNotice';
-  businessCards?: BusinessMessageCardData[];
-  cardContent?: CardContent;
+  type: 'normal' | 'assistant' | 'feedback' | 'appNotice';
+  noticeApp?: NoticeApp;
   chatMessages?: ChatMessage[];
   /** type=feedback 时绑定的反馈会话 ID */
   feedbackConversationId?: string;
@@ -216,7 +197,7 @@ const messages: Message[] = [
   {
     id: 1,
     name: "如意助手",
-    avatar: RUYI_ASSISTANT_AVATAR,
+    avatar: assistantAvatar,
     // V3.4：预览由 ruyiMessages 同步 effect 按最后一条有效消息计算；助手分支只渲染共享 store，不再维护静态 chatMessages
     message: "向如意助手提问…",
     time: "",
@@ -379,61 +360,14 @@ const messages: Message[] = [
       },
     ],
   },
-  {
-    id: 2,
-    name: "流程",
-    avatar: "https://api.dicebear.com/7.x/initials/svg?seed=流程&backgroundColor=8b5cf6",
-    message: `信息管理部${MAIN_USER_NAME}提交的'项目立项申请'流...`,
-    time: "12:21",
-    unread: 8,
-    icon: <Hexagon className="w-10 h-10" />,
-    type: 'process',
-    businessCards: [approvalMessageCard],
-  },
-  {
-    id: 3,
-    name: "日程",
-    avatar: "https://api.dicebear.com/7.x/initials/svg?seed=日程&backgroundColor=f97316",
-    message: "今日有2个日程安排，明日有1个日程安排",
-    time: "12:00",
-    unread: 1,
-    icon: <CalendarIcon className="w-10 h-10" />,
-    type: 'card',
-    businessCards: [scheduleMessageCard],
-  },
-  {
-    id: 4,
-    name: "考勤",
-    avatar: "https://api.dicebear.com/7.x/initials/svg?seed=考勤&backgroundColor=3b82f6",
-    message: "您本月考勤正常，无迟到早退记录",
-    time: "昨天 18:00",
-    unread: 1,
-    icon: <CheckCircle className="w-10 h-10" />,
-    type: 'card',
-    businessCards: [attendanceMessageCard],
-  },
-  {
-    id: 5,
-    name: "项目管理",
-    avatar: "https://api.dicebear.com/7.x/initials/svg?seed=考勤&backgroundColor=22c55e",
-    message: "您负责的3个项目均按计划进行",
-    time: "昨天 17:30",
-    unread: 2,
-    icon: <Clock className="w-10 h-10" />,
-    type: 'card',
-    businessCards: [projectMessageCard],
-  },
-  {
-    id: 6,
-    name: "知识助手",
-    avatar: "https://api.dicebear.com/7.x/initials/svg?seed=项目管理&backgroundColor=ec4899",
-    message: "为您推荐3篇相关知识库文章",
-    time: "昨天 16:45",
-    unread: 3,
-    icon: <FileText className="w-10 h-10" />,
-    type: 'card',
-    businessCards: [knowledgeMessageCard],
-  },
+  ...noticeAppKeys.filter(key => key !== 'ijx').map((key): Message => {
+    const { id, name, avatar } = noticeApps[key];
+    return {
+      id, name, avatar, time: '', type: 'appNotice', noticeApp: key,
+      message: noticePreview(key),
+      icon: <img src={avatar} alt="" className="h-12 w-12 rounded-xl" />,
+    };
+  }),
   {
     id: 7,
     name: "20250521公司值班沟通群",
@@ -450,15 +384,6 @@ const messages: Message[] = [
     message: "请安排小李前往处理，如果执行不了，及时...",
     time: "昨天 15:20",
     type: 'normal',
-  },
-  {
-    id: 10,
-    name: "安全中心",
-    avatar: "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=security%20center%20avatar%2C%20professional%20shield%20icon%2C%20blue%20and%20green%20colors%2C%20modern%20design&image_size=square",
-    message: "您的账号于ANC-AL00登录，请确认是否...",
-    time: "昨天 16:21",
-    icon: <Lock className="w-10 h-10" />,
-    type: 'system',
   },
 ];
 
@@ -527,16 +452,17 @@ export default function Home() {
   // 应用消息 → 消息列表项（固定负数 ID，与反馈会话约定一致）
   const appNoticeMessages: Message[] = useMemo(() => [{
     id: -200,
-    name: IJX_APP_NAME,
+    name: noticeApps.ijx.name,
     avatar: '',
     icon: (
       <img
         src={IJX_APP_AVATAR}
-        alt={IJX_APP_NAME}
+        alt={noticeApps.ijx.name}
         className="h-12 w-12 rounded-xl bg-white object-contain ring-1 ring-gray-200"
       />
     ),
-    message: appNotices[0]?.text || `${IJX_APP_DESC}，暂无新通知`,
+    message: noticePreview('ijx', appNotices),
+    noticeApp: 'ijx',
     time: appNotices[0] ? appNotices[0].time.slice(11, 16) : '',
     // 注意：MessageItem 用 {message.unread && ...} 渲染角标，0 会渲染成字面量 "0"，无未读必须给 undefined
     unread: getUnreadAppNoticeCount() || undefined,
@@ -578,7 +504,7 @@ export default function Home() {
   // 简化逻辑：移除响应式和拖动相关的复杂处理
   const handleMessageClick = (message: Message) => {
     // 打开「i吉祥」应用消息会话即视为已读，清掉红点
-    if (message.type === 'appNotice' && getUnreadAppNoticeCount() > 0) markAppNoticesRead();
+    if (message.noticeApp === 'ijx' && getUnreadAppNoticeCount() > 0) markAppNoticesRead();
     setSelectedMessage(message);
   };
 
@@ -689,6 +615,12 @@ export default function Home() {
 
     handledSearchRequests.current.add(payload.requestId);
     const target = payload.target;
+    const notice = displayMessages.find(message => message.type === 'appNotice' && message.id === target.conversationId);
+    if (notice) {
+      handleMessageClick(notice);
+      navigate(location.pathname, { replace: true, state: null });
+      return;
+    }
     const existing = messageList.find(message =>
       (target.conversationId != null && message.id === target.conversationId)
       || message.name === target.conversationName,
@@ -736,7 +668,7 @@ export default function Home() {
       }, 80);
       window.setTimeout(() => setHighlightedChatMessageId(null), 2200);
     }
-  }, [location.pathname, location.state, messageList, navigate]);
+  }, [location.pathname, location.state, messageList, displayMessages, navigate]);
 
   /** V3.1：消息页快捷入口点击 = 立即发送预设问题（现有如意助手文本链路；不展开插件面板、不本地切换状态） */
   const handleAssistantQuickPrompt = (quick: RuyiQuickPrompt) => {
@@ -1245,7 +1177,7 @@ export default function Home() {
 
     switch (selectedMessage.type) {
       case 'appNotice':
-        return <AppNoticePanel notices={appNotices} />;
+        return <AppNoticePanel key={selectedMessage.id} app={selectedMessage.noticeApp} notices={appNotices} />;
       case 'feedback':
         return (
           <FeedbackConversationView
@@ -1253,312 +1185,10 @@ export default function Home() {
             onOpenDetail={feedbackId => navigate(`/pc_client/help-feedback/${feedbackId}`)}
           />
         );
-      case 'process':
-        if (selectedMessage.businessCards?.length) {
-          return <BusinessCardConversation message={selectedMessage} contentRef={contentRef} />;
-        }
-        return (
-          <div className="flex flex-col h-full bg-gray-50">
-            <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-6 space-y-6">
-              <div className="flex gap-4 mb-6">
-                  <div className="flex-shrink-0">
-                    <div className="w-12 h-12 flex items-center justify-center">
-                      {selectedMessage.icon}
-                    </div>
-                  </div>
-                  <MessageBubble>
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="font-semibold text-lg text-gray-900 dark:text-white mb-1">每日待办提醒：2条未处理</h3>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">4月21日</p>
-                      </div>
-                    </div>
-                    <div className="mb-4">
-                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">数据统计：</p>
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">截止到目前，2条待办未处理，其中2条已等待超过24小时</p>
-                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">请尽快处理以下待办</p>
-                      <ul className="list-decimal list-inside space-y-2 text-sm text-blue-600 mb-4">
-                        <li>{MAIN_USER_NAME}发起的'收款单'</li>
-                        <li>honeyLeung发起的'请假'</li>
-                      </ul>
-                    </div>
-                    <button className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors text-sm">
-                      查看全部待办
-                    </button>
-                    <div className="flex items-center gap-2 mt-4 text-sm text-gray-400">
-                      <span>{selectedMessage.time}</span>
-                    </div>
-                  </MessageBubble>
-                </div>
-              <CardMessage message={{
-                ...selectedMessage,
-                cardContent: {
-                  title: "项目立项申请",
-                  content: `信息管理部${MAIN_USER_NAME}提交的项目立项申请需要您的审批，项目名称为'智能办公系统升级'，预计投资100万元，周期6个月。`,
-                  actions: [
-                    { label: "查看详情", type: 'primary' },
-                    { label: "通过", type: 'secondary' },
-                    { label: "退回", type: 'secondary' }
-                  ]
-                }
-              }} />
-              <CardMessage message={{
-                ...selectedMessage,
-                time: "10:30",
-                cardContent: {
-                  title: "合同签署授权委托书",
-                  content: `市场部${getDemoPerson(4)}提交的合同签署授权委托书需要您的审批，涉及金额500万元。`,
-                  actions: [
-                    { label: "查看详情", type: 'primary' },
-                    { label: "通过", type: 'secondary' },
-                    { label: "退回", type: 'secondary' }
-                  ]
-                }
-              }} />
-            </div>
-            <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="输入消息..."
-                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-full focus:outline-none focus:ring-2 focus:ring-theme-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-                />
-                <div className="flex gap-2">
-                  <button className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
-                  </button>
-                  <button className="bg-theme-500 text-white p-2 rounded-full hover:bg-theme-600 transition-colors">
-                    <MessageSquare size={20} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      case 'card':
-        if (selectedMessage.businessCards?.length) {
-          return <BusinessCardConversation message={selectedMessage} contentRef={contentRef} />;
-        }
-        if (selectedMessage.name === "日程") {
-          return (
-            <div className="flex flex-col h-full bg-gray-50">
-              <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-6 space-y-6">
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3">今日安排</h3>
-                    <div className="space-y-2">
-                      <div className="bg-blue-50 p-3 rounded-lg">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-sm font-medium text-gray-500">全天</span>
-                          <span className="text-sm font-medium text-gray-900">测试2</span>
-                        </div>
-                      </div>
-                      <div className="bg-blue-50 p-3 rounded-lg">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-sm font-medium text-gray-500">11:30</span>
-                          <span className="text-sm font-medium text-gray-900">测试</span>
-                        </div>
-                        <span className="text-xs text-gray-500">11:30 - 12:00</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3">明日安排</h3>
-                    <div className="space-y-2">
-                      <div className="bg-blue-50 p-3 rounded-lg">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="text-sm font-medium text-gray-500">全天</span>
-                          <span className="text-sm font-medium text-gray-900">测试3</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="输入消息..."
-                    className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-full focus:outline-none focus:ring-2 focus:ring-pink-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-                  />
-                  <button className="bg-pink-500 text-white p-2 rounded-full hover:bg-pink-600 transition-colors">
-                    <MessageSquare size={20} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        } else if (selectedMessage.name === "知识助手") {
-          return (
-            <div className="flex flex-col h-full bg-gray-50">
-              <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-6 space-y-6">
-                <div className="flex gap-4">
-                  <div className="flex-shrink-0">
-                    <div className="w-12 h-12 flex items-center justify-center bg-gray-100 rounded-full">
-                      {selectedMessage.icon}
-                    </div>
-                  </div>
-                  <MessageBubble>
-                    <h3 className="font-semibold text-lg text-gray-900 dark:text-white mb-3">知识推荐</h3>
-                    <p className="text-gray-700 dark:text-gray-300 mb-6">根据您的搜索历史，为您推荐以下相关知识库文章：</p>
-                    <div className="space-y-4">
-                      <div className="flex items-start gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-600 rounded-lg transition-colors cursor-pointer">
-                        <FileText size={20} className="text-gray-400 flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 min-w-0">
-                          <a href="#" className="text-theme-600 hover:text-theme-700 font-medium text-base mb-1 block truncate">
-                            智能办公系统使用指南
-                          </a>
-                          <span className="text-sm text-gray-500 dark:text-gray-400">由 {MAIN_USER_NAME} 发布，浏览量 1,234</span>
-                        </div>
-                        <ChevronRight size={16} className="text-gray-400 flex-shrink-0" />
-                      </div>
-                      <div className="flex items-start gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-600 rounded-lg transition-colors cursor-pointer">
-                        <FileText size={20} className="text-gray-400 flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 min-w-0">
-                          <a href="#" className="text-theme-600 hover:text-theme-700 font-medium text-base mb-1 block truncate">
-                            2025年IT部门工作计划
-                          </a>
-                          <span className="text-sm text-gray-500 dark:text-gray-400">由 {getDemoPerson(0)} 发布，浏览量 987</span>
-                        </div>
-                        <ChevronRight size={16} className="text-gray-400 flex-shrink-0" />
-                      </div>
-                      <div className="flex items-start gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-600 rounded-lg transition-colors cursor-pointer">
-                        <FileText size={20} className="text-gray-400 flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 min-w-0">
-                          <a href="#" className="text-theme-600 hover:text-theme-700 font-medium text-base mb-1 block truncate">
-                            企业数据安全最佳实践
-                          </a>
-                          <span className="text-sm text-gray-500 dark:text-gray-400">由 {getDemoPerson(1)} 发布，浏览量 756</span>
-                        </div>
-                        <ChevronRight size={16} className="text-gray-400 flex-shrink-0" />
-                      </div>
-                    </div>
-                    <div className="flex gap-3 mt-6">
-                      {selectedMessage.cardContent?.actions.map((action, index) => (
-                        <button
-                          key={index}
-                          className={`${cardStyles.button.size} ${action.type === 'primary' ? cardStyles.button.primary : cardStyles.button.secondary}`}
-                        >
-                          {action.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-2 mt-4 text-sm text-gray-400">
-                      <span>{selectedMessage.time}</span>
-                    </div>
-                  </MessageBubble>
-                </div>
-
-                <div className="flex gap-4">
-                  <div className="flex-shrink-0">
-                    <div className="w-12 h-12 flex items-center justify-center bg-gray-100 rounded-full">
-                      {selectedMessage.icon}
-                    </div>
-                  </div>
-                  <MessageBubble>
-                    <h3 className="font-semibold text-lg text-gray-900 dark:text-white mb-4">知识审批</h3>
-                    <div className="space-y-4">
-                      <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
-                        <div className="flex justify-between items-start mb-2">
-                          <h4 className="font-medium text-gray-900 dark:text-white">关于更新公司知识库结构的提案</h4>
-                          <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${cardStyles.status.pending.bg} ${cardStyles.status.pending.text}`}>
-                            待审批
-                          </span>
-                        </div>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">由 {MAIN_USER_NAME} 提交，需要您的审批</p>
-                        <div className="flex gap-2">
-                          <button className={`${cardStyles.button.primary} ${cardStyles.button.size}`}>
-                            批准
-                          </button>
-                          <button className={`${cardStyles.button.secondary} ${cardStyles.button.size}`}>
-                            拒绝
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 mt-4 text-sm text-gray-400">
-                      <span>{selectedMessage.time}</span>
-                    </div>
-                  </MessageBubble>
-                </div>
-
-                <div className="flex gap-4">
-                  <div className="flex-shrink-0">
-                    <div className="w-12 h-12 flex items-center justify-center bg-gray-100 rounded-full">
-                      {selectedMessage.icon}
-                    </div>
-                  </div>
-                  <MessageBubble>
-                    <h3 className="font-semibold text-lg text-gray-900 dark:text-white mb-4">知识发布</h3>
-                    <div className="space-y-4">
-                      <div className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
-                        <div className="flex justify-between items-start mb-2">
-                          <h4 className="font-medium text-gray-900 dark:text-white">2025年Q2技术培训计划</h4>
-                          <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${cardStyles.status.approved.bg} ${cardStyles.status.approved.text}`}>
-                            已发布
-                          </span>
-                        </div>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">由 {getDemoPerson(0)} 发布，已在知识库中上线</p>
-                        <button className={`${cardStyles.button.secondary} ${cardStyles.button.size}`}>
-                          查看详情
-                        </button>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 mt-4 text-sm text-gray-400">
-                      <span>{selectedMessage.time}</span>
-                    </div>
-                  </MessageBubble>
-                </div>
-              </div>
-            <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="输入消息..."
-                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-full focus:outline-none focus:ring-2 focus:ring-theme-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-                />
-                <div className="flex gap-2">
-                  <button className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
-                  </button>
-                  <button className="bg-theme-500 text-white p-2 rounded-full hover:bg-theme-600 transition-colors">
-                    <MessageSquare size={20} />
-                  </button>
-                </div>
-              </div>
-            </div>
-            </div>
-          );
-        }
-        return (
-          <div className="flex flex-col h-full bg-gray-50">
-            <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-6 space-y-6">
-              <CardMessage message={selectedMessage} />
-            </div>
-            <div className="p-4 border-t border-gray-200 bg-white shrink-0">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="输入消息..."
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-pink-500"
-                />
-                <div className="flex gap-2">
-                  <button className="bg-gray-100 text-gray-700 p-2 rounded-full hover:bg-gray-200 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
-                  </button>
-                  <button className="bg-theme-500 text-white p-2 rounded-full hover:bg-theme-600 transition-colors">
-                    <MessageSquare size={20} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
       case 'assistant':
         return (
           <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900">
-            <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-4" data-requirement-id="ruyi-im-continuity">
+            <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-6" data-requirement-id="ruyi-im-continuity">
               <RuyiImMessageList messages={ruyiMessages} onAction={handleRuyiAction} />
               {assistantFeedback?.intent === 'troubleshoot' && !assistantSubmittedFeedback && (
                 <div className="mx-auto mt-3 max-w-2xl rounded-lg border border-amber-200 bg-amber-50 p-4">
@@ -1710,7 +1340,7 @@ export default function Home() {
               <h3 className="font-semibold text-gray-900 dark:text-white">{selectedMessage.name}</h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {selectedMessage.type === 'appNotice'
-                  ? IJX_APP_DESC
+                  ? selectedMessage.noticeApp === 'ijx' ? '平台通知、审批结果与运维告警' : '应用通知'
                   : selectedMessage.count ? `${selectedMessage.count}条消息` : '在线'}
               </p>
             </div>
@@ -1769,68 +1399,28 @@ export default function Home() {
   );
 }
 
-function BusinessCardConversation({
-  message,
-  contentRef,
-}: {
-  message: Message;
-  contentRef: React.RefObject<HTMLDivElement | null>;
-}) {
-  return (
-    <div className="flex h-full flex-col bg-gray-50 dark:bg-gray-900">
-      <div ref={contentRef} className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-6">
-        {message.businessCards?.map((card) => (
-          <div key={card.id} className="flex gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-gray-600 shadow-sm dark:bg-gray-800 dark:text-gray-300">
-              {message.icon || <MessageSquare size={20} />}
-            </div>
-            <BusinessMessageCard card={card} />
-          </div>
-        ))}
-      </div>
-      <div className="shrink-0 border-t border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-        <div className="flex gap-2">
-          <input
-            type="text"
-            placeholder="输入消息..."
-            className="flex-1 rounded-full border border-gray-300 bg-white px-4 py-2 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-theme-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-          />
-          <button type="button" aria-label="发送消息" className="rounded-full bg-theme-500 p-2 text-white transition-colors hover:bg-theme-600">
-            <MessageSquare size={20} />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** 「i吉祥」应用消息面板：平台自动推送的通知（卡片审批结果、上架/停用等） */
-function AppNoticePanel({ notices }: { notices: AppNotice[] }) {
-  return (
-    <div className="flex h-full flex-col bg-gray-50 dark:bg-gray-900">
-      {/* 应用身份由消息面板头部统一承载（i吉祥 + 说明），此处只渲染通知列表 */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        {notices.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-6 py-12 text-center dark:border-gray-700 dark:bg-gray-800">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-200">暂无通知</p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">卡片申请审批通过后，结果会在这里推送给你。</p>
-          </div>
-        ) : (
-          <ul className="space-y-3">
-            {notices.map(notice => (
-              <li key={notice.id} className="rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm leading-6 text-gray-700 dark:text-gray-200">{notice.text}</p>
-                  <span className="shrink-0 text-xs text-gray-400">{notice.time}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-5 text-center text-xs text-gray-400">通知由平台自动推送，无需回复。</p>
-      </div>
-    </div>
-  );
+function AppNoticePanel({ app, notices }: { app: NoticeApp; notices: AppNotice[] }) {
+  const navigate = useNavigate();
+  const host = useRef<HTMLDivElement>(null);
+  const feedNotices = useMemo(() => shallowRef(notices), []);
+  useEffect(() => { feedNotices.value = notices; }, [notices, feedNotices]);
+  useEffect(() => {
+    function onOpen(card: NoticeCard) {
+      if (card.target === 'calendar') {
+        navigate('/pc_client/calendar', {
+          state: { scheduleNotice: { eventId: card.businessId, date: card.date, openDetail: card.eventType !== 'digest' } },
+        });
+      } else {
+        navigate('/pc_client/meetings', { state: { returnMeetingId: card.businessId } });
+      }
+    }
+    const view = createApp({ render: () => h(NoticeFeed, {
+      app, notices: app === 'ijx' ? feedNotices.value : [], onOpen,
+    }) });
+    view.mount(host.current!);
+    return () => view.unmount();
+  }, [app, feedNotices, navigate]);
+  return <div ref={host} data-requirement-id="ijx-notice-templates" className="h-full min-h-0 bg-gray-50 dark:bg-gray-900" />;
 }
 
 function MessageItem({ message, onClick, isSelected }: MessageItemProps) {
@@ -1904,76 +1494,16 @@ function MessageBubble({ children, className = '' }: { children: React.ReactNode
   );
 }
 
-function CardMessage({ message }: { message: Message }) {
-  return (
-    <div className="flex gap-4">
-      <div className="flex-shrink-0">
-        {message.icon ? (
-          <div className="w-12 h-12 flex items-center justify-center">
-            {message.icon}
-          </div>
-        ) : (
-          <img
-            src={message.avatar}
-            alt={message.name}
-            className="w-12 h-12 rounded-full"
-          />
-        )}
-      </div>
-      <MessageBubble>
-        {message.cardContent && (
-          <>
-            <h3 className={`${cardStyles.content.title.size} ${cardStyles.content.title.weight} ${cardStyles.content.title.otherColor} mb-3`}>{message.cardContent.title}</h3>
-            <p className={`${cardStyles.content.description.size} ${cardStyles.content.description.otherColor} mb-6`}>{message.cardContent.content}</p>
-            <div className="flex gap-3">
-              {message.cardContent.actions.map((action, index) => (
-                <button
-                  key={index}
-                  className={`${cardStyles.button.size} ${action.type === 'primary' ? cardStyles.button.primary : cardStyles.button.secondary}`}
-                >
-                  {action.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {!message.cardContent && (
-          <p className={`${cardStyles.content.description.size} ${cardStyles.content.description.otherColor}`}>{message.message}</p>
-        )}
-        <div className="flex items-center gap-2 mt-3 text-sm text-gray-400">
-          <span>{message.time}</span>
-        </div>
-      </MessageBubble>
-    </div>
-  );
-}
-
 function ChatMessageBubble({ chatMsg, avatar, name, highlighted = false }: { chatMsg: ChatMessage; avatar: string; name: string; highlighted?: boolean }) {
   const navigate = useNavigate();
   const linkedMeeting = useMeetingStore((state) => state.meetings.find((meeting) => meeting.id === chatMsg.meta?.meetingId || meeting.meetingNo === chatMsg.meta?.meetingId));
   const isMe = chatMsg.sender === 'me';
 
   return (
-    <div
+    <ChatMessageRow
       id={`chat-message-${chatMsg.id}`}
-      className={`flex gap-4 rounded-xl transition-all duration-300 ${isMe ? 'flex-row-reverse' : ''} ${highlighted ? 'bg-amber-50 px-3 py-2 ring-2 ring-amber-300' : ''}`}
-    >
-      <div className="flex-shrink-0">
-        <img
-          src={isMe ? MAIN_USER_AVATAR : avatar}
-          alt={isMe ? "我" : name}
-          className="w-12 h-12 rounded-full"
-        />
-      </div>
-      <div className={`relative group max-w-xl ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
-        {/* 消息气泡 */}
-        <div className={`relative rounded-2xl shadow-sm border overflow-hidden ${isMe ? 'bg-mint-50 text-gray-700 border-mint-200 dark:bg-mint-900/30 dark:text-mint-100 dark:border-mint-700/50' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-100 dark:border-gray-700'}`}>
-          {renderChatContent(chatMsg, isMe, () => navigate(linkedMeeting ? `/pc_client/meetings/${linkedMeeting.id}` : '/pc_client/meetings'))}
-        </div>
-        {/* 时间 */}
-        <span className="text-xs text-gray-400 mt-1 px-1">{chatMsg.time}</span>
-
-        {/* 悬浮菜单 */}
+      avatar={avatar} name={name} isMe={isMe} highlighted={highlighted} time={chatMsg.time}
+      footer={
         <div className="absolute top-2 right-2 lg:right-auto lg:left-full lg:ml-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 bg-white/95 dark:bg-gray-800/95 rounded-md shadow-lg border border-gray-200 dark:border-gray-600 p-0.5 z-10 backdrop-blur">
           <button className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors" title="点赞">
             <ThumbsUp size={13} />
@@ -1988,8 +1518,10 @@ function ChatMessageBubble({ chatMsg, avatar, name, highlighted = false }: { cha
             <MoreHorizontal size={13} />
           </button>
         </div>
-      </div>
-    </div>
+      }
+    >
+      {renderChatContent(chatMsg, isMe, () => navigate(linkedMeeting ? `/pc_client/meetings/${linkedMeeting.id}` : '/pc_client/meetings'))}
+    </ChatMessageRow>
   );
 }
 

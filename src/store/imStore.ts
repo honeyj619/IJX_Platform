@@ -139,16 +139,16 @@ function buildInitialState(): ImState & { joinRequests: JoinRequest[] } {
 
   for (const account of serviceAccounts) {
     const sid = inboxSessionId(account.id);
-    const own = serviceTickets.filter((t) => t.accountId === account.id);
     sessions.push({
       id: sid,
       type: 'service-inbox',
       targetId: account.id,
-      unread: own.reduce((sum, t) => sum + t.unread, 0),
+      // 服务咨询已下线：收件箱不承载未读
+      unread: 0,
       pinned: false,
       mute: false,
       starred: false,
-      lastTime: own[0]?.lastTime ?? '09:00',
+      lastTime: '09:00',
       lastTs: Date.now() - 2 * 3_600_000,
       lastReadTs: 0,
       pins: [],

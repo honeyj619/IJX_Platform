@@ -51,8 +51,8 @@
         </template>
         <template v-if="apps.length || services.length">
           <div class="im-section-title">应用与服务</div>
-          <button v-for="a in apps" :key="a.id" type="button" class="im-row" @click="openApp(a.id)">
-            <ImAvatar :name="a.name" :icon="a.icon" :size="38" />
+          <button v-for="a in apps" :key="a.id" type="button" class="im-row" @click="router.push({ path: '/message/app-notice', query: a.key === 'ijx' ? {} : { app: a.key } })">
+            <ImAvatar :name="a.name" :src="a.avatar" color="#fff" :size="38" />
             <span class="im-row__main"><span class="im-row__title">{{ a.name }}</span><span class="im-row__desc">{{ a.desc }}</span></span>
           </button>
           <button v-for="a in services" :key="a.id" type="button" class="im-row" @click="router.push('/message/service/' + a.id)">
@@ -88,9 +88,10 @@ import ImAvatar from '../../components/im/ImAvatar.vue'
 import ImEmpty from '../../components/im/ImEmpty.vue'
 import { useImState, imStore } from '../../im/store'
 import {
-  appSessionId, displayName, searchContacts, searchGroups, searchRecords, searchSessions, sessionTitle
+  displayName, searchContacts, searchGroups, searchRecords, searchSessions, sessionTitle
 } from '../../im/selectors'
 import { toast } from '../../im/ui'
+import { noticeDirectory } from '../../../data/noticeTemplates'
 
 const router = useRouter()
 const state = useImState()
@@ -115,7 +116,7 @@ function resetAll() {
 const contacts = computed(() => q.value.trim() ? searchContacts(state.value, q.value.trim()) : [])
 const groups = computed(() => q.value.trim() ? searchGroups(state.value, q.value.trim()) : [])
 const sessions = computed(() => q.value.trim() ? searchSessions(state.value, q.value.trim()) : [])
-const apps = computed(() => q.value.trim() ? state.value.imApps.filter((a) => a.name.includes(q.value.trim()) || a.desc.includes(q.value.trim())) : [])
+const apps = computed(() => q.value.trim() ? noticeDirectory.filter(a => [a.name, a.desc, ...a.keywords].some(text => text.includes(q.value.trim()))) : [])
 const services = computed(() => q.value.trim() ? state.value.serviceAccounts.filter((a) => a.name.includes(q.value.trim())) : [])
 const records = computed(() => (q.value.trim() || hasFilter.value) ? searchRecords(state.value, q.value.trim(), { ...filters }) : [])
 const total = computed(() => contacts.value.length + groups.value.length + sessions.value.length + apps.value.length + services.value.length + records.value.length)
@@ -128,12 +129,6 @@ function openGroup(id) {
   const s = state.value.sessions.find((x) => x.type === 'group' && x.targetId === id)
   if (s) router.push('/message/chat/' + s.id)
   else toast('该群暂无会话')
-}
-function openApp(id) {
-  const sid = appSessionId(id)
-  const s = state.value.sessions.find((x) => x.id === sid)
-  if (s) router.push('/message/chat/' + sid)
-  else toast('未找到应用会话')
 }
 function openRecord(hit) {
   router.push({ path: '/message/chat/' + hit.sessionId, query: { messageId: hit.msgId } })

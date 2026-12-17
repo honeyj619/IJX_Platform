@@ -1,4 +1,5 @@
-import { RUYI_ASSISTANT_AVATAR } from '../../data/people';
+// V8.2：如意空间对话图标换官方素材（图一，透明底对话形象）
+import chatIcon from '../../assets/ruyi-assistant-chat-icon.png';
 import type { RuyiMessage, RuyiMessageActionType } from "../../types/ruyi";
 import { useRuyiStore } from "../../store/ruyiStore";
 import { Loader2, BookOpen, Users } from "lucide-react";
@@ -71,7 +72,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
     return (
       <div className="flex gap-4">
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
-          <img src={RUYI_ASSISTANT_AVATAR} alt="如意助手" className="h-full w-full object-cover" />
+          <img src={chatIcon} alt="如意助手" className="h-full w-full object-cover" />
         </div>
         <div className="max-w-3xl flex-1">
           <div className="mb-2 whitespace-pre-line leading-7 text-gray-900 dark:text-gray-100">{message.content}</div>
@@ -95,7 +96,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
       <div className="flex gap-4">
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
           <img
-            src={RUYI_ASSISTANT_AVATAR}
+            src={chatIcon}
             alt="如意助手"
             className="h-full w-full object-cover"
           />
@@ -123,7 +124,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
       <div className="flex gap-4">
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
           <img
-            src={RUYI_ASSISTANT_AVATAR}
+            src={chatIcon}
             alt="如意助手"
             className="h-full w-full object-cover"
           />
@@ -148,7 +149,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
       <div className="flex gap-4">
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
           <img
-            src={RUYI_ASSISTANT_AVATAR}
+            src={chatIcon}
             alt="如意助手"
             className="h-full w-full object-cover"
           />
@@ -169,7 +170,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
       <div className="flex gap-4">
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
           <img
-            src={RUYI_ASSISTANT_AVATAR}
+            src={chatIcon}
             alt="如意助手"
             className="h-full w-full object-cover"
           />
@@ -198,7 +199,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
     return (
       <div className="flex gap-4">
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
-          <img src={RUYI_ASSISTANT_AVATAR} alt="如意助手" className="h-full w-full object-cover" />
+          <img src={chatIcon} alt="如意助手" className="h-full w-full object-cover" />
         </div>
         <div className="max-w-3xl flex-1">
           <div className="mb-3 whitespace-pre-line leading-7 text-gray-900 dark:text-gray-100">{message.content}</div>
@@ -227,7 +228,7 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
       ) : (
         <div className="mt-1 h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-theme-100">
           <img
-            src={RUYI_ASSISTANT_AVATAR}
+            src={chatIcon}
             alt="如意助手"
             className="h-full w-full object-cover"
           />

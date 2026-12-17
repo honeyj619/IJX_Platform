@@ -1,3 +1,4 @@
+import { noticeDirectory } from './noticeTemplates';
 import { contactDirectory } from './contactDirectory';
 import { getDemoPerson, MAIN_USER_NAME } from './people';
 
@@ -327,14 +328,14 @@ export const globalSearchItems: GlobalSearchItem[] = [
     keywords: ['运营', '数据', '公司', '指标', '如意助手', '公司近期运营数据'],
     target: { type: 'message', conversationId: 1, conversationName: '如意助手', conversationKind: 'assistant', messageId: 5 },
   },
-  {
-    id: 'chat-project-status',
+  ...noticeDirectory.map(({ key, id, name, desc, keywords }): GlobalSearchItem => ({
+    id: 'chat-notice-' + key,
     category: 'chat-records',
-    title: '项目管理',
-    description: '6 条相关消息',
-    keywords: ['项目', '进度', '智能办公', '管理', '项目管理', '智能办公系统项目进度'],
-    target: { type: 'message', conversationId: 5, conversationName: '项目管理', conversationKind: 'assistant' },
-  },
+    title: name,
+    description: desc,
+    keywords: [name, ...keywords],
+    target: { type: 'message', conversationId: id, conversationName: name, conversationKind: 'assistant' },
+  })),
   // 日程条目见上方 scheduleSearchSeeds：组织人 / 参与人 / 起止时间随条目携带
   ...scheduleSearchSeeds.map(buildScheduleSearchItem),
   ...[

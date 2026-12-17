@@ -1,9 +1,12 @@
+import ChatMessageRow from '../messages/ChatMessageRow';
+import assistantAvatar from '../../assets/ruyi-assistant-avatar.png';
 import type { RuyiMessage, RuyiMessageActionType } from "../../types/ruyi";
 import { useRuyiStore } from "../../store/ruyiStore";
 import { getRuyiResultDisplayTitle, canOpenRuyiResult } from "../../utils/ruyiResultPresentation";
-import { Loader2, Eye } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import RuyiCapabilitySummary from "./capability/RuyiCapabilitySummary";
-import BusinessMessageCard from '../messages/BusinessMessageCard';
+import RuyiImCard from './RuyiImCard';
+import type { RuyiMessageAction } from '../../types/ruyi';
 import RuyiMessageToolbar from './RuyiMessageToolbar';
 import RuyiMessageBusinessActions from './RuyiMessageBusinessActions';
 
@@ -18,13 +21,6 @@ function formatDayLabel(iso: string): string {
   yesterday.setDate(now.getDate() - 1);
   if (sameDay(d, yesterday)) return '昨天';
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
-}
-
-/** V3.3：消息时间 HH:mm */
-function formatTimeLabel(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 /** 分组结果：按自然日切分（保持原顺序） */
@@ -55,11 +51,11 @@ export default function RuyiImMessageList({ messages, onAction }: RuyiImMessageL
 
   return (
     <div
-      className="flex flex-1 flex-col space-y-3 overflow-y-auto px-4 py-4"
+      className="space-y-6"
       data-requirement-id="ruyi-im-capability-showcase"
     >
       {groupByDay(messages).map((group) => (
-        <div key={group.label} className="space-y-3">
+        <div key={group.label} className="space-y-6">
           {/* 日期分隔条 */}
           <div className="flex justify-center py-1">
             <span className="rounded-full bg-gray-100 px-3 py-0.5 text-[11px] text-gray-500 dark:bg-gray-800 dark:text-gray-400">
@@ -102,27 +98,29 @@ function RuyiImMessageBubble({
     );
   };
 
-  if (message.sender === "user") {
+  // V8.2：消息不展示时间（所有消息）；业务动作（前往xxx继续创作等）渲染进气泡内，通用功能条保留在气泡外
+  const assistant = { avatar: assistantAvatar, name: '如意助手' };
+  const textClass = 'p-3 whitespace-pre-line text-sm leading-relaxed [overflow-wrap:anywhere]';
+
+  if (message.sender === 'user') {
     return (
-      <div className="flex flex-col items-end">
-        <div className="max-w-[80%] rounded-2xl bg-theme-50 px-4 py-2.5 text-sm text-gray-900 dark:bg-theme-900/20 dark:text-white">
-          <div className="whitespace-pre-line">{message.content}</div>
-          {/* V3：能力提交消息附带参数摘要 */}
+      <ChatMessageRow {...assistant} isMe>
+        <div className={textClass}>
+          {message.content}
           {message.capabilitySubmission && <RuyiCapabilitySummary submission={message.capabilitySubmission} />}
         </div>
-        <span className="mt-0.5 mr-1 text-[10px] text-gray-400 dark:text-gray-500">{formatTimeLabel(message.createdAt)}</span>
-      </div>
+      </ChatMessageRow>
     );
   }
 
-  if (message.kind === "loading") {
+  if (message.kind === 'loading') {
     return (
-      <div className="flex justify-start">
-        <div className="flex max-w-[80%] items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm text-gray-600 shadow-sm dark:bg-gray-800 dark:text-gray-300">
-          <Loader2 size={14} className="animate-spin text-theme-600" />
+      <ChatMessageRow {...assistant}>
+        <div className={`flex items-center gap-2 ${textClass}`}>
+          <Loader2 size={14} className="shrink-0 animate-spin text-theme-600" />
           {message.content}
         </div>
-      </div>
+      </ChatMessageRow>
     );
   }
 
@@ -146,118 +144,60 @@ function RuyiImMessageBubble({
     );
   }
 
+  const toolbar = <RuyiMessageToolbar message={message} compact onAction={(type, msg, payload) => onAction(type, msg, payload)} />;
+
   if (message.kind === "result" && result) {
+    const available = canOpenRuyiResult(result);
+    const preview = () => onAction('preview-result', message);
     return (
-      <div className="flex justify-start">
-        <div className="max-w-[90%] rounded-2xl bg-white p-3 text-sm shadow-sm dark:bg-gray-800">
-          <div className="mb-2 text-gray-700 dark:text-gray-200">{message.content}</div>
-          <div className="rounded-lg border border-theme-100 bg-theme-50 p-3 dark:border-theme-900/30 dark:bg-theme-900/20">
-            <div className="text-xs font-semibold text-theme-700 dark:text-theme-300">{getRuyiResultDisplayTitle(result)}</div>
-            {canOpenRuyiResult(result) ? (
-              <button
-                type="button"
-                onClick={() => onAction("preview-result", message)}
-                className="mt-1 inline-flex items-center gap-1 text-xs text-theme-600 hover:underline dark:text-theme-300"
-              >
-                <Eye size={12} />
-                预览成果
-              </button>
-            ) : (
-              <span className="mt-1 inline-flex cursor-not-allowed items-center rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-400 dark:bg-gray-700 dark:text-gray-500">
-                该成果已被删除
-              </span>
-            )}
-          </div>
-          {renderActions()}
-        </div>
-      </div>
+      <RuyiImCard title={getRuyiResultDisplayTitle(result)} footer={renderActions()}
+        content={available ? message.content : '该成果已被删除'}
+        open={available ? preview : undefined}
+        actions={available ? [{ label: '预览成果', run: preview }] : []} />
     );
   }
 
-  if (message.kind === "confirmation") {
-    // F1：动作驱动——按 message.actions 渲染（缺 actions 时用 V1 fallback）
-    const confirmActions = message.actions?.length
-      ? message.actions
-      : [
-          { type: "confirm-task" as const, label: "确认" },
-          { type: "modify-task" as const, label: "修改" },
-          { type: "cancel-task" as const, label: "取消" },
-        ];
+  if (message.kind === "confirmation" || message.kind === "resume-task") {
+    const resume = message.kind === "resume-task";
+    const actions: RuyiMessageAction[] = resume ? [{ type: 'resume-task', label: '继续' }]
+      : message.actions?.length ? message.actions : [
+        { type: 'confirm-task', label: '确认' },
+        { type: 'modify-task', label: '修改' },
+        { type: 'cancel-task', label: '取消' },
+      ];
+    const [first, ...lines] = message.content.split('\n');
     return (
-      <div className="flex justify-start">
-        <div className="max-w-[90%] rounded-2xl bg-white p-4 text-sm shadow-sm dark:bg-gray-800">
-          <div className="mb-3 whitespace-pre-line text-gray-800 dark:text-gray-100">{message.content}</div>
-          <div className="flex flex-wrap gap-2">
-            {confirmActions.map((action, index) => (
-              <button
-                key={`${action.type}-${index}`}
-                type="button"
-                disabled={action.disabled}
-                onClick={() => { if (!action.disabled) onAction(action.type, message); }}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  action.disabled
-                    ? 'cursor-not-allowed border border-gray-200 bg-gray-50 text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-500'
-                    : action.type === "confirm-task" || action.type === "confirm-date"
-                    ? "bg-theme-600 text-white hover:bg-theme-700"
-                    : action.type === "cancel-task"
-                      ? "border border-gray-200 bg-white text-gray-700 hover:bg-red-50 hover:text-red-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                      : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                }`}
-              >
-                {action.disabled && action.completedLabel ? action.completedLabel : action.label}
-              </button>
-            ))}
-          </div>
-          <RuyiMessageToolbar message={message} compact onAction={(type, msg, payload) => onAction(type, msg, payload as Record<string, unknown> | undefined)} />
-        </div>
-      </div>
+      <RuyiImCard title={lines.length ? first.replace(/[：:]$/, '') : resume ? '继续任务' : '确认任务'}
+        content={lines.length ? lines.join('\n') : first} footer={toolbar}
+        actions={actions.map(action => ({
+          label: action.disabled && action.completedLabel ? action.completedLabel : action.label,
+          disabled: action.disabled,
+          run: () => onAction(action.type, message),
+        }))} />
     );
   }
 
-  if (message.kind === "resume-task") {
-    return (
-      <div className="flex justify-start">
-        <div className="max-w-[90%] rounded-2xl border border-amber-100 bg-amber-50 p-3 text-sm dark:border-amber-900/30 dark:bg-amber-900/20">
-          <div className="mb-2 text-amber-900 dark:text-amber-100">{message.content}</div>
-          <button
-            type="button"
-            onClick={() => onAction("resume-task", message)}
-            className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
-          >
-            继续
-          </button>
-        </div>
-        <RuyiMessageToolbar message={message} compact onAction={(type, msg, payload) => onAction(type, msg, payload as Record<string, unknown> | undefined)} />
-      </div>
-    );
-  }
-
-  // V3.4：业务操作卡片（IM 紧凑布局；与如意空间同一组件）
   if (message.businessCard) {
-    return (
-      <div className="flex justify-start">
-        <div className="w-full max-w-2xl">
-          <div className="mb-2 whitespace-pre-line text-sm leading-6 text-gray-700 dark:text-gray-200">{message.content}</div>
-          <BusinessMessageCard card={message.businessCard} compact />
-          {renderActions()}
-        </div>
-      </div>
-    );
+    const card = message.businessCard;
+    return <RuyiImCard title={card.title} card={card} footer={renderActions()} />;
   }
 
   return (
-    <div className="flex flex-col items-start">
-      <div className="max-w-[80%] rounded-2xl bg-white px-4 py-2.5 text-sm text-gray-800 shadow-sm dark:bg-gray-800 dark:text-gray-100">
-        <div className="whitespace-pre-line">{message.content}</div>
+    <ChatMessageRow {...assistant} footer={<RuyiMessageToolbar message={message} compact onAction={(type, msg, payload) => onAction(type, msg, payload)} />}>
+      <div className={textClass}>
+        {message.content}
         {message.sourceLabel && message.sourceHref && (
           <div className="mt-1 text-xs text-gray-400">
-            来源：
-            <span className="text-theme-600 dark:text-theme-300">{message.sourceLabel}</span>
+            来源：<span className="text-theme-600 dark:text-theme-300">{message.sourceLabel}</span>
           </div>
         )}
-        {renderActions()}
+        {/* V8.2：业务动作（前往xxx继续创作/进入工作台等）渲染在气泡内部 */}
+        <RuyiMessageBusinessActions
+          message={message}
+          compact
+          onAction={(type, msg, payload) => onAction(type, msg, payload as Record<string, unknown> | undefined)}
+        />
       </div>
-      <span className="mt-0.5 ml-1 text-[10px] text-gray-400 dark:text-gray-500">{formatTimeLabel(message.createdAt)}</span>
-    </div>
+    </ChatMessageRow>
   );
 }

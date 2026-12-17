@@ -20,11 +20,14 @@ interface CalendarItem {
 export default function Calendar() {
   const location = useLocation();
   const calendarEvents = useMeetingStore((state) => state.calendarEvents);
+  // 从提醒进入时只做首次定位。已取消的日程没有详情，仍定位到原定月份。
+  const notice = location.state?.scheduleNotice;
+  const noticeEvent = notice && calendarEvents.find(item => item.id === notice.eventId);
   // 默认视图定位到 2026-10：会议联动演示日程（客户调研总结会/技术架构评审会/周会）所在月份
-  const [currentDate, setCurrentDate] = useState(new Date('2026-10-29'));
+  const [currentDate, setCurrentDate] = useState(() => new Date(`${noticeEvent?.date ?? notice?.date ?? '2026-10-29'}T00:00:00`));
   const [searchQuery, setSearchQuery] = useState('');
   // 日程详情弹框：个人日程 / 会议 / 休假三类，其余类别维持编辑子窗口现状
-  const [detailEvent, setDetailEvent] = useState<CalendarEventRecord | null>(null);
+  const [detailEvent, setDetailEvent] = useState<CalendarEventRecord | null>(notice?.openDetail ? noticeEvent ?? null : null);
   const [calendarList, setCalendarList] = useState<CalendarItem[]>([
     { id: '1', name: MAIN_USER_NAME, color: 'bg-slate-600', type: 'managed', checked: true },
     { id: '2', name: '我的任务', color: 'bg-pink-500', type: 'managed', checked: true },

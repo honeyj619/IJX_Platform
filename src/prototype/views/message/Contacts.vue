@@ -42,8 +42,8 @@
 
         <template v-else>
           <div class="im-section-title">消息应用</div>
-          <button v-for="a in state.imApps" :key="a.id" type="button" class="im-row" @click="openApp(a.id)">
-            <ImAvatar :name="a.name" :icon="a.icon" :size="40" />
+          <button v-for="a in apps" :key="a.id" type="button" class="im-row" @click="router.push({ path: '/message/app-notice', query: a.key === 'ijx' ? {} : { app: a.key } })">
+            <ImAvatar :name="a.name" :src="a.avatar" color="#fff" :size="40" />
             <span class="im-row__main"><span class="im-row__title">{{ a.name }}</span><span class="im-row__desc">{{ a.desc }}</span></span>
             <span class="im-chevron"><ImIcon name="chevron" :size="16" /></span>
           </button>
@@ -99,8 +99,9 @@ import ImNavBar from '../../components/im/ImNavBar.vue'
 import ImAvatar from '../../components/im/ImAvatar.vue'
 import ImEmpty from '../../components/im/ImEmpty.vue'
 import { useImState, imStore } from '../../im/store'
-import { appSessionId, myGroups } from '../../im/selectors'
+import { myGroups } from '../../im/selectors'
 import { toast } from '../../im/ui'
+import { noticeDirectory } from '../../../data/noticeTemplates'
 
 const route = useRoute()
 const router = useRouter()
@@ -117,9 +118,10 @@ const filteredContacts = computed(() => {
   if (!kw) return list
   return list.filter((c) => [c.name, c.job, c.dept, c.account, c.phone, c.note].some((v) => v && v.toLowerCase().includes(kw)))
 })
+const apps = computed(() => noticeDirectory.filter(a => a.name.includes(q.value.trim())))
 const hasItems = computed(() => scope.value === 'groups' ? groups.value.length
   : scope.value === 'service' ? state.value.serviceAccounts.length
-    : scope.value === 'apps' ? state.value.imApps.length : filteredContacts.value.length)
+    : scope.value === 'apps' ? apps.value.length : filteredContacts.value.length)
 
 const contactId = computed(() => String(route.params.contactId || ''))
 const contact = computed(() => state.value.contacts.find((c) => c.id === contactId.value))
@@ -131,9 +133,4 @@ function sendMessage() {
 }
 function toggleStar() { imStore.getState().toggleContactStar(contactId.value); toast('已更新星标') }
 function saveNote() { imStore.getState().setContactNote(contactId.value, note.value); toast('备注已保存') }
-function openApp(id) {
-  const sid = appSessionId(id)
-  if (state.value.sessions.some((s) => s.id === sid)) router.push('/message/chat/' + sid)
-  else toast('未找到该应用会话')
-}
 </script>

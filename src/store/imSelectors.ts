@@ -97,8 +97,9 @@ export function sessionPreview(state: ImSnapshot, sessionId: string): string {
   const msg = lastMessage(state, sessionId);
   if (!msg) {
     if (session?.type === 'service-inbox') {
-      const tickets = ticketsOf(state, session.targetId);
-      return tickets.length ? `${tickets.length} 条服务咨询 · ${tickets[0].lastText}` : '暂无服务咨询';
+      // 服务咨询已下线：员工服务收件箱仅展示服务号简介
+      const account = state.serviceAccounts.find((a) => a.id === session.targetId);
+      return account?.desc ?? '员工服务';
     }
     return '';
   }
