@@ -6,7 +6,7 @@
  * Vue 子应用内部（src/prototype/router/index.ts）继续使用相对路径，不引用 React 部署前缀。
  */
 
-/** App 统一入口（兼容入口，实际重定向到 Vue App 门户） */
+/** App 统一入口（兼容入口，实际重定向到 Vue App 消息页——移动端进入默认落在第一个 tab「消息」） */
 export const APP_ENTRY = '/app';
 
 /** Vue App 挂载前缀（宿主路由） */
@@ -27,9 +27,9 @@ export const appPrototypeRoute = {
   profile: '/app/prototype/profile',
 } as const;
 
-/** 下载页平台入口：`platform` 仅表示演示平台上下文，Android/iOS 共用页面 */
-export function appPrototypeHomeWithPlatform(platform: 'ios' | 'android'): string {
-  return `${APP_PROTOTYPE_HOME}?platform=${platform}`;
+/** 移动端进入 App：默认落到第一个 tab「消息」，`platform` 仅表示演示平台上下文（Android/iOS 共用页面） */
+export function appPrototypeEntryWithPlatform(platform: 'ios' | 'android'): string {
+  return `${APP_PROTOTYPE_MESSAGE}?platform=${platform}`;
 }
 
 /** 历史 React App URL → Vue App 兼容目标（仅作入口保留，见 docs/APP_ROUTES.md §4） */

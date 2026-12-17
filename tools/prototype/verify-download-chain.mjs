@@ -1,7 +1,7 @@
 // 下载链路全链路回归（check:app-chain）
-// 覆盖 docs/APP_ROUTES.md 的下载入口合同：
-//   /download → iOS → /app/prototype/?platform=ios → 消息 → 会话 → 返回列表
-//   /download → Android → /app/prototype/?platform=android → 工作台 → 返回门户
+// 覆盖 docs/APP_ROUTES.md 的下载入口合同（移动端进入默认落在第一个 tab「消息」）：
+//   /download → iOS → /app/prototype/message?platform=ios → 消息列表 → 会话 → 返回列表
+//   /download → Android → /app/prototype/message?platform=android → 工作台 → 返回门户
 //   /download → PC客户端 → /pc_client；/download → PC Web → /pc_web
 //   历史兼容路由重定向 + 无 console 错误 + 图片资源加载
 // 运行前置：dev server 已在 BASE 上运行（默认取 .preview-state.json，未启动时回退 http://127.0.0.1:5173）。
@@ -77,14 +77,19 @@ try {
     ['iOS下载', '安卓下载', 'PC客户端进入', 'PC Web进入'].every((x) => dlText.includes(x)))
 
   await clickText(page, 'iOS下载'); await wait(page, 1200)
-  ok('2 iOS下载 → /app/prototype/?platform=ios',
-    (await url(page)).includes('/app/prototype/?platform=ios') && (await body(page)).includes('未读公文'), await url(page))
+  ok('2 iOS下载 → /app/prototype/message?platform=ios（默认进入消息）',
+    (await url(page)).includes('/app/prototype/message?platform=ios') && (await body(page)).includes('前端组项目群'), await url(page))
 
   const primaryTabs = await page.evaluate(() =>
     [...document.querySelectorAll('.ijx-prototype .tab-bar .tab-label')].map((el) => el.textContent.trim())
   )
   ok('2A App 一级导航固定顺序',
     JSON.stringify(primaryTabs) === JSON.stringify(['消息', '门户', '日程', '工作台', '我的']), primaryTabs.join(' / '))
+  ok('2B 落地 tab 为「消息」且激活', await page.evaluate(() => {
+    const tabs = [...document.querySelectorAll('.ijx-prototype .tab-bar .tab-item')]
+    const active = tabs.find((el) => el.className.includes('active') || el.getAttribute('aria-current') === 'page')
+    return !!active && active.textContent.includes('消息')
+  }))
 
   await clickText(page, '消息'); await wait(page, 1000)
   ok('3 iOS 链路「消息」→ 消息列表',
@@ -111,8 +116,8 @@ try {
   // ===== Android 链路：下载 → App → 工作台 → 返回门户 =====
   await goto(page, '/download')
   await clickText(page, '安卓下载'); await wait(page, 1200)
-  ok('6 安卓下载 → /app/prototype/?platform=android',
-    (await url(page)).includes('/app/prototype/?platform=android') && (await body(page)).includes('未读公文'), await url(page))
+  ok('6 安卓下载 → /app/prototype/message?platform=android（默认进入消息）',
+    (await url(page)).includes('/app/prototype/message?platform=android') && (await body(page)).includes('前端组项目群'), await url(page))
 
   await clickText(page, '工作台'); await wait(page, 1000)
   ok('7 Android 链路「工作台」→ /app/prototype/workspace',
@@ -137,11 +142,11 @@ try {
 
   // ===== 历史兼容路由（docs/APP_ROUTES.md §4）=====
   for (const [path, expect, label] of [
-    ['/app', '/app/prototype/', '11 /app'],
-    ['/app/home', '/app/prototype/', '12 /app/home'],
+    ['/app', '/app/prototype/message', '11 /app'],
+    ['/app/home', '/app/prototype/message', '12 /app/home'],
     ['/app/messages', '/app/prototype/message', '13 /app/messages'],
     ['/app/messages/session/s1', '/app/prototype/message', '14 /app/messages/session/:id'],
-    ['/app/unknown-page', '/app/prototype/', '15 未登记 /app/*'],
+    ['/app/unknown-page', '/app/prototype/message', '15 未登记 /app/*'],
   ]) {
     await goto(page, path)
     const u = await url(page)
@@ -149,11 +154,11 @@ try {
     ok(`${label} → ${expect}`, u.includes(expect) && isVue, u)
   }
 
-  // 平台参数兼容路由
+  // 平台参数兼容路由（默认进入消息 tab）
   await goto(page, '/app/android/home')
-  ok('16 /app/android/home 携带 platform=android', (await waitForFinalUrl(page, '/app/prototype/')).includes('platform=android'), await url(page))
+  ok('16 /app/android/home → 消息并携带 platform=android', (await waitForFinalUrl(page, '/app/prototype/message')).includes('platform=android'), await url(page))
   await goto(page, '/app/ios/home')
-  ok('17 /app/ios/home 携带 platform=ios', (await waitForFinalUrl(page, '/app/prototype/')).includes('platform=ios'), await url(page))
+  ok('17 /app/ios/home → 消息并携带 platform=ios', (await waitForFinalUrl(page, '/app/prototype/message')).includes('platform=ios'), await url(page))
 
   // ===== 刷新恢复 + 浏览器导航 + 资源 =====
   await goto(page, '/app/prototype/message/chat/s-g-fe')

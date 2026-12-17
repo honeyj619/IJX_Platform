@@ -15,7 +15,7 @@ import WorkReport from "@/pages/WorkReport";
 import OkrModule from "@/pages/OkrModule";
 import Download from "@/pages/Download";
 import VuePrototypeHost from "@/components/VuePrototypeHost";
-import { APP_PROTOTYPE_BASE, APP_PROTOTYPE_HOME, APP_PROTOTYPE_MESSAGE, appPrototypeHomeWithPlatform } from "@/constants/appRoutes";
+import { APP_PROTOTYPE_BASE, APP_PROTOTYPE_MESSAGE, appPrototypeEntryWithPlatform } from "@/constants/appRoutes";
 import PcWebPortal from "@/pages/PcWebPortal";
 import Contacts from "@/pages/Contacts";
 import MeetingCenter, { MeetingRecordingDetail } from "@/pages/Meetings";
@@ -219,13 +219,13 @@ export default function App() {
           <Route path="/download" element={<Download />} />
           {/* Vue 员工端原型：唯一权威 App 实现，独立子应用，自带 TabBar，不套 AppLayout */}
           <Route path={`${APP_PROTOTYPE_BASE}/*`} element={<VuePrototypeHost />} />
-          {/* 历史 React App URL 仅作兼容入口：统一重定向到 Vue 员工端 */}
+          {/* 历史 React App URL 仅作兼容入口：统一重定向到 Vue 员工端（移动端进入默认落在第一个 tab「消息」） */}
           <Route path="/app/messages/*" element={<Navigate to={APP_PROTOTYPE_MESSAGE} replace />} />
-          <Route path="/app/android/home" element={<Navigate to={appPrototypeHomeWithPlatform('android')} replace />} />
-          <Route path="/app/ios/home" element={<Navigate to={appPrototypeHomeWithPlatform('ios')} replace />} />
-          <Route path="/app/home" element={<Navigate to={APP_PROTOTYPE_HOME} replace />} />
-          <Route path="/app" element={<Navigate to={APP_PROTOTYPE_HOME} replace />} />
-          <Route path="/app/*" element={<Navigate to={APP_PROTOTYPE_HOME} replace />} />
+          <Route path="/app/android/home" element={<Navigate to={appPrototypeEntryWithPlatform('android')} replace />} />
+          <Route path="/app/ios/home" element={<Navigate to={appPrototypeEntryWithPlatform('ios')} replace />} />
+          <Route path="/app/home" element={<Navigate to={APP_PROTOTYPE_MESSAGE} replace />} />
+          <Route path="/app" element={<Navigate to={APP_PROTOTYPE_MESSAGE} replace />} />
+          <Route path="/app/*" element={<Navigate to={APP_PROTOTYPE_MESSAGE} replace />} />
           {/* 统一登录：独立页面，PC Web 与 PC 客户端共用，不套客户端 Layout 与 PC Web 门户 */}
           <Route path="/login" element={<Login />} />
           {/* PC Web 门户：外层登录门禁（未登录 replace 到 /login?source=web） */}

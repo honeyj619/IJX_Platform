@@ -1,6 +1,6 @@
 # IJX Platform App 端路径规范
 
-> 版本：2.1（2026-12-15 一级导航顺序与门户命名调整）
+> 版本：2.2（2026-12-17 移动端进入默认落在第一个 tab「消息」）
 > 适用范围：员工端 App（Vue 子应用）及其宿主路由、下载入口与历史兼容路由
 > 权威实现：`src/prototype/`（Vue 3 + Vue Router，由 `src/components/VuePrototypeHost.tsx` 挂载）
 
@@ -10,13 +10,14 @@
 - Vue 子应用由 `VuePrototypeHost` 挂载在宿主路由 `/app/prototype/*` 下。
 - Vue Router base = 部署 base + `/app/prototype/`（本地 `/app/prototype/`，Pages `/IJX_Platform/app/prototype/`），见 `src/prototype/router/index.ts`。
 - 根 React Router（`src/App.tsx`）只负责宿主页面、下载入口和旧路由兼容；App 内部页面路由由 `src/prototype/router/index.ts` 管理。
-- 宿主侧进入 App 的路径一律引用 `src/constants/appRoutes.ts` 常量（`APP_PROTOTYPE_BASE` / `APP_PROTOTYPE_HOME` / `APP_PROTOTYPE_MESSAGE` / `appPrototypeRoute` / `appPrototypeHomeWithPlatform`），不硬编码。
+- 宿主侧进入 App 的路径一律引用 `src/constants/appRoutes.ts` 常量（`APP_PROTOTYPE_BASE` / `APP_PROTOTYPE_HOME` / `APP_PROTOTYPE_MESSAGE` / `appPrototypeRoute` / `appPrototypeEntryWithPlatform`），不硬编码。
+- 移动端进入 App（iOS、Android）统一默认落在第一个 tab「消息」：`/app`、`/app/home`、下载页 iOS/Android 按钮均指向 `/app/prototype/message`；门户规范 URL `/app/prototype/` 保持不变，仍可通过底部 Tab「门户」访问。
 
 ## 2. 规范路由（本轮 URL 保持不变，不迁移）
 
 | 页面 | 规范 URL |
 | --- | --- |
-| App 统一入口 | `/app`（重定向 → `/app/prototype/`） |
+| App 统一入口 | `/app`（重定向 → `/app/prototype/message`，移动端默认进入第一个 tab「消息」） |
 | 消息 | `/app/prototype/message` |
 | Vue App 门户 | `/app/prototype/` |
 | 日程 | `/app/prototype/schedule` |
@@ -32,8 +33,9 @@
 | 联系人 | `/app/prototype/message/contact/:contactId` |
 | 创建群聊 | `/app/prototype/message/group/create` |
 | 群详情 | `/app/prototype/message/group/:groupId` |
-| i吉祥应用消息 | `/app/prototype/message/app-notice` |
-| i吉祥应用消息 | `/app/prototype/message/app-notice` |
+| i吉祥通知 | `/app/prototype/message/app-notice` |
+| 应用提醒会话 | `/app/prototype/message/app-notice?app=process`，app 可选 process（流程审批）、schedule（日程与会议）、attendance（考勤）、mail（邮件）、service（员工服务），省略时为 i吉祥通知。旧参数 meeting 归入 schedule，benefits 和 report 归入 service，data 归入 i吉祥通知 |
+| 日程与会议提醒定位（摘要打开日历，其他提醒打开对应事项详情） | `/app/prototype/schedule?notice=agenda`，notice 为 agenda（摘要）、schedule-invite / schedule-accepted / schedule-declined / schedule-change / schedule-cancel / schedule-start（普通日程）或 invite / accepted / declined / change / cancel / start（会议） |
 | 扫一扫 | `/app/prototype/message/scan` |
 | 置顶消息 | `/app/prototype/message/pins/:sessionId` |
 | 话题 | `/app/prototype/message/topic/:topicId` |
@@ -46,8 +48,8 @@
 
 | 下载页操作 | 目标 |
 | --- | --- |
-| iOS 下载 | `/app/prototype/?platform=ios` |
-| Android 下载 | `/app/prototype/?platform=android` |
+| iOS 下载 | `/app/prototype/message?platform=ios`（默认进入第一个 tab「消息」） |
+| Android 下载 | `/app/prototype/message?platform=android`（默认进入第一个 tab「消息」） |
 | PC 客户端进入 | `/pc_client` |
 | PC Web 进入 | `/pc_web` |
 
@@ -59,13 +61,13 @@ PC 两端的规范入口仍为 `/pc_client` 与 `/pc_web`：未登录时由统�
 
 | 历史路由 | 兼容目标 |
 | --- | --- |
-| `/app` | `/app/prototype/` |
-| `/app/home` | `/app/prototype/` |
-| `/app/android/home` | `/app/prototype/?platform=android` |
-| `/app/ios/home` | `/app/prototype/?platform=ios` |
+| `/app` | `/app/prototype/message` |
+| `/app/home` | `/app/prototype/message` |
+| `/app/android/home` | `/app/prototype/message?platform=android` |
+| `/app/ios/home` | `/app/prototype/message?platform=ios` |
 | `/app/messages` | `/app/prototype/message` |
 | `/app/messages/*` | `/app/prototype/message` |
-| 其他未登记 `/app/*` | `/app/prototype/` |
+| 其他未登记 `/app/*` | `/app/prototype/message` |
 
 React App 原型（`/app/home`、`/app/<platform>/home`、`src/pages/app/`、`AppLayout.tsx`）已弃用，不再是规范实现。
 

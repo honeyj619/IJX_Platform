@@ -27,8 +27,8 @@ const [appTsx, downloadTsx, constantsTs, vueRouter, routesDoc, smokeMjs, loginTs
 // ===== App.tsx 宿主路由 =====
 ok('App.tsx 声明 /app/prototype/* 宿主路由（经 APP_PROTOTYPE_BASE 常量）',
   appTsx.includes('APP_PROTOTYPE_BASE') && appTsx.includes('VuePrototypeHost'))
-ok('App.tsx /app 重定向到 APP_PROTOTYPE_HOME',
-  /path="\/app"\s+element=\{<Navigate to=\{APP_PROTOTYPE_HOME\}/.test(appTsx.replace(/\n/g, ' ')))
+ok('App.tsx /app 重定向到 APP_PROTOTYPE_MESSAGE（移动端默认进入消息 tab）',
+  /path="\/app"\s+element=\{<Navigate to=\{APP_PROTOTYPE_MESSAGE\}/.test(appTsx.replace(/\n/g, ' ')))
 ok('App.tsx /app/messages/* 仅作兼容入口（重定向）',
   appTsx.includes('/app/messages/*') && appTsx.includes('APP_PROTOTYPE_MESSAGE'))
 ok('App.tsx 历史兼容路由 /app/home、/app/<platform>/home 均已登记',
@@ -37,8 +37,8 @@ ok('App.tsx 未在常量之外硬编码 /app/prototype 路径字符串',
   !/"[^"]*\/app\/prototype/.test(appTsx))
 
 // ===== Download.tsx 下载入口 =====
-ok('Download.tsx 使用 appPrototypeHomeWithPlatform 常量进入 Vue App',
-  downloadTsx.includes('appPrototypeHomeWithPlatform'))
+ok('Download.tsx 使用 appPrototypeEntryWithPlatform 常量进入 Vue App',
+  downloadTsx.includes('appPrototypeEntryWithPlatform'))
 ok('Download.tsx 不再硬编码 /app/prototype 字符串（注释除外）',
   !downloadTsx.replace(/\/\/.*$/gm, '').includes('/app/prototype'))
 
@@ -87,8 +87,8 @@ const docMissing = canonicalRoutes.filter((r) => !routesDoc.includes(r))
 ok(`APP_ROUTES.md 包含全部规范路由（${canonicalRoutes.length} 条）`,
   docMissing.length === 0, `缺失: ${docMissing.join(', ')}`)
 
-ok('APP_ROUTES.md 登记下载入口 platform 参数',
-  routesDoc.includes('/app/prototype/?platform=ios') && routesDoc.includes('/app/prototype/?platform=android'))
+ok('APP_ROUTES.md 登记下载入口 platform 参数（移动端默认进入消息 tab）',
+  routesDoc.includes('/app/prototype/message?platform=ios') && routesDoc.includes('/app/prototype/message?platform=android'))
 ok('APP_ROUTES.md 不再把 /app/home 标成正式路由（仅出现在兼容表）',
   !/^.*\/app\/home.*$/m.test(routesDoc.replace(/^.*历史兼容路由.*$/m, '').split('## 5')[0]) ||
   routesDoc.includes('## 4. 历史兼容路由'))

@@ -1,14 +1,14 @@
 import { ArrowLeft, Apple, Smartphone, Monitor, Globe2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { IJX_APP_AVATAR, IJX_APP_NAME } from '@/data/appNotices';
-import { appPrototypeHomeWithPlatform } from '@/constants/appRoutes';
+import { appPrototypeEntryWithPlatform } from '@/constants/appRoutes';
 
 export default function Download() {
   const navigate = useNavigate();
 
   const openClient = (platform: 'ios' | 'android') => {
-    // App 端统一为 Vue 员工端原型（/app/prototype/*）；React App 原型已弃用。
-    navigate(appPrototypeHomeWithPlatform(platform));
+    // App 端统一为 Vue 员工端原型（/app/prototype/*），移动端进入默认落到第一个 tab「消息」；React App 原型已弃用。
+    navigate(appPrototypeEntryWithPlatform(platform));
   };
 
   return (
