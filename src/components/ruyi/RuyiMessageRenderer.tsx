@@ -1,3 +1,4 @@
+import RuyiScheduleMessage from './RuyiScheduleMessage';
 // V8.2：如意空间对话图标换官方素材（图一，透明底对话形象）
 import chatIcon from '../../assets/ruyi-assistant-chat-icon.png';
 import type { RuyiMessage, RuyiMessageActionType } from "../../types/ruyi";
@@ -62,6 +63,10 @@ export default function RuyiMessageRenderer({ message, onAction }: RuyiMessageRe
         </div>
       </div>
     );
+  }
+
+  if (message.scheduleForm || message.scheduleResult) {
+    return <RuyiScheduleMessage message={message} footer={renderActions()} />;
   }
 
   // V2：多任务歧义选择消息（候选列表 + 用户选择；已选择后置灰保留历史）

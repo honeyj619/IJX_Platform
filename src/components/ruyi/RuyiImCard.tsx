@@ -8,8 +8,6 @@ import type { BusinessMessageCardData } from '../../types/businessMessageCard';
 
 interface Props {
   title: string;
-  /** V8.2：消息统一不展示时间——仅业务卡片自带时间戳时由 MessageCard 渲染 */
-  time?: string;
   footer: ReactNode;
   card?: BusinessMessageCardData;
   content?: string;
@@ -17,7 +15,7 @@ interface Props {
   actions?: { label: string; disabled?: boolean; run: () => void }[];
 }
 
-export default function RuyiImCard({ title, time, footer, card, content, open, actions }: Props) {
+export default function RuyiImCard({ title, footer, card, content, open, actions }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
@@ -45,11 +43,10 @@ export default function RuyiImCard({ title, time, footer, card, content, open, a
         ...(card?.fields ?? []),
       ],
       items: card?.items?.map(item => ({ ...item, status: item.status?.label, open: link(item.href) })),
-      time: card?.timestamp || time,
       open: open ?? link(target),
       actions: buttons.length ? [buttons] : [],
     }), host.current!);
-  }, [title, time, card, content, open, actions, navigate]);
+  }, [title, card, content, open, actions, navigate]);
 
   return (
     <ChatMessageRow card avatar={assistantAvatar} name="如意助手" footer={footer}>

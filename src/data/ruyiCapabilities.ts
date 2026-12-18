@@ -130,6 +130,7 @@ export const ruyiAgents: RuyiAgent[] = [
     samplePrompts: [
       '我还有什么流程没有处理？',
       '帮我生成本周工作汇报',
+      '帮我创建一个日程',
       '帮我预约项目会议室',
       '看看我的 OKR 当前进展',
     ],

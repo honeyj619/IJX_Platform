@@ -17,8 +17,25 @@ export const noticeApps = {
 export type NoticeApp = keyof typeof noticeApps;
 export const noticeAppKeys = Object.keys(noticeApps) as NoticeApp[];
 
+// 支持范围表示规划能力，具体接入场景由各消息应用配置。
+export const messageTemplateCatalog = {
+  T01: { name: '普通通知', priority: 'P0', im: '支持', assistant: true },
+  T02: { name: '业务待处理', priority: 'P0', im: '支持', assistant: true },
+  T03: { name: '时间事件', priority: 'P0', im: '支持', assistant: true },
+  T04: { name: '时效提醒', priority: 'P0', im: '支持', assistant: true },
+  T05: { name: '业务结果', priority: 'P0', im: '支持', assistant: true },
+  T06: { name: '异常告警', priority: 'P1', im: '支持', assistant: true },
+  T07: { name: '内容互动', priority: 'P1', im: '支持', assistant: true },
+  T08: { name: '汇总摘要', priority: 'P0', im: '支持', assistant: true },
+  T09: { name: '表单录入', priority: 'P0', im: '按需扩展', assistant: true },
+  T10: { name: '操作确认', priority: 'P1', im: '支持', assistant: true },
+  T11: { name: '文件成果', priority: 'P1', im: '支持', assistant: true },
+  T12: { name: '任务进度', priority: 'P1', im: '按需扩展', assistant: true },
+} as const;
+export type MessageTemplateId = keyof typeof messageTemplateCatalog;
+
 export interface NoticeCard {
-  templateId: 'T01' | 'T02' | 'T03' | 'T04' | 'T05' | 'T06' | 'T07' | 'T08';
+  templateId: MessageTemplateId;
   messageId: string;
   businessId: string;
   sourceApp: NoticeApp;
@@ -64,18 +81,29 @@ export const noticeTemplates: NoticeCard[] = [
     action: '查看详情',
   },
   {
+    templateId: 'T05', sourceApp: 'process', messageId: 'approval-result', businessId: 'expense-03', eventType: 'approved',
+    title: '您的差旅报销申请已通过', status: '已通过',
+    fields: { 报销金额: '¥860.00', 审批人: getDemoPerson(3), 完成时间: '今天 10:20' },
+    action: '查看详情',
+  },
+  {
+    templateId: 'T08', sourceApp: 'process', messageId: 'todo-digest', businessId: 'process-today', eventType: 'digest',
+    title: '今日待办统计', summary: '共 3 项待办，其中 2 项已等待超过 24 小时。',
+    fields: { 待审批: '1 项', 待填写: '1 项', 待确认: '1 项' }, action: '查看待办',
+  },
+  {
     ...schedule, messageId: 'schedule-invite', businessId: 'calendar-demo-invitation', eventType: 'invite',
     title: '您收到一条日程邀请', content: '员工服务体验走访', date: '2026-11-25',
     fields: { 时间: '11月25日 09:30–10:30', 地点: '6404 会议室', 邀请人: getDemoPerson(4) },
     action: '查看详情',
   },
   {
-    ...personal, messageId: 'schedule-accepted', eventType: 'accepted',
+    ...personal, templateId: 'T05', messageId: 'schedule-accepted', eventType: 'accepted',
     title: getDemoPerson(1) + '已接受您的日程邀请',
     fields: { 时间: '11月25日 13:30–15:30', 地点: '6404 会议室' }, action: '查看详情',
   },
   {
-    ...personal, messageId: 'schedule-declined', eventType: 'declined',
+    ...personal, templateId: 'T05', messageId: 'schedule-declined', eventType: 'declined',
     title: getDemoPerson(2) + '已拒绝您的日程邀请',
     fields: { 时间: '11月25日 13:30–15:30', 原因: '与部门培训时间冲突' }, action: '查看详情',
   },
@@ -102,12 +130,12 @@ export const noticeTemplates: NoticeCard[] = [
     action: '查看详情',
   },
   {
-    ...meeting, messageId: 'accepted', businessId: 'meeting-demo-cancellable', eventType: 'accepted',
+    ...meeting, templateId: 'T05', messageId: 'accepted', businessId: 'meeting-demo-cancellable', eventType: 'accepted',
     title: getDemoPerson(3) + '已接受您的会议邀请', content: '新产品发布会筹备会',
     date: '2026-11-05', fields: { 时间: '11月5日 14:00–15:00', 地点: '6404 会议室' }, action: '查看详情',
   },
   {
-    ...meeting, messageId: 'declined', businessId: 'meeting-demo-exportable', eventType: 'declined',
+    ...meeting, templateId: 'T05', messageId: 'declined', businessId: 'meeting-demo-exportable', eventType: 'declined',
     title: getDemoPerson(10) + '已拒绝您的会议邀请', content: '客户调研总结会',
     date: '2026-10-29', fields: { 时间: '10月29日 09:30–10:30', 原因: '已安排客户拜访' }, action: '查看详情',
   },
@@ -150,6 +178,12 @@ export const noticeTemplates: NoticeCard[] = [
     title: '您收到一封新邮件', content: '关于本周服务保障工作安排的通知',
     fields: { 发件人: getDemoPerson(6), 摘要: '请各部门核对值班安排，并于今天下班前反馈。' },
     action: '查看邮件',
+  },
+  {
+    templateId: 'T08', sourceApp: 'mail', messageId: 'mail-digest', businessId: 'mail-unread', eventType: 'digest',
+    title: '未读邮件汇总', summary: '共有 8 封未读邮件，其中 2 封为重要邮件。',
+    fields: { 重要邮件: '2 封', 普通邮件: '6 封', 最新邮件: '关于本周服务保障工作安排的通知' },
+    action: '查看未读邮件', destination: '未读邮件',
   },
   {
     templateId: 'T07', messageId: 'comment', businessId: 'report-01', sourceApp: 'service', eventType: 'comment',

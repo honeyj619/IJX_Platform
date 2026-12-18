@@ -1,3 +1,4 @@
+import RuyiScheduleMessage from './RuyiScheduleMessage';
 import ChatMessageRow from '../messages/ChatMessageRow';
 import assistantAvatar from '../../assets/ruyi-assistant-avatar.png';
 import type { RuyiMessage, RuyiMessageActionType } from "../../types/ruyi";
@@ -145,6 +146,10 @@ function RuyiImMessageBubble({
   }
 
   const toolbar = <RuyiMessageToolbar message={message} compact onAction={(type, msg, payload) => onAction(type, msg, payload)} />;
+
+  if (message.scheduleForm || message.scheduleResult) {
+    return <RuyiScheduleMessage message={message} footer={renderActions()} />;
+  }
 
   if (message.kind === "result" && result) {
     const available = canOpenRuyiResult(result);

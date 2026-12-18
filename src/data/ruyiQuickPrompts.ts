@@ -29,6 +29,7 @@ export const ruyiQuickPrompts: RuyiQuickPrompt[] = [
   { id: 'q-attendance', label: '查询考勤', prompt: '帮我查询最近的考勤情况', icon: 'clock', visibleIn: ['ruyi-zone'] },
   { id: 'q-knowledge', label: '搜索企业知识', prompt: '帮我搜索企业知识库中关于差旅报销标准的内容', icon: 'book', visibleIn: ['ruyi-zone'] },
   // 业务操作类：发送问题后由助手回复卡片/跳转入口
+  { id: 'q-create-schedule', label: '创建日程', prompt: '帮我创建一个日程', icon: 'calendar', visibleIn: ['ruyi-zone', 'pc-im'] },
   { id: 'q-meeting', label: '发起会议', prompt: '帮我预约一个会议', icon: 'video', visibleIn: ['ruyi-zone'] },
   { id: 'q-it', label: '提交IT问题', prompt: '我遇到了IT问题，请帮我排查', icon: 'monitor', visibleIn: ['ruyi-zone', 'pc-im'] },
   { id: 'q-feedback', label: '帮助与反馈', prompt: '我想提交一个问题反馈', icon: 'help', visibleIn: ['ruyi-zone', 'pc-im'] },

@@ -64,11 +64,12 @@ function normalizeText(text: string): string {
 }
 
 function isTaskIntent(text: string): boolean {
+  return /(?:创建|新建|发起|预约|安排).*会议(?!室)/.test(normalizeText(text));
+}
+
+function isScheduleRequest(text: string): boolean {
   const t = normalizeText(text);
-  return (
-    t.includes('创建') &&
-    (t.includes('会议') || t.includes('日程') || t.includes('预约') || t.includes('安排'))
-  );
+  return !/会议|翻译/.test(t) && /(?:创建|新建|新增|添加|安排|预约).*日程/.test(t);
 }
 
 function isTaskInterruptIntent(text: string): boolean {
@@ -870,6 +871,18 @@ export function routeUserInput(
 ): MockRuntimeResult {
   const { conversation, activeTask, activeCapability, currentDate } = context;
   const conversationId = conversation.id;
+
+  // 日程表单独立于会议任务，避免“创建日程”被当成对上一场会议的确认。
+  if (isScheduleRequest(text)) {
+    const date = new Date(currentDate);
+    date.setDate(date.getDate() + (text.includes('后天') ? 2 : text.includes('明天') ? 1 : 0));
+    const localDate = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    return {
+      messages: [createMessage(conversationId, 'assistant', 'text', '创建日程', {
+        templateId: 'T09', scheduleForm: { date: localDate, status: 'draft' },
+      })],
+    };
+  }
 
   // V2 多任务恢复：'继续刚才的任务'等意图且无活动任务推进时，查会话全部可继续任务
   if (isMultiTaskResumeIntent(text)) {

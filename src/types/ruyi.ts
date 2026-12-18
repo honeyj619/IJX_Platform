@@ -1,3 +1,4 @@
+import type { MessageTemplateId } from '../data/noticeTemplates';
 /**
  * 如意助手与如意空间统一数据类型
  * 字段命名与语义以 docs/RUYI_ASSISTANT_FRONTEND_DEVELOPMENT_PLAN.md §4 为准
@@ -115,6 +116,9 @@ export interface RuyiMessage {
   conversationId: string;
   sender: 'user' | 'assistant' | 'system';
   kind: RuyiMessageKind;
+  templateId?: MessageTemplateId;
+  scheduleForm?: { date: string; status: 'draft' | 'submitted' | 'cancelled' };
+  scheduleResult?: { eventId: string; date: string; title: string; start: string; end: string; location: string };
   content: string;
   createdAt: string;
   capabilityId?: RuyiCapability['id'];
