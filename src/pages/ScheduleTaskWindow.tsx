@@ -166,6 +166,7 @@ export default function ScheduleTaskWindow() {
     };
   });
   const [submitting, setSubmitting] = useState(false);
+  const [meetingTypeError, setMeetingTypeError] = useState(false);
   const [successText, setSuccessText] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
 
@@ -173,6 +174,9 @@ export default function ScheduleTaskWindow() {
   const selectedRoom = scheduleRoomPickerItems.find((room) => room.id === draft.roomId);
   const invalidTime = draft.endTime <= draft.startTime;
   const invalidExternalUrl = draft.onlineMeetingType === 'external' && !/^https?:\/\//i.test(draft.externalMeetingUrl.trim());
+  // 选择了如意会议/其他视频会议或会议室时，会议类型必填（点提交才提示，平时不标红）
+  const meetingTypeRequired = draft.onlineMeetingType !== 'none' || Boolean(draft.roomId);
+  const meetingTypeMissing = meetingTypeRequired && !draft.meetingType;
   const submitDisabled = isMissingTarget || !draft.title.trim() || invalidTime || invalidExternalUrl;
   const isDirty = JSON.stringify(draft) !== savedSnapshot || repeatMode !== initialDraft.repeatRule;
   const participantsForContext = useMemo(() => Array.from(new Set([MAIN_USER_NAME, ...draft.participants.map((item) => item.email ?? item.label)])), [draft.participants]);
@@ -240,6 +244,10 @@ export default function ScheduleTaskWindow() {
 
   const save = () => {
     if (submitDisabled || submitting) return;
+    if (meetingTypeMissing) {
+      setMeetingTypeError(true);
+      return;
+    }
     setSubmitting(true);
     const organizer = draft.organizer.trim() || MAIN_USER_NAME;
     const payload: ScheduleMeetingDraft = {
@@ -279,7 +287,7 @@ export default function ScheduleTaskWindow() {
   };
 
   return (
-    <TaskWindowShell title={meetingId || eventId ? (mode === 'meeting' ? '编辑会议' : '编辑日程') : (mode === 'meeting' ? '预定会议' : '创建日程')} isDirty={isDirty} onClose={requestClose}>
+    <TaskWindowShell title={meetingId || eventId ? '编辑日程' : '创建日程'} isDirty={isDirty} onClose={requestClose}>
       <div className="task-window-grid">
         <section data-requirement-id="ruyi-meetings-schedule" className="flex min-h-0 flex-col overflow-hidden rounded-[16px] bg-white shadow-[0_1px_3px_rgba(48,49,51,.06)] dark:!bg-[#141414]">
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
@@ -352,17 +360,20 @@ export default function ScheduleTaskWindow() {
                       <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#909399]" />
                     </div>
                   </Field>
-                  <Field label="会议类型">
-                    <div className="relative">
-                      <select value={draft.meetingType} onChange={(event) => setDraft({ ...draft, meetingType: event.target.value })} className="field-control appearance-none pr-9">
-                        <option value="">请选择会议类型</option>
-                        <option>处室级</option>
-                        <option>部门级</option>
-                        <option>公司级</option>
-                      </select>
-                      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#909399]" />
-                    </div>
-                  </Field>
+                  {meetingTypeRequired && (
+                    <Field label="会议类型">
+                      <div className="relative">
+                        <select value={draft.meetingType} onChange={(event) => setDraft({ ...draft, meetingType: event.target.value })} className={`field-control appearance-none pr-9 ${meetingTypeError && meetingTypeMissing ? '!border-red-400' : ''}`}>
+                          <option value="">请选择会议类型</option>
+                          <option>处室级</option>
+                          <option>部门级</option>
+                          <option>公司级</option>
+                        </select>
+                        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#909399]" />
+                      </div>
+                      {meetingTypeError && meetingTypeMissing && <p className="mt-1 text-xs text-red-500">会议类型为必填项，请选择</p>}
+                    </Field>
+                  )}
                 </div>
 
                 <Field label="会议方式">

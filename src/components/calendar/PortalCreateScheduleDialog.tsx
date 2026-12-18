@@ -148,6 +148,7 @@ export default function PortalCreateScheduleDialog({ open, onClose, onCreated }:
   const [confirmClose, setConfirmClose] = useState(false);
   const [attachmentError, setAttachmentError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [meetingTypeError, setMeetingTypeError] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const approvalRef = useRef<HTMLDivElement>(null);
@@ -160,6 +161,9 @@ export default function PortalCreateScheduleDialog({ open, onClose, onCreated }:
   const invalidTime = !isAllDay && draft.endTime <= draft.startTime;
   const invalidExternalUrl = draft.onlineMeetingType === 'external' && !/^https?:\/\//i.test(draft.externalMeetingUrl.trim());
   const repeatMode = draft.repeatRule === '自定义' ? '自定义' : draft.repeatRule;
+  // 选择了如意会议/其他视频会议或会议室时，会议类型必填（点提交才提示，平时不标红）
+  const meetingTypeRequired = draft.onlineMeetingType !== 'none' || Boolean(draft.roomId);
+  const meetingTypeMissing = meetingTypeRequired && !draft.meetingType;
   const submitDisabled = !draft.title.trim() || invalidTime || invalidExternalUrl || submitting;
   const isDirty = !submitting && (JSON.stringify(draft) !== savedSnapshot || JSON.stringify(customRepeat) !== customRepeatSnapshot);
 
@@ -260,6 +264,10 @@ export default function PortalCreateScheduleDialog({ open, onClose, onCreated }:
 
   const submit = () => {
     if (submitDisabled) return;
+    if (meetingTypeMissing) {
+      setMeetingTypeError(true);
+      return;
+    }
     setSubmitting(true);
     const organizer = MAIN_USER_NAME;
     const payload: ScheduleMeetingDraft = {
@@ -450,14 +458,17 @@ export default function PortalCreateScheduleDialog({ open, onClose, onCreated }:
               <Select value={draft.reminder} onChange={(value) => setDraft({ ...draft, reminder: value })} options={reminderOptions} />
             </FieldRow>
 
-            <FieldRow label="会议类型">
-              <Select
-                value={draft.meetingType}
-                onChange={(value) => setDraft({ ...draft, meetingType: value })}
-                options={meetingTypeOptions}
-                placeholder="请选择会议类型"
-              />
-            </FieldRow>
+            {meetingTypeRequired && (
+              <FieldRow label="会议类型" required>
+                <Select
+                  value={draft.meetingType}
+                  onChange={(value) => setDraft({ ...draft, meetingType: value })}
+                  options={meetingTypeOptions}
+                  placeholder="请选择会议类型"
+                />
+                {meetingTypeError && meetingTypeMissing && <p className="mt-1 text-xs text-red-500">会议类型为必填项，请选择</p>}
+              </FieldRow>
+            )}
 
             <FieldRow label="会议方式">
               <div className="grid gap-2 sm:grid-cols-3">

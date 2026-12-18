@@ -75,6 +75,7 @@ export default function CalendarEventDetailDialog({ event, onClose, onDeleted }:
   ];
   const fields: ScheduleDetailField[] = [
     { label: '会议室', value: room },
+    ...(!room && event.location ? [{ label: '地点', value: event.location }] : []),
     { label: '会议类型', value: meetingLevel },
     { label: isLeave ? '提醒' : '会议提醒', value: reminder },
     { label: '周期', value: repeatRule },
