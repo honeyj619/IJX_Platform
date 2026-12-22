@@ -1,6 +1,6 @@
 # IJX Platform App 端路径规范
 
-> 版本：2.2（2026-12-17 移动端进入默认落在第一个 tab「消息」）
+> 版本：2.3（2026-12-22 新增全局搜索）
 > 适用范围：员工端 App（Vue 子应用）及其宿主路由、下载入口与历史兼容路由
 > 权威实现：`src/prototype/`（Vue 3 + Vue Router，由 `src/components/VuePrototypeHost.tsx` 挂载）
 
@@ -20,6 +20,7 @@
 | App 统一入口 | `/app`（重定向 → `/app/prototype/message`，移动端默认进入第一个 tab「消息」） |
 | 消息 | `/app/prototype/message` |
 | Vue App 门户 | `/app/prototype/` |
+| 全局搜索 | `/app/prototype/search`（门户及消息搜索可进入，支持关键词 `q` 和分类 `tab`） |
 | 日程 | `/app/prototype/schedule` |
 | 工作台 | `/app/prototype/workspace` |
 | 我的 | `/app/prototype/profile` |

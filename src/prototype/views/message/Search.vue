@@ -1,7 +1,7 @@
 <template>
   <div class="im-page">
     <ImNavBar title="搜索">
-      <template #right><button type="button" class="im-nav__text" @click="advanced = !advanced">{{ advanced ? '收起' : '筛选' }}</button></template>
+      <template #right><button type="button" class="im-nav__text" @click="router.push({path:'/search',query:{q}})">全局搜索</button> <button type="button" class="im-nav__text" @click="advanced = !advanced">{{ advanced ? '收起' : '筛选' }}</button></template>
     </ImNavBar>
 
     <div class="im-searchbar">

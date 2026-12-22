@@ -28,18 +28,13 @@
           <path d="M16 16l4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
         <input
-          v-model="searchText"
+          readonly @click="router.push('/search')" @keydown.enter="router.push('/search')"
           type="search"
           class="hero__search-input"
-          placeholder="快捷服务搜索"
-          aria-label="快捷服务搜索"
+          placeholder="搜索人员、消息、流程、工作台应用等"
+          aria-label="搜索人员、消息、流程、工作台应用等"
         >
-        <button v-if="searchText" type="button" class="hero__search-clear" aria-label="清空搜索" @click="searchText = ''">
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" fill="currentColor" opacity="0.35"/>
-            <path d="M9 9l6 6M15 9l-6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
-        </button>
+
       </div>
       <!-- 四个待办入口（品牌背景内：白线稿图标 + 粉底白字角标气泡） -->
       <nav class="hero__todos" aria-label="待办入口">
@@ -192,30 +187,6 @@
 
     <div class="bottom-space"></div>
 
-    <!-- ============ 搜索结果浮层（实时筛选分组） ============ -->
-    <div v-if="isSearching" class="search-overlay" role="dialog" aria-label="搜索结果">
-      <div class="search-result">
-        <template v-for="group in searchGroups" :key="group.name">
-          <div v-if="group.items.length > 0" class="search-group">
-            <h3 class="search-group__name">{{ group.name }}</h3>
-            <button
-              v-for="item in group.items"
-              :key="item.id"
-              type="button"
-              class="search-hit"
-              @click="onSearchHit(item)"
-            >
-              <span class="search-hit__title">{{ item.title }}</span>
-              <span class="search-hit__type">{{ group.name }}</span>
-            </button>
-          </div>
-        </template>
-        <div v-if="searchEmpty" class="search-empty">
-          <BaseEmpty description="未找到相关内容" />
-        </div>
-      </div>
-    </div>
-
     <!-- ============ 如意助手（画布水平居中胶囊，顶部/滚动两态） ============ -->
     <button
       type="button"
@@ -333,38 +304,6 @@ const activeDocTab = ref('company')
 const activeDocs = computed(() => docLists[activeDocTab.value] ?? [])
 
 /* 搜索：实时筛选快捷应用、企业信息与内容卡片，分组结果 */
-const searchText = ref('')
-const isSearching = computed(() => searchText.value.trim() !== '')
-const searchGroups = computed(() => {
-  const kw = searchText.value.trim().toLowerCase()
-  if (!kw) return []
-  const hit = (t) => t.toLowerCase().includes(kw)
-  return [
-    {
-      name: '快捷应用',
-      items: quickApps.filter((a) => hit(a.label)).map((a) => ({ id: a.key, title: a.label, kind: 'app', key: a.key })),
-    },
-    {
-      name: '企业信息',
-      items: Object.values(docLists).flat().filter((d) => hit(d.title)).map((d) => ({ id: d.id, title: d.title, kind: 'doc' })),
-    },
-    {
-      name: '内容推荐',
-      items: [
-        ...aboutEntries.filter((a) => hit(a.title) || hit(a.sub)).map((a) => ({ id: a.key, title: a.title, kind: 'about' })),
-        ...mallGoods.filter((g) => hit(g.title)).map((g) => ({ id: g.id, title: g.title, kind: 'goods' })),
-        ...travelPicks.filter((t) => hit(t.title)).map((t) => ({ id: t.id, title: t.title, kind: 'travel' })),
-      ],
-    },
-  ]
-})
-const searchEmpty = computed(() => isSearching.value && searchGroups.value.every((g) => g.items.length === 0))
-
-function onSearchHit(item) {
-  if (item.kind === 'app') onQuickApp({ key: item.key, label: item.title })
-  else showToast(`${item.title}暂未开放`)
-}
-
 /* 如意助手 */
 const ruyiOpen = ref(false)
 

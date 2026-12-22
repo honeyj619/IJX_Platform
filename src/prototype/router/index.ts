@@ -4,6 +4,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 const hideTab = { meta: { hideTab: true } }
 
 const routes: RouteRecordRaw[] = [
+  { path: '/search', component: () => import('../views/GlobalSearch.vue'), ...hideTab },
   { path: '/message', name: 'Message', component: () => import('../views/Message.vue') },
   { path: '/', name: 'Home', component: () => import('../views/Home.vue') },
   { path: '/schedule', name: 'Schedule', component: () => import('../views/Schedule.vue') },
