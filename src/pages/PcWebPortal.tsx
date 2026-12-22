@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import GlobalSearchDialog from '../components/GlobalSearchDialog';
+import { GLOBAL_SEARCH_CATEGORY_LABELS, type GlobalSearchItem } from '../data/globalSearch';
+import { useEffect, useMemo, useState } from 'react';
 import { Building2, ChevronDown, ChevronRight, LogOut, MessageCircle, Search } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Enterprise from './Enterprise';
@@ -19,6 +21,26 @@ export default function PcWebPortal() {
   const navigate = useNavigate();
   const isContacts = location.pathname.endsWith('/contacts');
   const [selectedDepartment, setSelectedDepartment] = useState(contactGroups[0]);
+  const searchOpen = new URLSearchParams(location.search).get('view') === 'search';
+  const openSearch = () => {
+    setDetail(null);
+    if (!searchOpen) navigate(location.pathname + '?view=search');
+    else requestAnimationFrame(() => document.getElementById('portal-search')?.focus());
+  };
+  const [query, setQuery] = useState('');
+  const [detail, setDetail] = useState<GlobalSearchItem | null>(null);
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch();
+      }
+      if (e.key === 'Escape') setDetail(null);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [location.pathname, searchOpen, navigate]);
+  useEffect(() => { setDetail(null); }, [location.key]);
   const [keyword, setKeyword] = useState('');
   const [revealedMobiles, setRevealedMobiles] = useState<Set<string>>(() => new Set());
   // 头像区最小退出菜单（范围最小，不新造整套 Header）
@@ -64,20 +86,23 @@ export default function PcWebPortal() {
     <div className="min-h-full min-w-[1180px] bg-gray-100 text-gray-900">
       <div className="h-6 bg-theme-700" />
       <header className="border-b border-gray-200 bg-white shadow-sm">
-        <div className="mx-auto flex h-[88px] max-w-[1240px] items-center gap-7 px-6">
+        <div className="mx-auto flex h-[88px] max-w-[1240px] items-center gap-3 px-6">
           <button type="button" onClick={() => navigate('/pc_web')} className="flex shrink-0 items-center gap-3 text-left">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-theme-50 text-theme-700"><Building2 size={21} /></span>
             <span><strong className="block text-sm tracking-wide text-theme-800">JUNEYAO AIR</strong><span className="text-xs text-gray-500">i吉祥 PC Web</span></span>
           </button>
           <nav className="flex min-w-0 flex-1 items-center justify-center gap-1">
             {portalNavItems.map((label) => {
-              const active = label === (isContacts ? '通讯录' : '首页');
+              const active = !searchOpen && label === (isContacts ? '通讯录' : '首页');
               const enabled = label === '首页' || label === '通讯录';
-              return <button key={label} type="button" onClick={() => openNav(label)} className={`relative whitespace-nowrap px-3 py-8 text-sm font-semibold transition-colors ${active ? 'text-theme-700' : enabled ? 'text-gray-600 hover:text-theme-700' : 'cursor-default text-gray-400'}`}>{label}{active && <span className="absolute inset-x-3 bottom-0 h-0.5 bg-theme-600" />}</button>;
+              return <button key={label} type="button" onClick={() => openNav(label)} className={`relative whitespace-nowrap px-2 py-8 text-sm font-semibold transition-colors ${active ? 'text-theme-700' : enabled ? 'text-gray-600 hover:text-theme-700' : 'cursor-default text-gray-400'}`}>{label}{active && <span className="absolute inset-x-3 bottom-0 h-0.5 bg-theme-600" />}</button>;
             })}
           </nav>
           <div className="relative flex shrink-0 items-center gap-3 border-l border-gray-200 pl-5">
-            <Search size={20} className="text-gray-400" />
+            <button type="button" title="全局搜索 Ctrl+K" aria-label="全局搜索" onClick={openSearch}
+              className="flex items-center gap-2 rounded-full bg-gray-100 px-3 py-2 text-sm text-gray-600 hover:bg-theme-50 hover:text-theme-700">
+              <Search size={20} />
+            </button>
             <button
               type="button"
               onClick={() => setAccountMenuOpen(current => !current)}
@@ -106,6 +131,27 @@ export default function PcWebPortal() {
         </div>
       </header>
 
+      {searchOpen ? (
+        <main>
+          <div hidden={!!detail}>
+      <GlobalSearchDialog showingDetail={!!detail} query={query} onQueryChange={setQuery}
+        onClose={() => navigate(location.pathname)} onWebResult={item => {
+          const person = contactDirectory.find(p => 'person-' + p.id === item.id);
+          if (person) {
+            setSelectedDepartment(person.department);
+            setKeyword(person.name);
+            navigate('/pc_web/contacts');
+          } else setDetail(item);
+        }} />
+          </div>
+          {detail && <article className="mx-auto max-w-4xl bg-white p-6" style={{marginTop:32}}>
+            <button className="text-theme-700" onClick={() => setDetail(null)}>‹ 返回搜索结果</button>
+            <h2 className="my-3 text-lg font-semibold">{detail.title}</h2>
+            <small>{GLOBAL_SEARCH_CATEGORY_LABELS[detail.category]}</small>
+            <p className="mt-4 text-sm text-gray-600">{detail.description}</p>
+          </article>}
+        </main>
+      ) : <>
       <div className="bg-gray-700 text-white">
         <div className="mx-auto flex h-9 max-w-[1240px] items-center gap-2 px-6 text-xs"><span>您的位置：首页</span><ChevronRight size={13} /><span>{isContacts ? '通讯录' : '企业门户'}</span></div>
       </div>
@@ -159,7 +205,8 @@ export default function PcWebPortal() {
       )}
 
       {/* 右侧悬浮导航栏（通用组件）：PC Web 所有页面统一渲染，上下文按页面区分 */}
-      <EnterpriseFloatingBar pageContext={{ title: isContacts ? 'PC Web 通讯录' : 'PC Web 企业门户', path: `${location.pathname}${location.search}` }} />
+      </>}
+      <EnterpriseFloatingBar pageContext={{ title: searchOpen ? '全局搜索' : isContacts ? 'PC Web 通讯录' : 'PC Web 企业门户', path: `${location.pathname}${location.search}` }} />
 
       {/* 退出登录确认（Web 来源）：确认后清除 Web 登录态，由外层门禁进入 /login?source=web */}
       {confirmLogout && (

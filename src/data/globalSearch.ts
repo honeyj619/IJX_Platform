@@ -6,6 +6,7 @@ export const GLOBAL_SEARCH_CATEGORY_ORDER = [
   'people',
   'groups',
   'chat-records',
+  'message-apps',
   'calendar',
   'documents',
   'todos',
@@ -20,6 +21,7 @@ export const GLOBAL_SEARCH_CATEGORY_LABELS: Record<GlobalSearchCategory, string>
   people: '人员',
   groups: '群聊',
   'chat-records': '聊天记录',
+  'message-apps': '消息应用',
   calendar: '日程',
   documents: '文档',
   todos: '待办',
@@ -73,7 +75,7 @@ export interface GlobalSearchNavigationState {
   };
 }
 
-const peopleItems: GlobalSearchItem[] = contactDirectory.slice(0, 8).map(person => ({
+const peopleItems: GlobalSearchItem[] = contactDirectory.map(person => ({
   id: `person-${person.id}`,
   category: 'people',
   title: person.name,
@@ -329,8 +331,8 @@ export const globalSearchItems: GlobalSearchItem[] = [
     target: { type: 'message', conversationId: 1, conversationName: '如意助手', conversationKind: 'assistant', messageId: 5 },
   },
   ...noticeDirectory.map(({ key, id, name, desc, keywords }): GlobalSearchItem => ({
-    id: 'chat-notice-' + key,
-    category: 'chat-records',
+    id: 'notice-' + key,
+    category: 'message-apps',
     title: name,
     description: desc,
     keywords: [name, ...keywords],
@@ -420,6 +422,7 @@ const SEARCH_FIELD_RULES: Record<GlobalSearchCategory, 'title-description' | 'ti
   people: 'title-description-keywords',
   groups: 'title-description-keywords',
   'chat-records': 'title-description-keywords',
+  'message-apps': 'title-description-keywords',
   calendar: 'title-description-keywords',
   documents: 'title-description-keywords',
   todos: 'title-description',
@@ -428,10 +431,11 @@ const SEARCH_FIELD_RULES: Record<GlobalSearchCategory, 'title-description' | 'ti
   'system-apps': 'title-description-keywords',
 };
 
-export const searchGlobalItems = (query: string): GlobalSearchItem[] => {
+export const searchGlobalItems = (query: string, categories: readonly GlobalSearchCategory[] = GLOBAL_SEARCH_CATEGORY_ORDER): GlobalSearchItem[] => {
   const normalized = query.trim().toLocaleLowerCase();
   if (!normalized) return [];
   return globalSearchItems.filter(item => {
+    if (!categories.includes(item.category)) return false;
     const fields = SEARCH_FIELD_RULES[item.category] === 'title-description'
       ? [item.title, item.description]
       : [item.title, item.description, ...item.keywords];

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Plane,
   Bot,
   Building2,
   CalendarDays,
@@ -33,7 +34,12 @@ import {
 } from '../data/globalSearch';
 import { searchContacts } from '../utils/personSearch';
 
+const webCategories = GLOBAL_SEARCH_CATEGORY_ORDER.filter(c =>
+  !['groups', 'chat-records', 'message-apps', 'system-apps'].includes(c));
+
 interface GlobalSearchDialogProps {
+  showingDetail?: boolean;
+  onWebResult?: (item: GlobalSearchItem) => void;
   query: string;
   onQueryChange: (query: string) => void;
   onClose: () => void;
@@ -58,6 +64,7 @@ const categoryIcons: Record<GlobalSearchCategory, typeof Search> = {
   people: UserRound,
   groups: MessagesSquare,
   'chat-records': MessageCircle,
+  'message-apps': Sparkles,
   calendar: CalendarDays,
   documents: FileText,
   todos: ListTodo,
@@ -166,11 +173,12 @@ function ResultSection({
   );
 }
 
-export default function GlobalSearchDialog({ query, onQueryChange, onClose }: GlobalSearchDialogProps) {
+export default function GlobalSearchDialog({ query, onQueryChange, onClose, onWebResult, showingDetail }: GlobalSearchDialogProps) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<SearchFilter>('all');
   const normalizedQuery = query.trim();
-  const results = useMemo(() => searchGlobalItems(query), [query]);
+  const categories: readonly GlobalSearchCategory[] = onWebResult ? webCategories : GLOBAL_SEARCH_CATEGORY_ORDER;
+  const results = useMemo(() => searchGlobalItems(query, categories), [query, categories]);
   const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
   const [processSystem, setProcessSystem] = useState<'all' | string>('all');
   // 日程筛选：组织人 / 参与人（单选人名）+ 时间区间（默认最近三个月 = 当前日期前后各一个月）
@@ -191,18 +199,18 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape' && !showingDetail) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, showingDetail]);
 
   const groupedResults = useMemo(() => new Map(
-    GLOBAL_SEARCH_CATEGORY_ORDER.map(category => [
+    categories.map(category => [
       category,
       results.filter(item => item.category === category),
     ]),
-  ), [results]);
+  ), [results, categories]);
 
   // 流程结果按模拟接口响应速度排序（OA系统最先），供全部视图前 3 条与流程 tab 分组复用
   const processResults = groupedResults.get('processes') ?? [];
@@ -287,7 +295,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     onClose();
   };
 
-  const handleItemClick = (item: GlobalSearchItem) => openTarget(item.target);
+  const handleItemClick = (item: GlobalSearchItem) => onWebResult ? onWebResult(item) : openTarget(item.target);
   const selectFilter = (nextFilter: SearchFilter) => setFilter(nextFilter);
 
   let body: ReactNode;
@@ -298,20 +306,20 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
           <Search size={22} />
         </span>
         <p className="text-sm font-medium text-gray-700">输入关键词搜索协同平台内容</p>
-        <p className="mt-1 text-xs text-gray-400">支持人员、消息、日程、文档、待办、流程和系统应用</p>
+        <p className="mt-1 text-xs text-gray-400">{categories.map(c => GLOBAL_SEARCH_CATEGORY_LABELS[c]).join(' · ')}</p>
       </div>
     );
   } else if (results.length === 0) {
     body = (
       <div className="flex min-h-[300px] flex-col items-center justify-center px-6 text-center">
         <p className="text-sm font-medium text-gray-700">未找到与“{normalizedQuery}”相关的结果</p>
-        <p className="mt-1 text-xs text-gray-400">可以换个关键词，或直接问问如意助手</p>
+        <p className="mt-1 text-xs text-gray-400">请尝试其他关键词</p>
       </div>
     );
   } else if (filter === 'all') {
     body = (
       <div>
-        {GLOBAL_SEARCH_CATEGORY_ORDER.map(category => {
+        {categories.map(category => {
           // 流程按来源系统响应速度排序取前 3；日程按默认窗口（一个月前 ~ 本自然周）时间倒序取前 3
           const categoryResults = category === 'processes'
             ? sortedProcessResults
@@ -529,13 +537,39 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
     );
   }
 
+  if (onWebResult) {
+    return (
+      <>
+        <div style={{position:'relative',overflow:'hidden',background:'linear-gradient(112deg,#4c3868,#955887 52%,#c58098)',padding:normalizedQuery?'38px 0':'76px 0'}}>
+          <Plane aria-hidden="true" size={310} strokeWidth={0.65} style={{position:'absolute',right:'7%',top:-52,color:'#ffffff26',transform:'rotate(16deg)'}} />
+          <form role="search" style={{display:'flex',position:'relative',width:'min(860px,78%)',margin:'auto',background:'white',height:56,borderRadius:6,overflow:'hidden',boxShadow:'0 6px 24px #32143624'}}
+            onSubmit={e => { e.preventDefault(); onQueryChange(query.trim()); document.getElementById('portal-search')?.focus(); }}>
+            <input id="portal-search" autoFocus type="search" aria-label="搜索关键词" placeholder="请输入关键词"
+              style={{flex:1,padding:'0 22px'}} value={query} onChange={e=>onQueryChange(e.target.value)} />
+            <button type="submit" style={{width:134,background:'#b52267',color:'white',fontWeight:600}}>搜索</button>
+          </form>
+        </div>
+        <section aria-label="搜索结果" style={{maxWidth:1140,margin:'24px auto',background:'white',padding:'0 24px 20px'}}>
+          <div style={{display:'flex',alignItems:'center',gap:30,borderBottom:'1px solid #eee'}}>
+            {(['all',...categories] as SearchFilter[]).map(c=>
+              <button key={c} aria-pressed={filter===c} onClick={()=>selectFilter(c)}
+                style={{padding:'18px 4px 14px',borderBottom:'3px solid '+(filter===c?'#b52267':'transparent'),color:filter===c?'#b52267':'#484851',fontWeight:filter===c?600:400}}>
+                {c==='all'?'全部':GLOBAL_SEARCH_CATEGORY_LABELS[c]}
+              </button>)}
+          </div>
+          <div key={filter + normalizedQuery} style={{maxHeight:'max(360px, calc(100vh - 380px))',overflowY:'auto'}} onScroll={handleResultsScroll}>{body}</div>
+        </section>
+      </>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/35 p-6 pt-[8vh]" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="全局搜索"
-        className="flex max-h-[84vh] w-full max-w-[820px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+        className="flex max-h-[84vh] w-full max-w-[900px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
         onMouseDown={event => event.stopPropagation()}
       >
         <div className="shrink-0 border-b border-gray-100 px-5 py-4">
@@ -543,7 +577,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
             <Search size={19} className="shrink-0 text-gray-400" />
             <input
               type="search"
-              placeholder="搜索人员、消息、日程、文档、流程或系统"
+              placeholder={onWebResult ? '搜索人员、日程、文档、待办、流程或业务系统' : '搜索人员、群聊、消息应用、流程等'}
               className="h-10 min-w-0 flex-1 border-0 bg-transparent text-base text-gray-900 outline-none placeholder:text-gray-400"
               value={query}
               onChange={event => onQueryChange(event.target.value)}
@@ -562,7 +596,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
             >
               全部
             </button>
-            {GLOBAL_SEARCH_CATEGORY_ORDER.map(category => (
+            {categories.map(category => (
               <button
                 type="button"
                 key={category}
@@ -576,7 +610,7 @@ export default function GlobalSearchDialog({ query, onQueryChange, onClose }: Gl
 
         </div>
 
-        {normalizedQuery && (
+        {!onWebResult && normalizedQuery && (
           <button
             type="button"
             onClick={() => openTarget({ type: 'message', conversationId: 1, conversationName: '如意助手', conversationKind: 'assistant' }, normalizedQuery)}
