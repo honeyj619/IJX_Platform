@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Bell, Headset, UserRoundPlus, Users } from 'lucide-react';
 import {
-  contactDirectory, CONTACT_ORG_ROOT,
+  contactDirectory, CONTACT_ORG_ROOT, flattenContactOrg,
   type ContactPerson, type ContactOrgNode,
 } from '@/data/contactDirectory';
 import { useContactDirectoryStore } from '@/store/contactDirectoryStore';
@@ -10,6 +10,7 @@ import ContactCategoryNav from '@/components/contacts/ContactCategoryNav';
 import ContactDeptRow from '@/components/contacts/ContactDeptRow';
 import ContactEmptyScope from '@/components/contacts/ContactEmptyScope';
 import ContactPersonRow from '@/components/contacts/ContactPersonRow';
+import ContactSearch from '@/components/contacts/ContactSearch';
 import { useContactProfileCard } from '@/components/contacts/useContactProfileCard';
 import { CONTACT_SCOPES, type ContactScope } from '@/constants/contactScopes';
 
@@ -65,6 +66,16 @@ export default function Contacts() {
   });
 
   const enterPerson = (person: ContactPerson) => openCard(person);
+
+  /** 搜索结果点击：定位到联系人所在的最深部门节点，切换组织分区并打开名片 */
+  const handleSearchSelect = (person: ContactPerson) => {
+    const target = flattenContactOrg(CONTACT_ORG_ROOT)
+      .filter((node) => node.memberIds?.includes(person.id))
+      .pop();
+    setScope('org');
+    setSelectedDeptId(target?.id ?? CONTACT_ORG_ROOT.id);
+    openCard(person);
+  };
 
   const currentMembers = useMemo(() => {
     const ids = new Set(currentNode.memberIds ?? []);
@@ -140,6 +151,7 @@ export default function Contacts() {
         breadcrumb={scope === 'org' ? breadcrumb : undefined}
         onNavigateCrumb={enterNode}
         footerNote={scope === 'org' ? '电脑在线状态为演示数据（mock）' : undefined}
+        headerAction={<ContactSearch people={contactDirectory} onSelect={handleSearchSelect} />}
       >
         {listContent()}
       </ContactBrowser>

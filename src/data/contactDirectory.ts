@@ -43,6 +43,7 @@ const buildEmail = (name: string) => {
     黄盖: 'huanggai', 吕布: 'lvbu', 貂蝉: 'diaochan', 董卓: 'dongzhuo', 袁绍: 'yuanshao',
     袁术: 'yuanshu', 庞统: 'pangtong', 姜维: 'jiangwei', 魏延: 'weiyan', 徐庶: 'xushu',
     接总: 'jiezong', 任总: 'renzong', 孔丰汇: 'kongfenghui',
+    梁吉力: 'liangjili',
   };
   return `${pinyin[name] || 'member'}@juneyaoair.com`;
 };
@@ -53,7 +54,7 @@ const directoryDefinition: Array<[string, string, Array<[string, string]>]> = [
     ['刘备', '项目发起人'], ['孙权', '分管领导'],
   ]],
   ['信息技术部', 'IT 研发', [
-    ['诸葛亮', '项目经理'], ['司马懿', 'IT项目经理'], ['张飞', '开发工程师'], ['赵云', '开发工程师'],
+    ['梁吉力', '产品经理'], ['诸葛亮', '项目经理'], ['司马懿', 'IT项目经理'], ['张飞', '开发工程师'], ['赵云', '开发工程师'],
     ['马超', '测试工程师'], ['黄忠', '测试工程师'], ['姜维', '前端工程师'], ['魏延', '后端工程师'],
   ]],
   ['IT-PMO', '项目管理办公室', [
