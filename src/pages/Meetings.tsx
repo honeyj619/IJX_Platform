@@ -175,7 +175,6 @@ export default function MeetingCenter() {
   const meetingForm = (meeting: MeetingRecord): 'online' | 'offline' | 'hybrid' =>
     meeting.roomId && meeting.onlineMeetingType !== 'none' ? 'hybrid' : meeting.roomId ? 'offline' : 'online';
   const todayStr = formatDateStr(new Date());
-  const checkedInCount = (meeting: MeetingRecord) => Object.values(meeting.participantStatus ?? {}).filter((s) => s.checkedInAt).length;
 
   const activeFilterCount = (mineFilter !== 'all' ? 1 : 0) + (formFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0) + (timeRange !== 'all' ? 1 : 0);
 
