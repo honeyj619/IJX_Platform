@@ -46,7 +46,6 @@ import { useRuyiSend } from '../hooks/useRuyiSend';
 import { getRuyiCapability } from '../data/ruyiCapabilities';
 import { createMessage, buildConfirmationSummary, buildMissingPrompt } from '../services/ruyiMockRuntime';
 import RuyiImMessageList from '../components/ruyi/RuyiImMessageList';
-import { getQuickPromptsFor, type RuyiQuickPrompt } from '../data/ruyiQuickPrompts';
 import type { GlobalSearchNavigationState } from '../data/globalSearch';
 import FeedbackComposer from '../components/FeedbackComposer';
 import FeedbackConversationView from '../components/FeedbackConversationView';
@@ -411,9 +410,6 @@ export default function Home() {
   const [messageDraft, setMessageDraft] = useState('');
   /** 消息页成果预览（与如意空间同口径：弹框预览，不跳工作台） */
   const [previewResultId, setPreviewResultId] = useState<string | null>(null);
-  // V3.1：消息页快捷入口 = 快捷提问直发（不持有插件状态、不渲染插件面板）
-  const imQuickPrompts = useMemo(() => getQuickPromptsFor('pc-im'), []);
-
   // 如意助手共享 store（修复死循环：不订阅整个 store——getConversationMessages 每次返回新数组引用，
   // 作为 effect 依赖会无限触发 setState；改用 useShallow 稳定 messages 引用，动作按需订阅）
   const { send: sendToRuyi, regenerateAssistantResponse: regenerateToRuyi } = useRuyiSend();
@@ -669,12 +665,6 @@ export default function Home() {
       window.setTimeout(() => setHighlightedChatMessageId(null), 2200);
     }
   }, [location.pathname, location.state, messageList, displayMessages, navigate]);
-
-  /** V3.1：消息页快捷入口点击 = 立即发送预设问题（现有如意助手文本链路；不展开插件面板、不本地切换状态） */
-  const handleAssistantQuickPrompt = (quick: RuyiQuickPrompt) => {
-    sendToRuyi(FIXED_SYSTEM_CONVERSATION_ID, quick.prompt);
-    setAssistantInput('');
-  };
 
   /** V3.5：IT 故障实体识别——命中即走 IT 服务能力（含 itServiceMessageCard），优先于通用反馈意图 */
   const IT_ENTITY_PATTERN = /(VPN|vpn|网络|断网|设备|打印机|账号.*锁|系统故障|蓝屏|死机|无法连接|连不上|登录不)/;
@@ -1223,20 +1213,6 @@ export default function Home() {
               )}
             </div>
             <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
-              {/* V3.1：快捷提问区（输入框上方单行；点击直接发送预设问题，不展开插件面板） */}
-              <div className="mb-2 flex flex-wrap items-center gap-1.5" data-requirement-id="ruyi-im-quick-prompts">
-                {imQuickPrompts.map((quick) => (
-                  <button
-                    key={quick.id}
-                    type="button"
-                    onClick={() => handleAssistantQuickPrompt(quick)}
-                    title={quick.prompt}
-                    className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-theme-50 hover:text-theme-700 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-theme-900/30 dark:hover:text-theme-300"
-                  >
-                    {quick.label}
-                  </button>
-                ))}
-              </div>
               <div className="flex gap-2">
                 <input
                   type="text"

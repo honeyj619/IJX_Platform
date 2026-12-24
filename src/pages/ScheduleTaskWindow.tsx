@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, Info, MapPin, Video, X } from 'lucide-react';
 import ParticipantSelector, { type ParticipantSelection } from '../components/ParticipantSelector';
@@ -51,6 +51,13 @@ const formatDateLabel = (value: string) => {
 const shiftDate = (value: string, offset: number) => {
   const date = new Date(`${value}T00:00:00`); date.setDate(date.getDate() + offset);
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+/** 所选日期 + 开始时间是否早于当前时间（空值不判过期，由提交禁用兜底） */
+const isPastStartDateTime = (date: string, startTime: string): boolean => {
+  if (!date || !startTime) return false;
+  const start = new Date(`${date}T${startTime}:00`);
+  if (Number.isNaN(start.getTime())) return false;
+  return start.getTime() < Date.now();
 };
 const createBaseDraft = (mode: 'calendar' | 'meeting', search: URLSearchParams): Draft => ({
   title: '',
@@ -169,15 +176,36 @@ export default function ScheduleTaskWindow() {
   const [meetingTypeError, setMeetingTypeError] = useState(false);
   const [successText, setSuccessText] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
+  const [toast, setToast] = useState('');
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 2400);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const isMissingTarget = Boolean(meetingId && !meeting) || Boolean(eventId && !calendarEvent);
   const selectedRoom = scheduleRoomPickerItems.find((room) => room.id === draft.roomId);
   const invalidTime = draft.endTime <= draft.startTime;
+  const hasDateTime = Boolean(draft.date && draft.startTime && draft.endTime);
   const invalidExternalUrl = draft.onlineMeetingType === 'external' && !/^https?:\/\//i.test(draft.externalMeetingUrl.trim());
-  // 选择了如意会议/其他视频会议或会议室时，会议类型必填（点提交才提示，平时不标红）
-  const meetingTypeRequired = draft.onlineMeetingType !== 'none' || Boolean(draft.roomId);
+  // 选择了如意会议/其他视频会议或会议室时：会议类型必填，且日期时间必须不早于当前时间
+  const requiresFutureSlot = draft.onlineMeetingType !== 'none' || Boolean(draft.roomId);
+  const meetingTypeRequired = requiresFutureSlot;
   const meetingTypeMissing = meetingTypeRequired && !draft.meetingType;
-  const submitDisabled = isMissingTarget || !draft.title.trim() || invalidTime || invalidExternalUrl;
+  const submitDisabled = isMissingTarget || !draft.title.trim() || !hasDateTime || invalidTime || invalidExternalUrl;
+  /** 已过期时间不可预订：清空日期与时间并提示 */
+  const clearPastSlot = () => {
+    setDraft((prev) => ({ ...prev, date: '', startTime: '', endTime: '' }));
+    setToast('已过期的时间不可预订');
+  };
+  const handleDateChange = (value: string) => {
+    if (requiresFutureSlot && isPastStartDateTime(value, draft.startTime)) { clearPastSlot(); return; }
+    setDraft({ ...draft, date: value });
+  };
+  const handleStartTimeChange = (value: string) => {
+    if (requiresFutureSlot && isPastStartDateTime(draft.date, value)) { clearPastSlot(); return; }
+    setDraft({ ...draft, startTime: value });
+  };
   const isDirty = JSON.stringify(draft) !== savedSnapshot || repeatMode !== initialDraft.repeatRule;
   const participantsForContext = useMemo(() => Array.from(new Set([MAIN_USER_NAME, ...draft.participants.map((item) => item.email ?? item.label)])), [draft.participants]);
   const busyMeetings = useMemo(() => meetings.filter((item) => {
@@ -244,6 +272,10 @@ export default function ScheduleTaskWindow() {
 
   const save = () => {
     if (submitDisabled || submitting) return;
+    if (requiresFutureSlot && draft.date && draft.startTime && isPastStartDateTime(draft.date, draft.startTime)) {
+      clearPastSlot();
+      return;
+    }
     if (meetingTypeMissing) {
       setMeetingTypeError(true);
       return;
@@ -317,19 +349,20 @@ export default function ScheduleTaskWindow() {
                   <Field label="日期">
                     <div className="relative">
                       <CalendarDays size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#909399]" />
-                      <input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} className="field-control date-input !pl-9" />
+                      <input type="date" value={draft.date} onChange={(event) => handleDateChange(event.target.value)} className={`field-control date-input !pl-9 ${draft.date ? '' : '!text-transparent'}`} />
+                      {!draft.date && <span className="pointer-events-none absolute left-9 top-1/2 -translate-y-1/2 text-sm text-[#909399]">yyyy/mm/dd</span>}
                     </div>
                   </Field>
                   <Field label="时间">
                     <div className="relative">
                       <Clock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#909399]" />
                       <div className="field-control flex items-center gap-2 !pl-9 pr-2">
-                        <input type="time" value={draft.startTime} onChange={(event) => setDraft({ ...draft, startTime: event.target.value })} className="time-input w-[76px] bg-transparent text-sm outline-none" />
+                        <input type="time" value={draft.startTime} onChange={(event) => handleStartTimeChange(event.target.value)} className="time-input w-[76px] bg-transparent text-sm outline-none" />
                         <span className="text-xs text-[#909399]">至</span>
                         <input type="time" value={draft.endTime} onChange={(event) => setDraft({ ...draft, endTime: event.target.value })} className="time-input w-[76px] bg-transparent text-sm outline-none" />
                       </div>
                     </div>
-                    {invalidTime && <p className="mt-1 text-xs text-red-500">结束时间必须晚于开始时间</p>}
+                    {invalidTime && draft.startTime && draft.endTime && <p className="mt-1 text-xs text-red-500">结束时间必须晚于开始时间</p>}
                   </Field>
                 </div>
 
@@ -385,7 +418,16 @@ export default function ScheduleTaskWindow() {
                     </button>
                     <Popover open={onlineOptionsOpen} onClose={() => setOnlineOptionsOpen(false)} className="absolute left-0 top-12 z-30 w-full overflow-hidden rounded-lg border border-[#e4e7ed] bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900">
                       {(['none', 'ruyi', 'external'] as OnlineMeetingType[]).map((type) => (
-                        <button key={type} type="button" onClick={() => { setDraft({ ...draft, onlineMeetingType: type }); setOnlineOptionsOpen(false); }} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${draft.onlineMeetingType === type ? 'font-medium text-theme-700' : 'text-gray-600 dark:text-gray-200'}`}>
+                        <button key={type} type="button" onClick={() => {
+                            setOnlineOptionsOpen(false);
+                            const nextRequiresFuture = type !== 'none' || Boolean(draft.roomId);
+                            if (nextRequiresFuture && isPastStartDateTime(draft.date, draft.startTime)) {
+                              setDraft({ ...draft, onlineMeetingType: type, date: '', startTime: '', endTime: '' });
+                              setToast('已过期的时间不可预订');
+                              return;
+                            }
+                            setDraft({ ...draft, onlineMeetingType: type });
+                          }} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${draft.onlineMeetingType === type ? 'font-medium text-theme-700' : 'text-gray-600 dark:text-gray-200'}`}>
                           <span className={`h-4 w-4 shrink-0 rounded-full border ${draft.onlineMeetingType === type ? 'border-theme-600 bg-theme-600 shadow-[inset_0_0_0_3px_white]' : 'border-gray-300'}`} />
                           {onlineTypeLabels[type]}
                         </button>
@@ -480,9 +522,9 @@ export default function ScheduleTaskWindow() {
 
         <aside className="flex min-h-0 flex-col overflow-hidden rounded-[16px] bg-white shadow-[0_1px_3px_rgba(48,49,51,.06)] dark:!bg-[#141414]">
           <div className="task-window-toolbar flex shrink-0 items-center gap-1.5 border-b border-[#e4e7ed] px-4 dark:border-[#414243]">
-            <button type="button" onClick={() => setDraft({ ...draft, date: today() })} className="h-10 shrink-0 rounded border border-[#dcdfe6] px-3 text-sm font-medium hover:bg-[#f5f7fa] dark:border-[#414243] dark:hover:bg-[#262727]">今天</button>
-            <button type="button" onClick={() => setDraft({ ...draft, date: shiftDate(draft.date, -1) })} title="前一天" className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#606266] hover:bg-[#f5f7fa] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"><ChevronLeft size={18} /></button>
-            <button type="button" onClick={() => setDraft({ ...draft, date: shiftDate(draft.date, 1) })} title="后一天" className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#606266] hover:bg-[#f5f7fa] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"><ChevronRight size={18} /></button>
+            <button type="button" onClick={() => handleDateChange(today())} className="h-10 shrink-0 rounded border border-[#dcdfe6] px-3 text-sm font-medium hover:bg-[#f5f7fa] dark:border-[#414243] dark:hover:bg-[#262727]">今天</button>
+            <button type="button" onClick={() => handleDateChange(shiftDate(draft.date || today(), -1))} title="前一天" className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#606266] hover:bg-[#f5f7fa] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"><ChevronLeft size={18} /></button>
+            <button type="button" onClick={() => handleDateChange(shiftDate(draft.date || today(), 1))} title="后一天" className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#606266] hover:bg-[#f5f7fa] dark:text-[#cfd3dc] dark:hover:bg-[#262727]"><ChevronRight size={18} /></button>
             <span className="ml-1 min-w-0 truncate text-sm font-semibold">{formatDateLabel(draft.date)}</span>
             <ChevronDown size={15} className="timeline-date-caret shrink-0 text-[#909399]" aria-hidden="true" />
           </div>
@@ -527,7 +569,15 @@ export default function ScheduleTaskWindow() {
         endTime={draft.endTime}
         selectedRoomId={draft.roomId}
         excludeMeetingId={meetingId}
-        onSelect={(roomId) => setDraft({ ...draft, roomId })}
+        onSelect={(roomId) => {
+          if (isPastStartDateTime(draft.date, draft.startTime)) {
+            setDraft({ ...draft, roomId, date: '', startTime: '', endTime: '' });
+            setRoomPickerOpen(false);
+            setToast('已过期的时间不可预订');
+            return;
+          }
+          setDraft({ ...draft, roomId });
+        }}
         onClose={() => setRoomPickerOpen(false)}
       />
 
@@ -592,7 +642,10 @@ export default function ScheduleTaskWindow() {
 
           <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3">
             <span className="text-gray-600 dark:text-gray-300">截止时间：</span>
-            <input type="date" value={customRepeatDraft.endDate} min={draft.date} onChange={(event) => setCustomRepeatDraft((prev) => ({ ...prev, endDate: event.target.value }))} className="field-control" />
+            <div className="relative">
+              <input type="date" value={customRepeatDraft.endDate} min={draft.date} onChange={(event) => setCustomRepeatDraft((prev) => ({ ...prev, endDate: event.target.value }))} className={`field-control date-input ${customRepeatDraft.endDate ? '' : '!text-transparent'}`} />
+              {!customRepeatDraft.endDate && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#909399]">yyyy/mm/dd</span>}
+            </div>
           </div>
         </div>
       </Modal>
@@ -613,6 +666,7 @@ export default function ScheduleTaskWindow() {
       </Modal>
 
       {successText && <div className="fixed left-1/2 top-16 z-[130] -translate-x-1/2 rounded-lg bg-gray-900 px-5 py-3 text-sm text-white shadow-xl">{successText}</div>}
+      {toast && <div className="fixed left-1/2 top-16 z-[130] -translate-x-1/2 rounded-lg bg-gray-900 px-5 py-3 text-sm text-white shadow-xl" role="status">{toast}</div>}
     </TaskWindowShell>
   );
 }
