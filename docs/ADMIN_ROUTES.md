@@ -20,6 +20,7 @@
 | 系统 › 门户基础管理 | 帮助与反馈 | `/admin/portal/help-feedback` | `help-feedback`、`portal-feedback` | `system` / `portal-feedback` |
 | 系统 › 业务系统管理 | 业务系统配置 | `/admin/business/systems` | `business-admin` | `system` / `business-system-config` |
 | 系统 › 业务系统管理 | 特定模块配置 | `/admin/business/specific-modules` | 旧路径 `/admin/workspace/feature-requests` 自动跳转 | `system` / `specific-modules` |
+| 内容管理 | 系统公告管理 | `/admin/content/system-notices` | — | `content` / `system-notice` |
 | i吉祥初始功能 › 汇报管理 | 模板管理 | `/admin/reports/templates` | `report-template` | `initial` / `report-template` |
 | AI辅助功能 | 公文模板管理 | `/admin/ai/document-templates` | `ai-template` | `ai` / `ai-template` |
 | AI辅助功能 | PPT模板管理 | `/admin/ai/ppt-templates` | `ppt-template` | `ai` / `ppt-template` |

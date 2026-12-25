@@ -9,7 +9,7 @@ import {
   Menu, X, Shield, Lock, GitBranch, LayoutDashboard,
   Globe, Palette, ChevronRight, User, Users, FolderTree,
   Route, Wand2, FileText, Image as ImageIcon, Plus, Search, Upload,
-  Database, Briefcase, RefreshCw, CheckCircle2, Layers, Smartphone, ClipboardList, ChevronLeft, MessageCircle
+  Database, Briefcase, RefreshCw, CheckCircle2, Layers, Smartphone, ClipboardList, ChevronLeft, MessageCircle, Bell
 } from 'lucide-react';
 import NavigationConfig from '../components/NavigationConfig';
 import { MAIN_USER_NAME, getDemoPerson } from '../data/people';
@@ -29,6 +29,7 @@ import SpecificModuleAdmin from '../components/admin/SpecificModuleAdmin';
 import ThemeAdmin from '../components/admin/ThemeAdmin';
 import PcWorkbenchAdmin from '../components/admin/PcWorkbenchAdmin';
 import FeedbackManagement from '../components/admin/FeedbackManagement';
+import SystemNoticeManagement from '../components/admin/SystemNoticeManagement';
 import AdminPagination from '../components/admin/AdminPagination';
 import AdminTabs from '../components/admin/AdminTabs';
 import VersionCreateDialog, { versionCreatePlatformConfig, type VersionCreatePayload } from '../components/admin/VersionCreateDialog';
@@ -125,6 +126,14 @@ const menuItems: MenuItem[] = [
     ]
   },
   {
+    id: 'content',
+    label: '内容管理',
+    icon: <FileText size={18} />,
+    children: [
+      { id: 'system-notice', label: '系统公告管理', icon: <Bell size={15} /> },
+    ],
+  },
+  {
     id: 'initial',
     label: 'i吉祥初始功能',
     icon: <LayoutDashboard size={18} />,
@@ -187,6 +196,7 @@ const adminPageRoutes: AdminPageRoute[] = [
   { path: '/admin/business/systems', menu: 'system', subMenu: 'business-system-config', label: '业务系统配置', legacySections: ['business-admin'] },
   { path: '/admin/business/specific-modules', menu: 'system', subMenu: 'specific-modules', label: '特定模块配置', legacySections: [] },
   { path: '/admin/theme/themes', menu: 'system', subMenu: 'theme-manage', label: '主题管理', legacySections: ['theme-admin'] },
+  { path: '/admin/content/system-notices', menu: 'content', subMenu: 'system-notice', label: '系统公告管理', legacySections: [] },
   { path: '/admin/reports/templates', menu: 'initial', subMenu: 'report-template', label: '模板管理', legacySections: ['report-template'] },
   { path: '/admin/ai/document-templates', menu: 'ai', subMenu: 'ai-template', label: '公文模板管理', legacySections: ['ai-template'] },
   { path: '/admin/ai/ppt-templates', menu: 'ai', subMenu: 'ppt-template', label: 'PPT模板管理', legacySections: ['ppt-template'] },
@@ -3870,7 +3880,7 @@ export default function Admin() {
             </div>
           ) : (
             /* 根据选中菜单展示对应内容 */
-            <div className={activeSubMenu === 'ai-template' || activeSubMenu === 'report-template' || activeSubMenu === 'system-user-groups' || activeSubMenu === 'system-nav' || activeSubMenu === 'system-dictionary' || activeSubMenu === 'app-management' || activeSubMenu === 'device-management' || activeSubMenu === 'version-list' || activeSubMenu === 'version-release' || activeSubMenu === 'portal-feedback' || activeSubMenu === 'business-system-config' || activeSubMenu === 'specific-modules' || activeSubMenu === 'theme-manage' ? 'w-full min-w-0' : 'max-w-4xl mx-auto'}>
+            <div className={activeSubMenu === 'ai-template' || activeSubMenu === 'system-notice' || activeSubMenu === 'report-template' || activeSubMenu === 'system-user-groups' || activeSubMenu === 'system-nav' || activeSubMenu === 'system-dictionary' || activeSubMenu === 'app-management' || activeSubMenu === 'device-management' || activeSubMenu === 'version-list' || activeSubMenu === 'version-release' || activeSubMenu === 'portal-feedback' || activeSubMenu === 'business-system-config' || activeSubMenu === 'specific-modules' || activeSubMenu === 'theme-manage' ? 'w-full min-w-0' : 'max-w-4xl mx-auto'}>
               {/* 面包屑导航 */}
               <div className="flex items-center gap-2 text-sm text-gray-500 mb-6">
                 <span className="cursor-pointer hover:text-gray-700" onClick={() => navigate('/admin')}>首页</span>
@@ -3942,6 +3952,18 @@ export default function Admin() {
                   {activeSubMenu === 'business-system-config' && <BusinessSystemAdmin />}
                   {activeSubMenu === 'specific-modules' && <SpecificModuleAdmin />}
                   {activeSubMenu === 'theme-manage' && <ThemeAdmin />}
+                </div>
+              )}
+
+              {activeMenu === 'content' && (
+                <div>
+                  {!activeSubMenu && (
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+                      <h2 className="text-xl font-bold text-gray-900 mb-6">内容管理</h2>
+                      {renderMenuCards(menuItems.find(m => m.id === 'content')?.children || [])}
+                    </div>
+                  )}
+                  {activeSubMenu === 'system-notice' && <SystemNoticeManagement />}
                 </div>
               )}
 
