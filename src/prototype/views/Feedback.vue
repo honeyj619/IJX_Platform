@@ -53,7 +53,6 @@
         <button type="button" class="fb-btn fb-btn--primary" :disabled="submitting" @click="submit">
           {{ submitting ? '提交中…' : '提交反馈' }}
         </button>
-        <p class="fb-hint">页面与 App 环境将自动随反馈提交</p>
       </section>
 
       <!-- 我的反馈 -->
@@ -422,13 +421,6 @@ function showToast(text) {
   font-size: var(--t3-size);
   line-height: var(--t3-line);
   color: var(--color-danger);
-}
-.fb-hint {
-  margin-top: 8px;
-  text-align: center;
-  font-size: var(--t2-size);
-  line-height: 16px;
-  color: var(--n5);
 }
 
 /* ============ 我的反馈 ============ */
