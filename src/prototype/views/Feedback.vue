@@ -13,12 +13,13 @@
             <p class="fb-entry__title">反馈当前页面</p>
             <p class="fb-entry__path">{{ entryPageContext.path }}</p>
           </div>
-          <button v-if="relatedPage" type="button" class="fb-entry__clear" aria-label="取消关联当前页面" @click="relatedPage = null">取消关联</button>
+          <button
+            type="button"
+            class="fb-entry__toggle"
+            :aria-label="relatedPage ? '取消关联当前页面' : '关联当前页面'"
+            @click="toggleEntryRelated"
+          >{{ relatedPage ? '取消关联' : '关联此页面' }}</button>
         </div>
-        <button type="button" class="fb-btn fb-btn--primary" @click="useEntryPage">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 20.5s-7-5.9-7-11a7 7 0 0 1 14 0c0 5.1-7 11-7 11z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-          关联此页面并填写反馈
-        </button>
       </section>
 
       <!-- 我要反馈（表单） -->
@@ -150,10 +151,10 @@ function goBack() {
   else router.push('/profile')
 }
 
-/** 「关联此页面并填写反馈」：将默认业务页面设为相关页面 */
-function useEntryPage() {
+/** 「关联此页面 / 取消关联」：未关联时设为默认业务页面，已关联时解除 */
+function toggleEntryRelated() {
   if (!entryPageContext.value) return
-  relatedPage.value = entryPageContext.value
+  relatedPage.value = relatedPage.value ? null : entryPageContext.value
 }
 
 /** 我的反馈列表项 → 反馈详情 */
@@ -275,14 +276,14 @@ function showToast(text) {
   color: var(--n6);
   word-break: break-all;
 }
-.fb-entry__clear {
+.fb-entry__toggle {
   flex: none;
   font-size: var(--t3-size);
-  color: var(--n6);
+  color: var(--mr);
   padding: 2px 4px;
   -webkit-tap-highlight-color: transparent;
 }
-.fb-entry__clear:active { opacity: 0.6; }
+.fb-entry__toggle:active { opacity: 0.6; }
 
 /* ============ 按钮 ============ */
 .fb-btn {

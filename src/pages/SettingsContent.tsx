@@ -268,8 +268,7 @@ export default function Settings() {
             {/* 修改密码 */}
             <SectionCard title="修改密码">
               {!showPwdForm ? (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600 dark:text-gray-400">上次修改：3 个月前</span>
+                <div className="flex items-center justify-end">
                   <button
                     onClick={() => setShowPwdForm(true)}
                     className="px-4 py-2 text-sm font-medium text-white bg-theme-500 hover:bg-theme-600 rounded-lg transition-colors"
