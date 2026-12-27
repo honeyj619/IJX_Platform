@@ -48,6 +48,20 @@
         <textarea id="fb-content" v-model="content" class="fb-textarea" rows="4" maxlength="1000" placeholder="请描述遇到的问题、发生场景或希望改进的地方"></textarea>
         <p class="fb-count">{{ content.length }}/1000</p>
 
+        <!-- 图片上传 -->
+        <div class="fb-images">
+          <div v-for="(img, index) in images" :key="img.id" class="fb-images__item">
+            <img :src="img.url" alt="反馈配图" />
+            <button type="button" class="fb-images__remove" aria-label="移除图片" @click="removeImage(index)">×</button>
+          </div>
+          <button v-if="images.length < MAX_IMAGES" type="button" class="fb-images__add" aria-label="添加图片" @click="triggerPickImage">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.6a1 1 0 0 1 .8-.4h3.8a1 1 0 0 1 .8.4L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            <span>添加图片</span>
+          </button>
+        </div>
+        <p v-if="images.length" class="fb-count">{{ images.length }}/{{ MAX_IMAGES }} 张</p>
+        <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onPickImage" />
+
         <p v-if="error" class="fb-error" role="alert">{{ error }}</p>
 
         <button type="button" class="fb-btn fb-btn--primary" :disabled="submitting" @click="submit">
@@ -109,6 +123,33 @@ const error = ref('')
 const submitting = ref(false)
 const records = ref([])
 let requestId = ''
+
+/* 图片上传（演示：本地预览，最多 9 张） */
+const MAX_IMAGES = 9
+const images = ref([])
+const fileInput = ref(null)
+let imageSeq = 0
+
+function triggerPickImage() {
+  fileInput.value && fileInput.value.click()
+}
+
+function onPickImage(event) {
+  const files = Array.from(event.target.files || [])
+  for (const file of files) {
+    if (images.value.length >= MAX_IMAGES) {
+      showToast(`最多上传 ${MAX_IMAGES} 张图片`)
+      break
+    }
+    images.value.push({ id: `fb-img-${++imageSeq}`, url: URL.createObjectURL(file) })
+  }
+  event.target.value = ''
+}
+
+function removeImage(index) {
+  const [removed] = images.value.splice(index, 1)
+  if (removed) URL.revokeObjectURL(removed.url)
+}
 
 /** 演示平台：platform 参数识别 iOS/Android（默认 ios） */
 function detectPlatform() {
@@ -187,6 +228,8 @@ function submit() {
     // 提交成功后重置表单，展示新记录
     content.value = ''
     error.value = ''
+    images.value.forEach((img) => URL.revokeObjectURL(img.url))
+    images.value = []
     relatedPage.value = entryPageContext.value
     requestId = createFeedbackRequestId('app-feedback')
     refreshRecords()
@@ -416,6 +459,58 @@ function showToast(text) {
   line-height: 16px;
   color: var(--n5);
 }
+
+/* ============ 图片上传 ============ */
+.fb-images {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  margin-bottom: 16px;
+}
+.fb-images__item {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--n2);
+}
+.fb-images__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fb-images__remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(38, 38, 38, 0.6);
+  color: #fff;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.fb-images__add {
+  aspect-ratio: 1 / 1;
+  border: 1px dashed var(--n4);
+  border-radius: var(--radius-sm);
+  background: var(--n2);
+  color: var(--n5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--t2-size);
+  -webkit-tap-highlight-color: transparent;
+}
+.fb-images__add:active { background: var(--n3); }
 .fb-error {
   margin-top: 8px;
   font-size: var(--t3-size);
