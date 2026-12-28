@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import { CLIENT_INSTALLER_NAME, CLIENT_LATEST_VERSION } from '../constants/clientVersion';
+import { usePrototypeSessionStore } from '../store/prototypeSessionStore';
+import { PROTOTYPE_MAIN_USER_ID } from '../data/deviceManagement';
 
 /* ── Toggle Switch ── */
 function Toggle({ enabled, onChange }: { enabled: boolean; onChange: (v: boolean) => void }) {
@@ -71,11 +73,11 @@ function StyledSelect({ value, onChange, options }: {
   );
 }
 
-/* ── Prompt: 登录设备模拟数据 ── */
+/* ── Prompt: 登录设备模拟数据（deviceId 关联后台「安全管理 · 设备管理」共享设备，用于绑定状态 tag） ── */
 const loginDevices = [
-  { id: 1, name: 'Windows PC - Edge', location: '上海', ip: '58.37.xxx.xxx', lastActive: '刚刚', current: true },
-  { id: 2, name: 'iPhone 16 Pro - App', location: '上海', ip: '114.92.xxx.xxx', lastActive: '2 小时前', current: false },
-  { id: 3, name: 'MacBook Pro - Chrome', location: '北京', ip: '123.116.xxx.xxx', lastActive: '3 天前', current: false },
+  { id: 1, deviceId: 'device-pc-liang', name: 'Windows PC - Edge', location: '上海', ip: '58.37.xxx.xxx', lastActive: '刚刚', current: true },
+  { id: 2, deviceId: 'device-app-liang', name: 'iPhone 16 Pro - App', location: '上海', ip: '114.92.xxx.xxx', lastActive: '2 小时前', current: false },
+  { id: 3, deviceId: 'device-web-liang-3', name: 'MacBook Pro - Chrome', location: '北京', ip: '123.116.xxx.xxx', lastActive: '3 天前', current: false },
 ];
 
 const loginHistory = [
@@ -118,6 +120,10 @@ export default function Settings() {
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [devices, setDevices] = useState(loginDevices);
+
+  /* 绑定状态与后台「安全管理 · 设备管理」共享同一份设备数据 */
+  const prototypeUsers = usePrototypeSessionStore((s) => s.users);
+  const prototypeDevices = prototypeUsers.find((u) => u.id === PROTOTYPE_MAIN_USER_ID)?.devices ?? [];
 
   /* inline Palette icon (avoids importing from lucide) */
   const PaletteIcon = ({ size = 20, className = '' }: { size?: number; className?: string }) => (
@@ -320,7 +326,9 @@ export default function Settings() {
             {/* 登录设备管理 */}
             <SectionCard title="登录设备管理">
               <div className="space-y-3">
-                {devices.map((d) => (
+                {devices.map((d) => {
+                  const boundDevice = d.deviceId ? prototypeDevices.find((dev) => dev.id === d.deviceId) : undefined;
+                  return (
                   <div key={d.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700/50">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-theme-100 dark:bg-theme-900/30 flex items-center justify-center">
@@ -338,6 +346,15 @@ export default function Settings() {
                               当前设备
                             </span>
                           )}
+                          {boundDevice && (
+                            <span className={`px-1.5 py-0.5 text-xs rounded ${
+                              boundDevice.bound
+                                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                                : 'bg-gray-100 dark:bg-gray-600/40 text-gray-500 dark:text-gray-400'
+                            }`}>
+                              {boundDevice.bound ? '已绑定' : '未绑定'}
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                           {d.location} · IP: {d.ip} · {d.lastActive}
@@ -353,7 +370,8 @@ export default function Settings() {
                       </button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </SectionCard>
 
