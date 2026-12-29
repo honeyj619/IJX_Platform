@@ -2165,7 +2165,7 @@ export default function Personal_Enterprise() {
 
     if (card.id === 'systems') {
       return (
-        <div className="group relative bg-white rounded-2xl shadow-sm border border-gray-100 p-6 hover:shadow-lg transition-shadow duration-300">
+        <div className="group relative bg-white rounded-2xl shadow-sm border border-gray-100 p-6 hover:shadow-lg transition-shadow duration-300" data-requirement-id="custom-20261229-002">
           <div className="grid grid-cols-4 gap-2">
             {displayedSystems.map(sys => (
               <button
@@ -2186,7 +2186,7 @@ export default function Personal_Enterprise() {
 
     if (card.id === 'officeApps') {
       return (
-        <div className="group relative rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg">
+        <div className="group relative rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg" data-requirement-id="custom-20261229-001">
           <div className="grid grid-cols-3 gap-2">
             {pinnedFeatures.map(feature => (
               <button

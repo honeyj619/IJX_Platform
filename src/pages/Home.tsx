@@ -1891,7 +1891,7 @@ function renderChatContent(chatMsg: ChatMessage, isMe: boolean, onMeetingOpen: (
         );
       case 'file':
         return (
-          <div className="p-1">
+          <div className="p-1" data-requirement-id="custom-20261228-001">
             <a
               href={chatMsg.meta?.url || '#'}
               className={`block rounded-lg overflow-hidden ${isMe ? 'bg-white/70 hover:bg-white/80 dark:bg-gray-700/30' : 'bg-coral-50 hover:bg-coral-100'} p-3 transition-colors`}

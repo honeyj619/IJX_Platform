@@ -1449,6 +1449,56 @@ businessRules: []
 - 暂无
 
 ---
+id: custom-20261229-001
+surface: 个人门户
+route: /pc_client/enterprise
+order: 2
+title: 常用功能
+functionalRequirement: 默认数据：各类别默认选中前2个作为默认展示项，若类别下系统个数小于2个则勾选1个
+businessRules: []
+---
+<!-- 此文件由原型需求服务自动维护，请勿手工调整生成格式。 -->
+
+# 常用功能
+
+- **功能模块**：个人门户
+- **适用路由**：`/pc_client/enterprise`
+- **模块内序号**：2
+
+## 功能需求
+
+默认数据：各类别默认选中前2个作为默认展示项，若类别下系统个数小于2个则勾选1个
+
+## 业务规则
+
+- 暂无
+
+---
+id: custom-20261229-002
+surface: 个人门户
+route: /pc_client/enterprise
+order: 3
+title: 常用系统
+functionalRequirement: 默认数据：各类别默认选中前2个作为默认展示项，若类别下系统个数小于2个则勾选1个
+businessRules: []
+---
+<!-- 此文件由原型需求服务自动维护，请勿手工调整生成格式。 -->
+
+# 常用系统
+
+- **功能模块**：个人门户
+- **适用路由**：`/pc_client/enterprise`
+- **模块内序号**：3
+
+## 功能需求
+
+默认数据：各类别默认选中前2个作为默认展示项，若类别下系统个数小于2个则勾选1个
+
+## 业务规则
+
+- 暂无
+
+---
 id: ruyi-capability-routing
 surface: 如意空间会话
 route: /pc_client/ruyi-zone/conversations/:conversationId
@@ -2903,3 +2953,31 @@ businessRules:
 ## 业务规则
 
 - 时间规则参考消息模板管理-发送中限制，设校验；
+
+---
+id: custom-20261228-001
+surface: 消息
+route: /pc_client
+order: 1
+title: 文件发送
+functionalRequirement: |-
+  默认以电脑本地文件编辑器打开（如office、wps）；
+  若本地没有安装任何编辑器，则以i吉祥-wps组件打开编辑，打开后识别为个人文件，不以共享文件展示
+businessRules: []
+---
+<!-- 此文件由原型需求服务自动维护，请勿手工调整生成格式。 -->
+
+# 文件发送
+
+- **功能模块**：消息
+- **适用路由**：`/pc_client`
+- **模块内序号**：1
+
+## 功能需求
+
+默认以电脑本地文件编辑器打开（如office、wps）；
+若本地没有安装任何编辑器，则以i吉祥-wps组件打开编辑，打开后识别为个人文件，不以共享文件展示
+
+## 业务规则
+
+- 暂无
